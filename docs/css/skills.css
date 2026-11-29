@@ -25,7 +25,13 @@
 	border-bottom: 1px solid var(--color-line);
 }
 
-#skills-browser section > header h2 { margin: 0; }
+#skills-browser aside > header { margin-bottom: 0.65rem; }
+#skills-browser header h2 {
+	display: flex;
+	align-items: center;
+	min-height: var(--info-target-size);
+	margin: 0;
+}
 
 #skill-list {
 	display: grid;

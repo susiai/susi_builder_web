@@ -10,6 +10,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/vfs-editor.css" />
 		<style>
 			#finder-rename {
@@ -67,9 +70,20 @@
 					<h2 id="finder-title">Explorer</h2>
 					<div id="finder-toolbar">
 						<button type="button" id="finder-create-folder">New Folder</button>
-						<button type="button" id="finder-upload-button">Upload Files</button>
-						<button type="button" id="finder-upload-zip">Upload ZIP</button>
+						<div class="with-info">
+							<button type="button" id="finder-upload-button">Upload Files</button>
+							<button type="button" id="finder-upload-zip">Upload ZIP</button>
+							<button class="info-button" type="button" interestfor="finder-import-guide" aria-label="Transfer and organize files"><span aria-hidden="true">ⓘ</span></button>
+						</div>
 						<input type="file" id="finder-upload-input" multiple />
+					</div>
+					<div class="info-panel" id="finder-import-guide" popover="hint" role="region" aria-labelledby="finder-import-title">
+						<strong id="finder-import-title">Transfer and organize files</strong>
+						<p>Drag files or folders <b>from your computer</b> onto a folder in the tree to copy them there. For example, drop <code>logo.png</code> into your app’s folder beside <code>index.html</code>.</p>
+						<p><b>Inside Explorer</b>, drag a file or folder onto another folder to move it. Drop it on <code>/</code> to move it to the top level.</p>
+						<p>In desktop Chrome or Edge, drag a file or folder <b>out to your desktop</b> to save a copy. Folders download as ZIP files.</p>
+						<p><b>Upload Files</b> adds files at the top level. Use a folder’s upload arrow to add files directly to that folder.</p>
+						<p><b>Upload ZIP</b> unpacks an archive into a new folder. Apps with a top-level <code>index.html</code> go under <code>/Apps/</code>. Other archives go at the top level of the workspace.</p>
 					</div>
 				</div>
 				<p id="finder-status" data-vfs-open-status role="status"></p>

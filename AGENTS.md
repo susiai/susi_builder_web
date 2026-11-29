@@ -2,6 +2,8 @@
 
 ## Search indexing
 
+Consider SEO with every change so the application stays easy to discover and welcoming to use. On public pages, answer real user questions with contextual help, worked examples, FAQs, and short tutorials. Put this material in the initial HTML so search engines can index the words people use to describe their tasks. Keep the main workflow concise and use expandable help for longer explanations.
+
 Keep `docs/sitemap.xml` updated in the same change whenever a public page is added, moved, removed, or changes indexing status. Include each indexable page's absolute canonical HTTPS URL on `susi.ai`, using `/` for the homepage. Keep canonical links, internal links, and sitemap URLs consistent.
 
 Exclude workspace tools, previews, and other utility pages from the sitemap. Use a `noindex` meta tag on pages intended to stay out of search and leave them crawlable so search engines can read the tag. Keep the sitemap URL in `docs/robots.txt` current.

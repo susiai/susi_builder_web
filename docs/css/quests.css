@@ -1,0 +1,78 @@
+#quest-board {
+	width: min(var(--page-width), 100% - 2 * var(--page-gutter));
+	margin: clamp(1rem, 3vw, 2.6rem) auto 4rem;
+}
+.journal-cover {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	display: grid;
+	align-items: end;
+	min-height: clamp(17rem, 24vw, 23rem);
+	padding: clamp(1.35rem, 4vw, 3.75rem);
+	border: 1px solid #475169;
+	border-bottom: 3px solid var(--color-primary);
+	background: linear-gradient(90deg, #090d18 2%, rgb(9 13 24 / 90%) 22%, rgb(9 13 24 / 25%) 57%, transparent 85%), url("../assets/quest-outpost.webp") center 52% / cover, #131d30;
+}
+.journal-intro { max-width: 32rem; }
+.journal-intro h1 { font-size: clamp(3.3rem, 7.4vw, 6.8rem); line-height: .94; font-style: italic; text-transform: uppercase; }
+.journal-intro p { max-width: 37ch; margin: 1rem 0 1.2rem; color: #edf1fb; line-height: 1.45; }
+.journal-progress { display: flex; align-items: center; flex-wrap: wrap; gap: .85rem; }
+.journal-progress strong, .quest-copy small, .quest-state { font: 650 .71rem/1.4 var(--font-mono); letter-spacing: .035em; }
+.journal-progress strong { color: var(--color-primary); text-transform: uppercase; }
+.journal-progress progress { width: 7.5rem; height: .4rem; accent-color: var(--color-primary); }
+.quest-jump { display: none; }
+.quest-storage { margin: 1.4rem 0 0; color: var(--color-muted); font-size: .85rem; }
+.journal-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(1.1rem, 3vw, 2.6rem); }
+#quest-board-status:empty { display: none; }
+#quest-board .quest-track { min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; --track: var(--color-primary); }
+#quest-board .side-track { --track: var(--color-signal); }
+.quest-track > header { margin: 1.7rem 0 .9rem; }
+.quest-track h2 { margin: 0; font-size: clamp(1.85rem, 3.5vw, 2.65rem); text-transform: uppercase; }
+.quest-track > header p { color: var(--color-muted); font-size: .88rem; margin: .15rem 0 0; }
+.quest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .65rem; }
+.quest-card {
+	display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .95rem;
+	align-items: start; padding: clamp(.85rem, 1.6vw, 1.35rem);
+	border: 1px solid var(--color-line);
+	background: linear-gradient(110deg, #192131, var(--color-background-box) 78%);
+}
+.quest-card[data-state="active"] { border-color: var(--track); box-shadow: inset 3px 0 var(--track); }
+.quest-card[data-cleared] .quest-state { color: var(--track); }
+.quest-emblem {
+	display: grid; place-items: center; width: 2.7rem; aspect-ratio: 1; margin-top: .1rem;
+	color: var(--track); font: 800 1.25rem var(--font-display);
+	background: color-mix(in srgb, var(--track) 8%, #111520); border: 1px solid color-mix(in srgb, var(--track) 40%, #212537);
+	border-radius: .12rem .7rem .12rem .7rem;
+}
+.side-track .quest-emblem { font: 1.45rem system-ui; }
+.quest-copy small { display: block; color: var(--track); text-transform: uppercase; font-size: .64rem; }
+.quest-copy h3 { margin: .23rem 0; font-size: clamp(1.35rem, 2.1vw, 1.85rem); }
+.quest-copy p { margin: 0; color: var(--color-muted); font-size: .9rem; line-height: 1.47; }
+.quest-copy details { border: none; background: none; margin: .45rem 0 0; padding: 0; }
+.quest-copy summary { color: var(--color-muted); font-size: .78rem; }
+.quest-copy .quest-restart { margin-top: .6rem; background: transparent; color: var(--track); font-size: .8rem; }
+.quest-copy details p { margin-top: .4rem; }
+.quest-copy details ol { padding-left: 1.2rem; margin: .55rem 0 0; color: var(--color-text); font-size: .83rem; }
+.quest-copy details li + li { margin-top: .25rem; }
+.quest-card-actions { display: grid; justify-items: end; gap: .65rem; }
+.quest-state { color: var(--color-muted); white-space: nowrap; }
+.quest-card-actions button { background: transparent; color: var(--track); border: 1px solid var(--color-border); padding: .38rem .65rem; font-size: .78rem; }
+.quest-card-actions button:enabled:is(:hover,:focus-visible), .quest-card[data-state="active"] .quest-card-actions button { color: var(--color-background); background: var(--track); }
+@media (max-width: 68rem) and (min-width: 47.01rem) {
+	.quest-card { grid-template-columns: auto minmax(0, 1fr); }
+	.quest-card-actions { grid-column: 2; display: flex; align-items: center; justify-content: space-between; }
+}
+@media (max-width: 47rem) {
+	.quest-jump { display: flex; flex-wrap: wrap; gap: 1.5rem; padding-block: .85rem; border-bottom: 1px solid var(--color-line); }
+	.quest-jump a { font: 600 .8rem var(--font-body); }
+	.journal-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+	.journal-cover { background-position: center, 64% center; }
+	.journal-intro { text-shadow: 0 1px 8px #080a12; }
+}
+@media (max-width: 31rem) {
+	.journal-cover { min-height: 18rem; background-position: center, 91% center; background-image: linear-gradient(0deg, #090d18 4%, rgb(9 13 24 / 87%) 45%, transparent 90%), url("../assets/quest-outpost.webp"); }
+	.quest-card { grid-template-columns: auto minmax(0,1fr); gap: .65rem; }
+	.quest-card-actions { grid-column: 2; display:flex; align-items:center; justify-content:space-between; }
+	.quest-emblem { width: 2.1rem; }
+}

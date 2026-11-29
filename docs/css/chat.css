@@ -24,7 +24,7 @@ html:has(#chat-page) {
 	grid-row: 2;
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
+	align-items: center;
 	gap: 0.2rem 0.75rem;
 	width: auto;
 	margin: 0;
@@ -34,7 +34,6 @@ html:has(#chat-page) {
 
 #chat-page > .chat-page-heading h1 { margin: 0; font-size: 1.25rem; }
 .chat-intro { font-size: 0.875rem; color: var(--color-muted); }
-#chat-page > .chat-page-heading .chat-intro { margin: 0; }
 #chat-page > :is(#chat, #workbench-status) { grid-row: 3; }
 #chat-page > #workbench-status { align-self: start; z-index: 1; margin: 0; padding: 0.4rem var(--page-gutter); }
 
@@ -144,6 +143,7 @@ html:has(#chat-page) {
 }
 
 #chat-project-list a[data-action="play"] {
+	font-size: 0.78rem;
 	display: grid;
 	place-items: center;
 	flex: none;
@@ -153,6 +153,8 @@ html:has(#chat-page) {
 	color: var(--color-primary);
 	outline-offset: -2px;
 }
+
+#chat-project-list a[data-action="play"]::before { content: none; }
 
 #chat-project-list a[data-action="play"]:hover {
 	background: var(--color-surface-raised);
@@ -816,6 +818,7 @@ html:has(#chat-page) {
 #chat-form {
 	position: relative;
 	display: flex;
+	flex-wrap: wrap;
 	align-items: end;
 	gap: 0.55rem;
 	max-width: var(--chat-width);
@@ -853,8 +856,8 @@ html:has(#chat-page) {
 }
 
 #chat-input {
+	flex: 1 1 8rem;
 	min-width: 0;
-	width: 100%;
 	min-height: 2.6rem;
 	max-height: min(11rem, 28dvh);
 	margin: 0;
@@ -864,6 +867,13 @@ html:has(#chat-page) {
 	background: transparent;
 	line-height: 1.5;
 	resize: none;
+}
+
+.chat-composer-actions {
+	display: flex;
+	align-items: center;
+	gap: inherit;
+	margin-inline-start: auto;
 }
 
 #chat-send,
@@ -894,6 +904,8 @@ html:has(#chat-page) {
 }
 
 #chat-form :is(#chat-attach, #chat-record) img { width: 1.2rem; height: 1.2rem; filter: grayscale(1) brightness(1.65); }
+
+:is(#chat-attachment-model-help, #chat-attachment-destination) { overflow-wrap: anywhere; }
 
 #chat-stop-recording:not([hidden]) {
 	color: var(--color-accent-detail);
@@ -981,7 +993,7 @@ html:has(#chat-page) {
 .chat-attachments button img { width: 0.8rem; height: 0.8rem; }
 .chat-attachments button:hover { background: var(--color-surface-raised); }
 .chat-attachments button:focus-visible { outline-offset: -2px; }
-:is(#chat-attachment-status, #chat-image-model-notice) {
+:is(#chat-attachment-status, #chat-image-model-notice, #chat-attachment-destination) {
 	margin: 0.3rem auto 0;
 	max-width: var(--chat-width);
 	font-size: 0.78rem;

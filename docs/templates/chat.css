@@ -13,7 +13,7 @@
 	grid-column: 1 / -1;
 }
 
-#project-chat > .chat-intro { color: var(--color-muted); font-size: 0.875rem; }
+#project-chat .chat-intro { color: var(--color-muted); font-size: 0.875rem; }
 
 #chat-log {
 	display: flex;
@@ -60,4 +60,4 @@
 #chat-message { min-height: 4rem; }
 .chat-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 #chat-auth { margin-block: 0.75rem; }
-#chat-status { min-height: 1.5em; margin-top: 0.75rem; }
+.chat-status-row { min-height: 1.5em; margin-top: 0.75rem; }

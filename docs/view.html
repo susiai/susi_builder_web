@@ -11,6 +11,9 @@
 
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/vfs-preview.css" />
 		<script defer src="js/script-loader.js"></script>
 		<script defer src="js/vfs.js"></script>
@@ -22,6 +25,14 @@
 	<body id="preview-page">
 		<iframe id="site-menu" title="Pages" hidden></iframe>
 		<main id="preview-browser">
+			<div id="preview-tools" hidden>
+				<button class="info-button" type="button" interestfor="view-guide"><span aria-hidden="true">ⓘ</span> About this preview</button>
+				<div class="info-panel" id="view-guide" popover="hint" role="region" aria-label="Try your app">
+					<strong>Try your app</strong>
+					<p>This tab shows the saved app from your browser workspace. Try its controls. After editing the app in Chat or Code Studio, reload this tab to see the latest changes.</p>
+					<a href="apps.html">Open Apps to edit or download an app</a>
+				</div>
+			</div>
 			<div id="preview-notice">
 				<p id="preview-status" data-vfs-open-status role="status">Loading project from the VFS…</p>
 			</div>

@@ -21,6 +21,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/templates.css" />
 		<script defer src="js/script-loader.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
@@ -40,6 +43,15 @@
 			<h1>Create App</h1>
 			<p>Build a chatbot, dashboard, portfolio, or knowledge base. Start with a template and customize its design, layout, and tools.</p>
 			<nav class="template-page-links" aria-label="Create App shortcuts">
+				<button class="info-button" type="button" interestfor="create-guide"><span aria-hidden="true">ⓘ</span> Quick start</button>
+				<div class="info-panel" id="create-guide" popover="hint" role="region" aria-label="Build your first app">
+					<strong>Build your first app</strong>
+					<ol>
+						<li>Name your app and choose a starter. A landing page is a simple first project.</li>
+						<li>Try it in the live preview, then choose <b>Create App</b> to save it in this browser.</li>
+						<li>Choose <b>Edit with Chat</b> and describe one change. In Chat, choose <b>View</b> beside your project to try the result.</li>
+					</ol>
+				</div>
 				<a href="#template-catalog">Browse templates</a>
 				<a class="template-preview-link" href="#template-preview-panel">Jump to preview ↓</a>
 			</nav>
@@ -48,7 +60,7 @@
 			<main id="templates-workspace">
 				<form id="template-form" autocomplete="off">
 					<label for="template-name">App name</label>
-					<small id="template-name-help">This is a folder name under /Apps/ in the virtual file system.</small>
+					<small id="template-name-help">The name you’ll see in Apps.</small>
 					<input id="template-name" name="name" value="My next website" maxlength="80" required
 						aria-describedby="template-name-help" />
 					<fieldset id="template-designs">
@@ -97,7 +109,11 @@
 						<!-- Generated template designs -->
 					</fieldset>
 					<fieldset>
-						<legend><span>02</span> Give it a purpose</legend>
+						<legend class="with-info"><span>02</span> Give it a purpose <button class="info-button" type="button" interestfor="purpose-guide" aria-label="About template purpose"><span aria-hidden="true">ⓘ</span></button></legend>
+						<div class="info-panel" id="purpose-guide" popover="hint" role="region" aria-label="About template purpose">
+							<strong>About template purpose</strong>
+							<p>Choose what the app should do. The starter selects a layout and tools for you. You can adjust those choices before creating the app.</p>
+						</div>
 						<label for="template-purpose">What are you making?</label>
 						<select id="template-purpose" name="purpose" aria-describedby="template-purpose-help">
 							<!-- Generated template purposes -->
@@ -135,7 +151,11 @@
 						<p id="template-game-help" hidden>Level, sprite and playtest edits in the preview are included when you create the app.</p>
 					</fieldset>
 					<fieldset id="template-libraries">
-						<legend><span>04</span> Bring your tools</legend>
+						<legend class="with-info"><span>04</span> Bring your tools <button class="info-button" type="button" interestfor="library-guide" aria-label="About app libraries"><span aria-hidden="true">ⓘ</span></button></legend>
+						<div class="info-panel" id="library-guide" popover="hint" role="region" aria-label="About app libraries">
+							<strong>About app libraries</strong>
+							<p>Libraries add features to the app you create, such as charts or a chatbot. Keep the starter’s choices for your first app. You can use Builder’s coding agent with any app you create.</p>
+						</div>
 						<p>Purpose suggests a starting selection. Every library is optional and copied into your app.</p>
 						<div id="template-library-options">
 							<fieldset id="template-independent-libraries">
@@ -158,12 +178,19 @@
 				</form>
 				<div class="template-preview-column">
 					<aside id="template-preview-panel" aria-labelledby="template-preview-title" tabindex="-1">
+						<small>Your starting point</small>
 						<div class="template-preview-toolbar">
-							<div><small>Your starting point</small><h2 id="template-preview-title">Live preview</h2></div>
-							<button id="template-phone" type="button" aria-pressed="false">Phone view</button>
-							<button id="template-refresh" type="button">Refresh</button>
+							<h2 class="with-info" id="template-preview-title">Live preview <button class="info-button" type="button" interestfor="live-preview-guide" aria-label="About the live preview"><span aria-hidden="true">ⓘ</span></button></h2>
+							<div class="template-preview-actions">
+								<button id="template-phone" type="button" aria-pressed="false">Phone view</button>
+								<button id="template-refresh" type="button">Refresh</button>
+							</div>
 						</div>
-						<p id="template-preview-status" role="status">Preview loads when visible.</p>
+						<div class="info-panel" id="live-preview-guide" popover="hint" role="region" aria-label="Try your starter">
+						<strong>Try your starter</strong>
+						<p>Change the design or purpose to see how it looks. Choose <b>Create App</b> to save your project, then open it in Chat to make changes.</p>
+					</div>
+					<p id="template-preview-status" role="status">Preview loads when visible.</p>
 						<div id="template-frame-shell"><iframe id="template-preview" title="Generated website preview"></iframe></div>
 						<details id="template-files"><summary>App files</summary><pre id="template-file-list"></pre></details>
 					</aside>

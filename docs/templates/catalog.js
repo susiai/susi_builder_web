@@ -33,6 +33,10 @@ globalThis.templateCatalog = {
       { "source": "docs/js/transformer-model-assets.js", "path": "js/transformer-model-assets.js", "rawScript": true },
       { "source": "docs/js/llm-local.js", "path": "js/llm-local.js", "rawScript": true },
       { "source": "docs/js/chat-model-settings.js", "path": "js/chat-model-settings.js", "rawScript": true },
+      { "source": "docs/css/context-help.css", "path": "css/context-help.css" },
+      { "source": "docs/js/context-help.js", "path": "js/context-help.js", "rawScript": true },
+      { "source": "docs/js/vendor/interestfor-1.0.14.min.js", "path": "js/vendor/interestfor-1.0.14.min.js", "rawScript": true },
+      { "source": "docs/js/vendor/interestfor-LICENSE.txt", "path": "js/vendor/interestfor-LICENSE.txt" },
       { "source": "docs/css/chat-model-settings.css", "path": "css/chat-model-settings.css" },
       { "source": "docs/js/template-chat.js", "path": "js/chat.js" },
       { "source": "docs/templates/chat.css", "path": "css/chat.css" },
@@ -41,8 +45,8 @@ globalThis.templateCatalog = {
       { "source": "docs/js/vendor/onnxruntime-LICENSE.txt", "path": "js/vendor/onnxruntime-LICENSE.txt" },
       { "source": "docs/js/vendor/onnxruntime-ThirdPartyNotices.txt", "path": "js/vendor/onnxruntime-ThirdPartyNotices.txt" }
     ],
-    "scripts": ["js/workspace-config-store.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/llm-local.js"],
-    "bytes": 1199871
+    "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/llm-local.js"],
+    "bytes": 1216604
   },
   "designs": [
     {

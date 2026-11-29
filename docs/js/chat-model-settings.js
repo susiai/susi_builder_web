@@ -15,7 +15,13 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	const forgetKey = get("api-key-clear");
 	const timeout = get("request-timeout"), prompt = get("systemprompt"), thinking = get("thinking");
 	const choices = get("model-choices"), modelStatus = get("model-status"), refresh = get("refresh-models");
+	const browserModelInfo = get("browser-model-info");
 	const ollamaSetup = get("ollama-setup");
+	get("open-ollama-guide").addEventListener("click", () => {
+		get("local-engine-guide").hidePopover?.();
+		ollamaSetup.open = true;
+		ollamaSetup.querySelector("summary").focus();
+	});
 	const modelLoading = get("models-local-progress");
 	const apiSelection = get("api-model-entry");
 	const save = get("save-chat-model"), saveStatus = get("chat-model-settings-status");
@@ -62,6 +68,8 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		methods.disabled = timeout.disabled = thinking.disabled = locked;
 		if (prompt) prompt.disabled = locked;
 		apiFields.hidden = refresh.hidden = local;
+		if (!local && !browserModelInfo.hidden) get("browser-model-guide").hidePopover?.();
+		browserModelInfo.hidden = !local;
 		apiSelection.hidden = local;
 		apiFields.disabled = locked || local;
 		modelID.disabled = refresh.disabled = key.disabled = forgetKey.disabled = locked || local || !hasHost;
@@ -200,6 +208,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			showApiList([...models.values()], models.size ?
 				`${models.size} model${models.size === 1 ? "" : "s"} available.` :
 				emptyMessage, { connected: true });
+			globalThis.questJournal?.signal?.("connected");
 		} catch (error) {
 			if (request.signal.aborted) return;
 			showApiList([], `Could not load models. ${error.message || error}`, { error: true });
@@ -277,6 +286,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 				catch { notice(saveStatus, "Settings saved. This browser could not store the session key.", true); return; }
 			}
 			notice(saveStatus, "Chat model settings saved.");
+			globalThis.questJournal?.signal?.("saved", { provider: config.chatProvider, model: config.model, host: config.apihost });
 		} catch (error) {
 			notice(saveStatus, error.message || String(error), true);
 		} finally {
@@ -327,6 +337,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			testReply.hidden = false;
 			const outcome = finishReason === "length" ? "Test reached the output limit with" : "Test complete with";
 			notice(testStatus, `${outcome} ${localStatus?.label || model || settings.model}.`);
+			globalThis.questJournal?.signal?.("tested", { provider: settings.chatProvider, model: settings.model, host: settings.apihost });
 			if (local && model === chatLocalPrimary && matchesSavedPair(settings)) {
 				const saved = await readConfig().catch(() => null);
 				if (!controller.signal.aborted && matchesSavedPair(settings, saved)) {

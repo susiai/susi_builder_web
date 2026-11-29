@@ -5,6 +5,12 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 	allowBrowser = true, showProjectPreview = true, demo = false, container = document.body, projectsRoot } = {}) {
 	if (document.getElementById("chat")) throw new Error("Chat is already mounted.");
 	container.insertAdjacentHTML("beforeend", chatMarkup(container !== document.body));
+	const chatAttach = document.getElementById("chat-attach");
+	const attachmentInfo = document.getElementById("chat-attachment-info");
+	if (attachmentInfo) {
+		chatAttach.after(attachmentInfo);
+		attachmentInfo.hidden = false;
+	}
 	if (demo) {
 		document.getElementById("chat-status").textContent = "Create the app to configure a model and start chatting.";
 		document.getElementById("chat-projects-empty").textContent = projectsRoot
@@ -25,15 +31,19 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 	const chatModel = document.getElementById("chat-model-name");
 	const chatModelWarning = document.getElementById("chat-model-warning");
 	const chatModelLoading = document.getElementById("chat-model-loading");
+	const updateDownloadHelp = bindChatDownloadHelp(chatModelLoading.querySelector("[role=status]"));
 	const inferenceClient = llmClient.create();
 	const chatForm = document.getElementById("chat-form");
 	const chatInput = document.getElementById("chat-input");
-	const chatAttach = document.getElementById("chat-attach");
+	const useExample = document.getElementById("chat-use-example");
 	const chatRecord = document.getElementById("chat-record");
 	const chatStopRecording = document.getElementById("chat-stop-recording");
 	const attachmentInput = document.getElementById("chat-attachment-input");
 	const documentAccept = attachmentInput.accept;
 	const attachmentList = document.getElementById("chat-attachments");
+	const attachmentDestination = document.getElementById("chat-attachment-destination");
+	const attachmentModelHelp = document.getElementById("chat-attachment-model-help");
+	const attachmentTranscriptionHelp = document.getElementById("chat-attachment-transcription-help");
 	const attachmentStatus = document.getElementById("chat-attachment-status");
 	const imageModelNotice = document.getElementById("chat-image-model-notice");
 	const attachmentProgress = document.getElementById("chat-attachment-progress");
@@ -259,6 +269,9 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 		agentChoice.disabled = !vfs || replying;
 		chatEmpty.hidden = turns.length > 0;
 		chatInput.disabled = historyLoading || !hasModel() || !activeProject;
+		useExample.disabled = chatInput.disabled || Boolean(chatInput.value) || composerBusy || replying;
+		attachmentDestination.hidden = !attachments.length || !currentConfig;
+		if (attachmentTranscriptionHelp) attachmentTranscriptionHelp.hidden = speechSettings?.provider !== "api";
 		const needsImageModel = hasImageAttachments(attachments) && !supportsImages(currentConfig);
 		imageModelNotice.hidden = !needsImageModel;
 		chatSend.disabled = !canSendPrompt() || composerBusy || needsImageModel ||
@@ -290,7 +303,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 		document.getElementById("chat-empty-title").textContent = activeProject ? "Start a conversation" : "Choose a project";
 		document.getElementById("chat-empty-description").textContent = activeProject
 			? "Chat can edit files in this project."
-			: "Select a project or create one to start a conversation.";
+			: "A project holds the files for one app. Select a project or create one to start.";
 	}
 
 	function resizeComposer() {
@@ -299,6 +312,12 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 		updateControls();
 	}
 	chatInput.addEventListener("input", resizeComposer);
+	useExample.addEventListener("click", () => {
+		chatInput.value = "Add a camping checklist that I can tick off and reset.";
+		useExample.closest("[popover]").hidePopover();
+		resizeComposer();
+		chatInput.focus();
+	});
 	chatInput.addEventListener("keydown", (event) => {
 		if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
 			event.preventDefault();
@@ -1026,7 +1045,12 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 					label.append(name, location);
 					button.append(image, label);
 					item.append(button);
-					if (showProjectPreview) item.append(createProjectPreviewLink(path));
+					if (showProjectPreview) {
+						const view = createProjectPreviewLink(path);
+						view.textContent = "View";
+						view.setAttribute("aria-label", `View ${name.textContent} (opens in a new tab)`);
+						item.append(view);
+					}
 					items.push(item);
 					projectRows.set(path, button);
 				}
@@ -1054,12 +1078,24 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 
 	function showModelPreparation(state) {
 		renderModelProgress(chatModelLoading, state);
+		updateDownloadHelp(state);
 		if (state?.label) {
 			const label = `Model · ${state.label}`;
 			if (chatModel.textContent !== label) chatModel.textContent = label;
 			chatModel.title = state.fallbackReason || "";
 			chatModel.parentElement.hidden = false;
 		}
+	}
+
+	function showAttachmentDestination(config) {
+		let message = "Your browser model reads the attachment content on this device when you send.";
+		if (config.chatProvider === "api") {
+			const host = URL.canParse(config.apihost) ? new URL(config.apihost).host : "";
+			const endpoint = host ? `the model endpoint at ${host}` : "your selected model endpoint";
+			message = `When you send, ${endpoint} receives the attachment content.`;
+		}
+		attachmentDestination.textContent = message;
+		if (attachmentModelHelp) attachmentModelHelp.textContent = message;
 	}
 
 	async function loadChatConfig() {
@@ -1107,6 +1143,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 				currentConfig = config;
 			}
 			selectedModel = inferenceClient.selectModel(config);
+			showAttachmentDestination(config);
 			modelReady = false;
 			if (selectedModel.canPrepareOnDemand) {
 				chatModel.parentElement.hidden = false;
@@ -1174,6 +1211,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 	}
 
 	async function generateReply(turn, view, config, signal, project) {
+		let usedReviewSkill = false;
 		let round;
 		let renderFrame = 0;
 		let heartbeat;
@@ -1273,6 +1311,10 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 						content: (call.function.arguments || "{}").slice(0, 8000) });
 				},
 				async onToolResult(call, result) {
+					if (globalThis.questJournal?.state.active === "crew" && call.function.name === "search_skills") {
+						try { usedReviewSkill ||= JSON.parse(result.content).matches?.some(match => match.path === "accessibility-review.md"); }
+						catch { /* A failed tool result contains no usable skill. */ }
+					}
 					await workstationStore.append(activeRun.id, { type: "tool-result", name: call.function.name,
 						content: result.content.slice(0, 8000) });
 				},
@@ -1288,6 +1330,12 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 					}
 				}
 			});
+			if (turn.state === "complete") {
+				globalThis.questJournal?.signal?.("headline", { project, provider: config.chatProvider, profile: profile.id });
+				if (globalThis.questJournal?.state.active === "crew") {
+					globalThis.questJournal.signal?.("reviewed", { usedSkill: Boolean(usedReviewSkill && turn.messages.at(-1)?.content?.trim()) });
+				}
+			}
 		} catch (error) {
 			paintDraft();
 			if (!turn.draft) round?.remove();
@@ -1561,7 +1609,8 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 	});
 
 	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape" && narrow && !projectDialog.open) {
+		if (event.key === "Escape" && narrow && chat.dataset.projectsOpen === "true" && !projectDialog.open &&
+			!("showPopover" in HTMLElement.prototype && document.querySelector(":popover-open"))) {
 			showProjects(false, true);
 			projectToggle.focus();
 		}
@@ -1668,15 +1717,15 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 				if ([...agentChoice.options].some(option => option.value === profile)) legacy.profile = profile;
 			} catch { /* Older browser preferences are optional. */ }
 			chatPreferences = { ...await pageSettings.read("chat", legacy), ...chatPreferences };
-			if ([...agentChoice.options].some(option => option.value === chatPreferences.profile)) {
-				agentChoice.value = chatPreferences.profile;
-			}
+			const params = new URLSearchParams(location.search);
+			const profiles = Array.from(agentChoice.options, option => option.value);
+			const profile = [params.get("profile"), chatPreferences.profile].find(value => profiles.includes(value));
+			if (profile) agentChoice.value = profile;
 			restoreProjectSidebar();
 			vfs = await window.vfsReady;
 			if (!projectsRoot) catalog = new ProjectCatalog(vfs);
 			workstationStore = new WorkspaceRunStore(vfs);
 			await refreshChat();
-			const params = new URLSearchParams(location.search);
 			const requested = params.get("project");
 			if (projectPaths.includes(requested)) await selectProject(requested);
 			if (params.has("task")) {
@@ -1718,10 +1767,17 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			<button id="chat-project-toggle" type="button" aria-expanded="true" aria-controls="chat-projects">Projects</button>
 			<span id="chat-project-path">No project selected</span>
 			<label class="chat-label" for="chat-agent">Agent profile</label>
-			<select id="chat-agent" aria-label="Agent profile" data-fit-options>
-				<option value="builder">Builder</option><option value="planner">Planner</option>
-				<option value="reviewer">Reviewer</option><option value="browser">Browser operator</option>
-			</select>
+			<div class="with-info">
+				<select id="chat-agent" aria-label="Agent profile" data-fit-options>
+					<option value="builder">Builder</option><option value="planner">Planner</option>
+					<option value="reviewer">Reviewer</option><option value="browser">Browser operator</option>
+				</select>
+				<button class="info-button" type="button" interestfor="agent-guide" aria-label="About agent profiles"><span aria-hidden="true">ⓘ</span></button>
+			</div>
+			<div class="info-panel" id="agent-guide" popover="hint" role="region" aria-label="Choose an agent profile">
+				<strong>Choose an agent profile</strong>
+				<p>Choose <b>Builder</b> to change project files. <b>Planner</b> proposes steps and <b>Reviewer</b> checks your work.${allowBrowser ? " <b>Browser operator</b> works with tabs you share." : ""}</p>
+			</div>
 			<p id="chat-status" data-vfs-open-status role="status">Loading configuration…</p>
 			<button id="chat-new" type="button" disabled>New chat</button>
 			<p id="chat-model">
@@ -1733,7 +1789,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			</p>
 			<div id="chat-model-loading" class="model-loading" hidden>
 				<progress aria-label="Browser chat model loading"></progress>
-				<span role="status"></span>
+				<div class="with-info"><span role="status"></span></div>
 			</div>
 		</header>
 		<p id="chat-task" hidden></p>
@@ -1742,7 +1798,14 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 				<div id="chat-empty">
 					<div>
 						<h2 id="chat-empty-title">Choose a project</h2>
-						<p id="chat-empty-description">Select a project or create one to start a conversation.</p>
+						<p id="chat-empty-description">A project holds the files for one app. Select a project or create one to start.</p>
+						<button class="info-button" type="button" interestfor="first-change-guide"><span aria-hidden="true">ⓘ</span> Try an example</button>
+						<div class="info-panel" id="first-change-guide" popover="hint" role="region" aria-label="Try a first request">
+							<strong>Try a first request</strong>
+							<p>Choose a project and the Builder profile. Ask for one change, such as a camping checklist with a reset button.</p>
+							<button type="button" id="chat-use-example" disabled>Use example prompt</button>
+							${showProjectPreview ? "<p>After Chat makes the edit, choose <b>View</b> beside your project to try it.</p>" : ""}
+						</div>
 						<button id="chat-import" type="button" hidden>Import previous conversation</button>
 					</div>
 				</div>
@@ -1761,13 +1824,16 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 				<ol></ol>
 				<pre id="chat-queue-preview" aria-label="Queued prompt preview" tabindex="0" hidden></pre>
 			</section>
+			<p id="chat-attachment-destination" hidden></p>
 			<ul id="chat-attachments" class="chat-attachments" aria-label="Files attached to the draft" hidden></ul>
 			<p id="chat-image-model-notice" role="status" hidden>To send images, choose a vision-capable model in
 				<a href="models.html" target="_blank" rel="noopener">Models</a>.</p>
 			<form id="chat-form">
-				<button id="chat-attach" type="button" aria-label="Attach files" title="Attach images, text, PDF or Office files" disabled>
-					<img src="icons/status-mail-attachment.svg" alt="" />
-				</button>
+				<div class="with-info">
+					<button id="chat-attach" type="button" aria-label="Attach files" title="Attach images, text, PDF or Office files" disabled>
+						<img src="icons/status-mail-attachment.svg" alt="" />
+					</button>
+				</div>
 				<input id="chat-attachment-input" type="file"
 					accept="image/*,text/*,.txt,.md,.csv,.tsv,.log,.jsonl,.pdf,application/pdf,.xlsx,.docx,.pptx,
 						application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,
@@ -1776,13 +1842,15 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 					multiple hidden />
 				<label class="chat-label" for="chat-input">Message</label>
 				<textarea id="chat-input" name="message" rows="1" placeholder="chat or make app" disabled></textarea>
-				<button id="chat-record" type="button" aria-label="Record audio" title="Record audio for the prompt" hidden disabled>
-					<img src="icons/device-audio-input-microphone.svg" alt="" />
-				</button>
-				<button id="chat-stop-recording" type="button" aria-label="Stop recording"
-					title="Stop recording and transcribe" hidden><span aria-hidden="true"></span></button>
-				<button id="chat-send" type="submit" disabled><span>Send</span> <span aria-hidden="true">↑</span></button>
-				<button id="chat-stop" type="button" aria-label="Stop" hidden><span>Stop</span> <span aria-hidden="true">■</span></button>
+				<div class="chat-composer-actions">
+					<button id="chat-record" type="button" aria-label="Record audio" title="Record audio for the prompt" hidden disabled>
+						<img src="icons/device-audio-input-microphone.svg" alt="" />
+					</button>
+					<button id="chat-stop-recording" type="button" aria-label="Stop recording"
+						title="Stop recording and transcribe" hidden><span aria-hidden="true"></span></button>
+					<button id="chat-send" type="submit" disabled><span>Send</span> <span aria-hidden="true">↑</span></button>
+					<button id="chat-stop" type="button" aria-label="Stop" hidden><span>Stop</span> <span aria-hidden="true">■</span></button>
+				</div>
 			</form>
 			<div id="chat-microphone" class="dictation-microphone" hidden>
 				<label hidden>Microphone level <meter min="-60" max="0" value="-60"></meter></label>

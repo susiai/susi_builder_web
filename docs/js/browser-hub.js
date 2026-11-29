@@ -142,6 +142,7 @@
 		if (!target || target.action !== method || snapshot.snapshot !== args.snapshot) throw new Error("Read a fresh page before requesting an action.");
 		if (method === "fill" && (typeof args.value !== "string" || args.value.length > 8000)) throw new Error("Invalid field value.");
 		if (pending.size >= 5) throw new Error("Review the pending browser actions first.");
+		const questAction = method === "click" && run?.profile === "Browser operator" && { hub: hubId, tab: tab.id, agent: true, label: target.label };
 		await new Promise((resolve, reject) => {
 			const node = document.createElement("article");
 			node.append(element("h3", `${method === "click" ? "Click" : "Fill"}: ${target.label}`),
@@ -154,6 +155,7 @@
 			actions.append(approve, deny); node.append(actions); $("browser-pending").append(node);
 			const timer = setTimeout(() => rejectApproval(id, "The approval expired."), Math.max(0, expiresAt - Date.now()));
 			pending.set(id, { tab: tab.id, node, reject, timer }); state();
+			if (questAction) globalThis.questJournal?.signal?.("requested", questAction);
 			approve.onclick = () => {
 				if (Date.now() >= expiresAt) { rejectApproval(id, "The approval expired."); return; }
 				clearTimeout(timer); pending.delete(id); node.remove(); state(); resolve();
@@ -164,6 +166,7 @@
 		await checkRequest();
 		if (targets.get(tab.id) !== tab || snapshots.get(tab.id) !== snapshot) throw new Error("Read a fresh page before acting.");
 		const result = await appTabs.request(tab.id, method, args);
+		if (questAction) globalThis.questJournal?.signal?.("approved", questAction);
 		snapshots.delete(tab.id);
 		return result;
 	}
@@ -195,6 +198,7 @@
 	function openApp(url, remember = false) {
 		try {
 			appTabs.open(url); state();
+			if (url.href === new URL("browser-lab.html", location.href).href) globalThis.questJournal?.signal?.("practice", { hub: hubId });
 			if (remember) {
 				// A launch URL can contain a one-time token. Only remember ordinary app addresses.
 				const plain = ["http:", "https:"].includes(url.protocol) && !url.search && !url.hash;
@@ -318,6 +322,8 @@
 				if (!peers.has(peer.id) || peer.shared || peer.window.closed) return;
 				peer.shared = true;
 				addTarget(tab);
+				globalThis.questJournal?.signal?.("shared", { hub: hubId, tab: tab.id, permission: tab.permission,
+					practice: tab.url === "Local practice app" || tab.url === new URL("browser-lab.html", location.href).href });
 				peer.port.postMessage({ type: "accepted" });
 			};
 			if (peer.incoming) offerTab(tab, accept, () => close(peer.id));

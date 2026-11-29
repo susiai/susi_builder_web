@@ -1,0 +1,96 @@
+/* The same panel opens on hover, keyboard focus or a touch-and-hold. */
+:root { --info-target-size: 2rem; }
+
+@media (pointer: coarse) {
+	:root { --info-target-size: 2.75rem; }
+}
+
+.with-info {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	max-inline-size: 100%;
+}
+
+.with-info > p { margin: 0; }
+
+button.info-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	flex: none;
+	min-width: var(--info-target-size);
+	min-height: var(--info-target-size);
+	padding: 0.2rem 0.4rem;
+	border: 0;
+	border-radius: 0.35rem;
+	clip-path: none;
+	background: transparent;
+	box-shadow: none;
+	color: var(--color-link, var(--color-primary));
+	font: 600 0.85rem/1.3 var(--font-body, system-ui);
+	vertical-align: middle;
+	cursor: default;
+	--interest-delay: 0s;
+	interest-delay: var(--interest-delay);
+}
+
+button.info-button[hidden] { display: none; }
+
+button.info-button > span {
+	font: 1.2rem/1 system-ui, sans-serif;
+}
+
+button.info-button:is(:hover, :focus-visible) {
+	background: var(--color-surface-raised);
+	color: var(--color-foreground);
+}
+
+.info-panel[popover] {
+	box-sizing: border-box;
+	width: min(22rem, calc(100vw - 2rem));
+	max-height: min(24rem, 65dvh);
+	overflow: auto;
+	padding: 1rem;
+	border: 1px solid var(--color-border);
+	border-inline-start: 3px solid var(--color-primary);
+	border-radius: 0.4rem;
+	background: var(--color-background-box);
+	color: var(--color-foreground);
+	box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 25%);
+	font: 400 0.9rem/1.5 var(--font-body, system-ui);
+	text-align: start;
+}
+
+.info-panel > strong { display: block; }
+.info-panel > :is(p, ol) { margin: 0.5rem 0 0; }
+.info-panel > ol { padding-inline-start: 1.3rem; }
+.info-panel li + li { margin-block-start: 0.4rem; }
+.info-panel > :is(a, button) { display: inline-block; margin-block-start: 0.6rem; }
+
+@supports (position-area: bottom) {
+	@position-try --help-in-viewport {
+		position-area: none;
+		inset: 0;
+		margin: auto;
+	}
+
+	.info-panel[popover] {
+		inset: auto;
+		position-area: bottom span-right;
+		position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline, --help-in-viewport;
+		/* A continuous hover area lets the pointer reach links inside the panel. */
+		margin: 0;
+	}
+}
+
+@media (max-width: 48rem) {
+	@supports (position-area: bottom span-all) {
+		.info-panel[popover] {
+			position-area: bottom span-all;
+			position-try-fallbacks: flip-block, --help-in-viewport;
+			justify-self: center;
+		}
+	}
+}

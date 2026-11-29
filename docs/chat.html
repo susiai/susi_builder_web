@@ -21,6 +21,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/chat.css" />
 		<link rel="stylesheet" href="css/speech-dictation.css" />
 		<style>
@@ -40,7 +43,27 @@
 		<header class="chat-page-heading">
 			<h1>Chat</h1>
 			<!-- shared chat intro -->
-			<p class="chat-intro">Describe what you want to do and include any details Chat should use.</p>
+			<div class="with-info">
+				<p class="chat-intro">Describe what you want to do and include any details Chat should use.</p>
+				<button class="info-button" type="button" interestfor="chat-guide" aria-label="Getting started with Chat"><span aria-hidden="true">ⓘ</span></button>
+			</div>
+			<div class="info-panel" id="chat-guide" popover="hint" role="region" aria-label="Getting started with Chat">
+				<strong>Getting started with Chat</strong>
+				<p>Write one request and choose <b>Send</b>. The first time you use the browser model, allow time for it to download. For more demanding tasks, you can connect a larger model running on your computer through Ollama or another compatible engine in <a href="models.html">model settings</a>.</p>
+			</div>
+			<button id="chat-download-info" class="info-button" type="button" interestfor="chat-download-guide" aria-label="About the first download" hidden><span aria-hidden="true">ⓘ</span></button>
+			<div class="info-panel" id="chat-download-guide" popover="hint" role="region" aria-labelledby="chat-download-title">
+				<strong id="chat-download-title">About the first download</strong>
+				<p>Your first reply takes longer because Chat downloads the model files it needs to run on your device. You can type your next message while you wait. Once the files are saved in this browser, Chat can use the model offline.</p>
+			</div>
+			<!-- workbench-only help -->
+			<button id="chat-attachment-info" class="info-button" type="button" interestfor="chat-attachment-guide" aria-label="Use a file in Chat" hidden><span aria-hidden="true">ⓘ</span></button>
+			<div class="info-panel" id="chat-attachment-guide" popover="hint" role="region" aria-labelledby="chat-attachment-guide-title">
+				<strong id="chat-attachment-guide-title">Use a file in Chat</strong>
+				<p>Choose <b>Attach files</b>, pick a spreadsheet, and ask “Which month had the most sales?” You can also attach an image if your chat model supports vision.</p>
+				<p id="chat-attachment-model-help">When you send a message, the browser model reads its attachments on your device. If you use an API model, the selected endpoint receives their content.</p>
+				<p id="chat-attachment-transcription-help" hidden>Choosing an audio file sends it to your configured transcription service immediately. Its transcript is added to your draft.</p>
+			</div>
 			<!-- shared chat intro -->
 		</header>
 		<script defer src="js/browser-client.js"></script>

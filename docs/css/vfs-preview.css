@@ -17,9 +17,18 @@ html:has(#preview-page) {
 #preview-browser {
 	display: grid;
 	grid-row: 2;
-	grid-template-rows: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr);
 	background: var(--color-surface-inset);
 }
+
+#preview-tools {
+	grid-row: 1;
+	padding-inline: var(--page-gutter);
+	text-align: end;
+	background: var(--color-background-box);
+}
+
+#preview-notice, #preview-frame { grid-row: 2; }
 
 #preview-notice {
 	width: min(100%, 42rem);

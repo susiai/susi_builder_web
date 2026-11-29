@@ -103,7 +103,7 @@ function rewritePreviewCSS(source, resolve) {
 }
 
 // Runs inside the opaque iframe. Object URLs created there also work when opened from file://.
-function startVfsPreview(id, origin, policy) {
+function startVfsPreview(id, origin, policy, observe) {
 	const send = (type, extra = {}) => parent.postMessage({ preview: id, type, ...extra }, "*");
 	// The private port belongs to this document, even if another page later occupies the same iframe.
 	const { port1: host, port2 } = new MessageChannel();
@@ -441,11 +441,16 @@ function startVfsPreview(id, origin, policy) {
 		document.close();
 		if (pageURL.hash) document.getElementById(decodeURIComponent(pageURL.hash.slice(1)))?.scrollIntoView();
 		send("rendered", { url: pageURL.href });
+		if (observe) {
+			const watch = () => observe(kind => send("observation", { kind }));
+			if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch, { once: true });
+			else watch();
+		}
 	}
 }
 
 function createVfsPreview(frame, snapshot, {
-	onNavigate = () => {}, onError = () => {}, onDiagnostic = () => {}, allowRemoteResources = false, projectFiles, projectWorkspace, localModel
+	onNavigate = () => {}, onError = () => {}, onDiagnostic = () => {}, allowRemoteResources = false, projectFiles, projectWorkspace, localModel, observe, onObservation
 } = {}) {
 	let current;
 	let pending;
@@ -502,6 +507,7 @@ function createVfsPreview(frame, snapshot, {
 				projectWorkspace: Boolean(projectWorkspace), localModel: Boolean(localModel)
 			});
 		} else if (event.data.type === "rendered") settle(undefined, event.data.url);
+		else if (event.data.type === "observation" && typeof event.data.kind === "string" && event.data.kind.length < 120) onObservation?.(event.data.kind);
 		else if (event.data.type === "error") { settle(new Error(event.data.message)); onError(event.data.message); }
 		else if (event.data.type === "navigate") onNavigate(event.data.url);
 		else if (event.data.type === "open-external" && navigator.userActivation?.isActive !== false) {
@@ -538,7 +544,7 @@ function createVfsPreview(frame, snapshot, {
 				settle(new Error("The project did not finish starting. Try refreshing the page."));
 			}, 15000);
 			const script = rewritePreviewCSS.toString() + "\n(" + startVfsPreview.toString() + ")(" +
-				JSON.stringify(current) + "," + JSON.stringify(VFS_PREVIEW_ORIGIN) + "," + JSON.stringify(policy) + ");";
+				JSON.stringify(current) + "," + JSON.stringify(VFS_PREVIEW_ORIGIN) + "," + JSON.stringify(policy) + "," + (observe ? observe.toString() : "null") + ");";
 			frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' +
 				policy.replaceAll('"', "&quot;") + '"><script>' +
 				script.replace(/<\/script/gi, "<\\/script") + "</script></head><body></body></html>";

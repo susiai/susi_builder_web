@@ -10,6 +10,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 
 		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/vfs-editor.css" />
 		<link rel="stylesheet" href="css/prompt-chat.css" />
@@ -90,10 +93,18 @@
 						<img class="vfs-image-preview" alt="" />
 					</div>
 					<form id="studio-chat" class="prompt-chat" aria-label="File chat" hidden>
-						<label for="studio-chat-prompt"><span aria-hidden="true">✦</span> File chat
-							<small id="studio-chat-selection" hidden>Selection included</small>
-						</label>
+						<div class="with-info">
+							<label for="studio-chat-prompt"><span aria-hidden="true">✦</span> File chat
+								<small id="studio-chat-selection" hidden>Selection included</small>
+							</label>
+							<button type="button" class="info-button" interestfor="studio-chat-guide" aria-label="How File chat works"><span aria-hidden="true">ⓘ</span></button>
+						</div>
 						<button type="button" id="studio-chat-close" class="prompt-chat-close" aria-label="Close file chat" title="Close (Esc)">×</button>
+						<div id="studio-chat-guide" class="info-panel" popover="hint" role="region" aria-labelledby="studio-chat-guide-title">
+							<strong id="studio-chat-guide-title">How File chat works</strong>
+							<p>Ask about the saved file you have open, or describe a change. To focus on one passage, select it in the editor first. Try “Explain this function” or “Shorten this paragraph.”</p>
+							<p>File chat saves edits directly to the file. Choose <b>Undo AI edit</b> to reverse its last edit.</p>
+						</div>
 						<textarea id="studio-chat-prompt" class="prompt-chat-input" rows="2" required placeholder="Describe a change to this file…"></textarea>
 						<div id="studio-chat-actions" class="prompt-chat-actions">
 							<span id="studio-chat-status" class="prompt-chat-status" role="status"></span>

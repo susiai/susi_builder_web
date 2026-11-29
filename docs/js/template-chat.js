@@ -75,6 +75,7 @@
 		const form = get('chat-form'), log = get('chat-log'), input = get('chat-message');
 		const send = get('chat-send'), stop = get('chat-stop'), reset = get('chat-new'), status = get('chat-status');
 		const modelStatus = get('chat-model-status');
+		const updateDownloadHelp = bindChatDownloadHelp(status);
 		const workspace = demo ? undefined : await openBasicChat();
 		const settings = workspace ? await workspace.readConfig() : {};
 		const selectedModel = client.selectModel(settings);
@@ -138,6 +139,7 @@
 						messages: [{ role: 'system', content: settings.systemprompt }, ...messages, prompt],
 						onStatus: stage => report(status, stage),
 						onProgress(state) {
+							updateDownloadHelp(state);
 							if (state.message) report(status, state.message);
 							if (state.ready) report(modelStatus, [state.label, state.fallbackReason].filter(Boolean).join(' · '));
 						},
@@ -160,6 +162,7 @@
 				report(status, current.signal.aborted ? 'Reply stopped.' :
 					usesKey ? networkError(error) : error.message, !current.signal.aborted);
 			} finally {
+				updateDownloadHelp();
 				active = undefined;
 				send.disabled = false;
 				reset.disabled = !messages.length;

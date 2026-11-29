@@ -10,6 +10,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/skills.css" />
 		<script defer src="js/script-loader.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
@@ -29,7 +32,15 @@
 		<div id="layout">
 			<main id="skills-browser">
 				<aside aria-label="Available skills">
-					<h2>Available skills</h2>
+					<header class="with-info">
+						<h2>Available skills</h2>
+						<button type="button" class="info-button" interestfor="skill-activation-guide" aria-label="Using skills in Chat"><span aria-hidden="true">ⓘ</span></button>
+					</header>
+					<div class="info-panel" id="skill-activation-guide" popover="hint" role="region" aria-labelledby="skill-activation-title">
+						<strong id="skill-activation-title">Using skills in Chat</strong>
+						<p>A skill gives Chat a set of steps for a task. Select a file name to preview the steps. Check its box so Chat can find them for matching requests, or uncheck it to turn the skill off and keep it in your library.</p>
+						<p>Try checking <code>accessibility-review.md</code> and asking Chat, “Review my page for keyboard accessibility.”</p>
+					</div>
 					<label for="skill-filter">Find a skill</label>
 					<input type="search" id="skill-filter" placeholder="Filter by file name" />
 					<p id="skill-activation-help">Check a skill to let Chat agents find and use it.</p>

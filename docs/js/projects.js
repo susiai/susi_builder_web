@@ -97,6 +97,7 @@
 				try {
 					const { name, blob } = await vfs.archive.exportFolder(project);
 					downloadVfsBlob(blob, name);
+					globalThis.questJournal?.signal?.("exported", { project });
 				} catch (error) {
 					notice(`Could not download ${project} as ZIP. ${error?.message || error}`, true);
 				} finally {

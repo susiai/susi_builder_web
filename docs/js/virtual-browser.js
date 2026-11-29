@@ -7,6 +7,7 @@
 		const menu = document.getElementById("site-menu");
 		menu.src = "navigation.html";
 		menu.hidden = false;
+		document.getElementById("preview-tools").hidden = false;
 	}
 	const notice = document.getElementById("preview-notice");
 	const status = document.getElementById("preview-status");
@@ -50,7 +51,9 @@
 		const snapshot = await prepareVfsPreview(workbench
 			? entries.filter(entry => !entry.path.startsWith(".chat-workspace/"))
 			: entries);
+		await globalThis.questJournal?.ready;
 		preview = createVfsPreview(frame, snapshot, {
+			...globalThis.questJournal?.previewOptions?.(folder),
 			onNavigate: navigate, onError: showError, allowRemoteResources: true,
 			projectFiles: project ? createPreviewProjectFiles(vfs, folder) : undefined,
 			projectWorkspace: workspace ?? (browserChat ? (name, args) => {

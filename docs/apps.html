@@ -10,6 +10,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/projects.css" />
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/project-catalog.js"></script>
@@ -20,7 +23,15 @@
 	<body id="projects-page">
 		<iframe id="site-menu" title="Pages" src="navigation.html#apps"></iframe>
 		<header>
-			<h1>Apps</h1>
+			<div class="with-info">
+				<h1>Apps</h1>
+				<button class="info-button" type="button" interestfor="share-app-guide"><span aria-hidden="true">ⓘ</span> Share an app</button>
+			</div>
+			<div class="info-panel" id="share-app-guide" popover="hint" role="region" aria-labelledby="share-app-title">
+				<strong id="share-app-title">Share an app</strong>
+				<p><b>View</b> opens the copy saved in this browser. To share your app, choose <b>Download as ZIP</b> beside <b>View</b> on its card.</p>
+				<p>Send the ZIP to someone. They can unzip it and open <code>index.html</code> in their browser. For a public link, publish the unzipped files on a static web host.</p>
+			</div>
 			<p>Create an app, open it in Chat or Code Studio, or use its star to pin it to Home.</p>
 		</header>
 		<main id="layout">

@@ -184,8 +184,11 @@ const templateEngine = (() => {
 			]);
 			settings.appId = newVfsGeneration();
 		}
+		const basicIntro = withChat && chatIntro.split('<!-- workbench-only help -->', 1)[0].trimEnd()
+			.replace('href="models.html"', 'href="config.html"');
+		const workbenchIntro = workbench && chatIntro.replace('href="models.html"', 'href="agent-chat-config.html"');
 		const pageAssets = packages.filter(item => item.blocks);
-		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, chatIntro));
+		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, basicIntro || workbenchIntro));
 		if (withChat) files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
 		if (workbench) {
 			const destination = withChat ? 'agent-chat.html' : 'index.html';
@@ -199,7 +202,7 @@ const templateEngine = (() => {
 			files.set('js/workbench-start.js', 'const container = document.getElementById("workbench-panel") || document.body;\n' +
 				'susiChatApp.mount({ container }).catch(error => {\n' +
 				'  document.getElementById("workbench-status").textContent = error.message || String(error);\n});\n');
-			if (workbenchHome || withChat) files.set(destination, makeTemplateWorkbench(settings, design, withChat, chatIntro));
+			if (workbenchHome || withChat) files.set(destination, makeTemplateWorkbench(settings, design, withChat, workbenchIntro));
 			const returnTo = workbenchHome || withChat ? destination : 'index.html#workbench-panel';
 			files.set('agent-chat-config.html', makeTemplateChatConfig(settings, design, modelSettings, returnTo));
 			files.set('Projects/', '');
@@ -306,7 +309,7 @@ const templateEngine = (() => {
 			<label for="chat-api-key">API key (optional)</label>
 			<input id="chat-api-key" type="password" autocomplete="off" spellcheck="false" />
 		</details>
-		<p id="chat-status" role="status"></p>`);
+		<div class="with-info chat-status-row"><p id="chat-status" role="status"></p></div>`);
 		if (hasBlock('project-notebook')) add('project-notebook', 'App notebook',
 			'<form id="notebook-form" class="sample-form"><label for="notebook-text">Note · <code id="notebook-name">notes.md</code></label>' +
 			'<textarea id="notebook-text" rows="10" spellcheck="true"></textarea>' +
@@ -445,6 +448,7 @@ const templateEngine = (() => {
 		const firstAction = { 'game-board': 'Play the game', 'data-workspace': 'Explore the data',
 			'project-notebook': 'Open notebook', 'workbench-panel': 'Open Chat Workbench' }[firstTarget] || 'Take a look';
 		const styles = ['css/base.css', ...designStyles(design), 'css/app.css', ...pagePackages.flatMap(item => item.styles), ...libraries.flatMap(lib => lib.styles),
+			...(chat || embeddedWorkbench ? ['css/context-help.css'] : []),
 			...(embeddedWorkbench ? ['css/chat-workbench.css', 'css/speech-dictation.css'] : [])];
 		const scripts = [...(design.scripts || []), ...(chat || workbench ? chatModelAssets.scripts : []), ...libraries.flatMap(lib => lib.scripts), ...pagePackages.flatMap(item => item.scripts),
 			...(has('matter') ? ['js/physics.js'] : []), 'js/app.js',
@@ -492,6 +496,7 @@ const templateEngine = (() => {
 	<link rel="stylesheet" href="css/base.css" />
 	${styleTags(designStyles(design))}
 	<link rel="stylesheet" href="css/chat-workbench.css" />
+	<link rel="stylesheet" href="css/context-help.css" />
 	<link rel="stylesheet" href="css/speech-dictation.css" />
 	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, 'js/susi-chat.js', 'js/workbench-start.js'])}
 </head>
@@ -519,6 +524,7 @@ const templateEngine = (() => {
 	<link rel="stylesheet" href="css/app.css" />
 	<link rel="stylesheet" href="css/chat.css" />
 	<link rel="stylesheet" href="css/chat-model-settings.css" />
+	<link rel="stylesheet" href="css/context-help.css" />
 	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, workbenchPage ? 'js/susi-chat.js' : 'js/vfs.js',
 		'js/chat-model-settings.js', 'js/chat.js'])}
 </head>

@@ -30,6 +30,7 @@
 	const chatToggle = document.getElementById("studio-chat-toggle");
 	const chatUndo = document.getElementById("studio-chat-undo");
 	const chatForm = document.getElementById("studio-chat");
+	const chatGuide = document.getElementById("studio-chat-guide");
 	const chatPrompt = document.getElementById("studio-chat-prompt");
 	const chatSelection = document.getElementById("studio-chat-selection");
 	const chatSubmit = document.getElementById("studio-chat-submit");
@@ -389,6 +390,7 @@
 	}
 
 	function closeChat() {
+		chatGuide.hidePopover?.();
 		chatForm.hidden = true;
 		chatToggle.setAttribute("aria-expanded", "false");
 	}
@@ -486,6 +488,7 @@
 			updateDirty(file);
 			rememberEdit(undefined);
 			showMessage("Last AI edit undone.");
+			globalThis.questJournal?.signal?.("undone", { file: file.path });
 		} catch (error) {
 			showMessage(error?.message || "Unable to undo the last AI edit.", true);
 		} finally {
@@ -552,6 +555,7 @@
 					throw error;
 				}
 				finally { pendingWrites.delete(write); }
+				await globalThis.questJournal?.signal?.("edited", { file: file.path, selected: Boolean(selection) });
 			}
 			const after = committed ?? before;
 			const ranges = StudioFileChat.addedRanges(before, after);
@@ -1099,6 +1103,7 @@
 	chatForm.addEventListener("keydown", event => {
 		if (event.isComposing) return;
 		if (event.key === "Escape" && !chatClose.disabled) {
+			if (chatGuide.hidePopover && chatGuide.matches(":popover-open")) return;
 			event.preventDefault();
 			chatClose.click();
 		} else if (event.target === chatPrompt && event.key === "Enter" && !event.shiftKey) {

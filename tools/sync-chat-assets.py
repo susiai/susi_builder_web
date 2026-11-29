@@ -31,8 +31,10 @@ def main():
 
     for path in (
         "LICENSE",
-        "docs/css/chat-model-settings.css", "docs/js/chat-model-settings.js",
-        "docs/css/chat.css", "docs/js/chat.js", "docs/templates/chat.css",
+        "docs/css/webstation.css",
+        "docs/css/context-help.css", "docs/css/chat-model-settings.css", "docs/js/chat-model-settings.js",
+        "docs/js/context-help.js", "docs/js/vendor/interestfor-1.0.14.min.js", "docs/js/vendor/interestfor-LICENSE.txt",
+        "docs/css/chat.css", "docs/js/chat.js", "docs/templates/chat.css", "docs/js/model-progress.js",
         "docs/js/chat-workspace.js", "docs/js/vfs-projects.js", "docs/js/workstation-tools.js",
         "docs/js/llm-local.js",
     ):

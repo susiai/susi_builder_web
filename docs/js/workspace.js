@@ -82,10 +82,13 @@
 	}
 
 	$("backup-export").onclick = () => run(async () => {
+		const attempt = globalThis.questJournal?.captureAttempt();
 		notice("Reading a consistent workspace snapshot…");
 		const snapshot = await vfs.recovery.read();
-		download(await encodeWorkspace(snapshot));
+		const backup = await encodeWorkspace(snapshot);
+		download(backup);
 		notice("Backup created. Keep the file outside browser storage; session API keys are excluded.");
+		await globalThis.questJournal?.reportAttempt(attempt, "backup", { size: backup.blob.size });
 	});
 	for (const input of [backupFile, restorePassphrase]) input.addEventListener("input", () => {
 		if (input === backupFile) clearRestorePassphrase();
@@ -95,6 +98,7 @@
 	$("backup-inspect").onclick = () => run(async () => {
 		const file = backupFile.files[0];
 		if (!file) { notice("Choose a workspace backup first.", true); return; }
+		const attempt = globalThis.questJournal?.captureAttempt();
 		clearInspection();
 		const request = readRequest;
 		notice("Validating workspace backup…");
@@ -109,6 +113,7 @@
 		$("backup-summary").textContent = `${snapshot.entries.length} file/folder entries, ` +
 			`${snapshot.local.length} conversation/preferences records. ` + (endpoint ? `Model endpoint in backup: ${endpoint}.` : "");
 		notice("Backup validated. Review the replacement scope before restoring.");
+		await globalThis.questJournal?.reportAttempt(attempt, "inspected", { size: file.size });
 	}, error => {
 		if (error.code === "BACKUP_PASSPHRASE_REQUIRED") restorePassphraseField.hidden = false;
 		notice(error.message || String(error), true);

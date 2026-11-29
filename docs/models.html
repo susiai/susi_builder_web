@@ -21,6 +21,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/chat-model-settings.css" />
 		<style>
 			:is(#speech-form, #speech-output-form) > fieldset {
@@ -49,6 +52,20 @@
 					<h2 id="chat-model-title">Chat model</h2>
 					<!-- shared chat model settings -->
 					<div id="chat-model-settings">
+						<div class="model-guidance">
+							<p>For edits that span several files, we recommend running a larger coding model on your computer with Ollama.</p>
+							<button class="info-button" type="button" interestfor="local-engine-guide"><span aria-hidden="true">ⓘ</span> Connect a local engine</button>
+						</div>
+						<div class="info-panel" id="local-engine-guide" popover="hint" role="region" aria-label="Run a larger model locally">
+							<strong>Run a larger model locally</strong>
+							<p>The <b>Browser model</b> lets you start editing without installing anything. A local engine gives you a wider choice of coding models while keeping model requests on your computer.</p>
+							<ol>
+								<li>Install the <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama desktop app</a> or use another OpenAI-compatible local engine. Pick a model that supports <em>tool calls</em> so Chat can read and edit project files.</li>
+								<li>Allow browser connections in your engine. See the <a id="open-ollama-guide" href="#ollama-setup">Ollama setup instructions</a> for installation and download commands.</li>
+								<li>Choose <b>API endpoint</b>. Enter <code>http://localhost:11434</code> for Ollama or the address of your local engine.</li>
+								<li>Choose <b>Check connection</b>, select your model, then choose <b>Run test</b> and <b>Save settings</b>.</li>
+							</ol>
+						</div>
 						<form id="llm-config-form">
 							<div id="models-layout">
 								<div id="chat-model-config">
@@ -69,7 +86,7 @@
 												aria-describedby="api-key-help" />
 											<button id="api-key-clear" type="button" title="Forget this endpoint's key">Forget key</button>
 										</div>
-										<p id="api-key-help">Saved keys stay in this tab. Use HTTPS for remote providers.</p>
+										<p id="api-key-help">Your prompts and any attached content used by the model go to this endpoint. Saved keys stay in this tab. Use HTTPS for remote providers.</p>
 									</fieldset>
 									<!-- app system prompt -->
 									<div class="model-fields">
@@ -84,16 +101,24 @@
 								</div>
 								<section id="model-list" aria-labelledby="model-list-title">
 									<header class="model-actions">
-										<h3 id="model-list-title">Available models</h3>
+										<div class="with-info">
+											<h3 id="model-list-title">Available models</h3>
+											<button class="info-button" id="browser-model-info" type="button" interestfor="browser-model-guide" aria-label="Choose a browser model"><span aria-hidden="true">ⓘ</span></button>
+										</div>
 										<button type="button" id="refresh-models" hidden disabled>Refresh list</button>
 									</header>
+									<div class="info-panel" id="browser-model-guide" popover="hint" role="region" aria-labelledby="browser-model-guide-title">
+										<strong id="browser-model-guide-title">Choose a browser model</strong>
+										<p>Start with the defaults for your device. <b>Primary · WebGPU</b> uses your graphics processor. If that model can’t run, Chat tries <b>Fallback · WASM</b> on your CPU. Both run in this browser.</p>
+										<p>Choose <b>Run test</b> to try the selection. If you change either model, choose <b>Save settings</b> to use it in Chat.</p>
+									</div>
 									<p id="browser-model-help">Run local AI models in your browser with WebGPU and a WASM fallback.
 										Models download as needed and work offline once downloaded. You can also connect to Ollama
 										or another OpenAI-compatible API endpoint.</p>
 									<p id="model-status" role="status"></p>
 									<details id="ollama-setup">
 										<summary>Set up Ollama</summary>
-										<p>Ollama is the recommended API option for running larger models locally.</p>
+										<p>Choose API endpoint to connect a larger model running on your own computer.</p>
 										<ul>
 											<li><strong>Install Ollama.</strong> Get the desktop app for your system from
 												<a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com</a>.</li>
@@ -118,7 +143,7 @@
 											</li>
 											<li><strong>Connect to Ollama.</strong><br />
 												Type <code>http://localhost:11434</code> into the <strong>API host</strong> field.<br />
-												Leave the API key blank and choose <strong>Check connection</strong>.</li>
+												Leave the API key blank and choose <strong>Check connection</strong>. Select your model, run a test, then save your settings.</li>
 										</ul>
 									</details>
 									<div id="api-model-entry" hidden>

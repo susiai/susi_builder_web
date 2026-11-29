@@ -8,10 +8,13 @@
 		<meta name="robots" content="noindex" />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<script defer src="js/quest-journal.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/workspace-config-store.js"></script>
 		<script defer src="js/page-settings.js"></script>
 		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/workspace.css" />
 		<link rel="stylesheet" href="css/browser.css" />
@@ -55,9 +58,19 @@
 						<strong>Share with SUSI Builder</strong>.</p>
 					<form id="browser-app-form"><label for="browser-app-url">App URL</label>
 						<input id="browser-app-url" type="url" placeholder="https://…" required />
-						<div class="workspace-actions"><button type="submit">Open app tab</button>
-							<button id="browser-practice-start" type="button">Open practice tab</button></div>
+						<div class="workspace-actions">
+							<button type="submit">Open app tab</button>
+							<span class="with-info">
+								<button id="browser-practice-start" type="button">Open practice tab</button>
+								<button type="button" class="info-button" interestfor="browser-practice-guide" aria-label="How the practice tab works"><span aria-hidden="true">ⓘ</span></button>
+							</span>
+						</div>
 					</form>
+					<div id="browser-practice-guide" class="info-panel" popover="hint" role="region" aria-labelledby="browser-practice-guide-title">
+						<strong id="browser-practice-guide-title">How the practice tab works</strong>
+						<p>You can leave <b>App URL</b> empty. The practice tab opens a sample launch checklist that resets when you reload it.</p>
+						<p>In the practice tab, choose <b>Read only</b> to ask Chat which items are open, or <b>Read and request actions</b> to try checking one off. Then select <b>Share with SUSI Builder</b>. You approve each requested action here in Browser Connector.</p>
+					</div>
 					<p><a id="browser-chat" href="chat.html" target="_blank" rel="noopener">Open Chat ↗</a>
 						and select <strong>Browser operator</strong>. With the practice tab connected, try asking Chat
 						to mark the mobile navigation check as complete.</p>

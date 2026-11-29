@@ -1,0 +1,122 @@
+.quest-guide {
+	--q-accent: #dafc3d;
+	box-sizing: border-box; position: fixed; inset: var(--guide-top, calc(var(--nav-height, 0rem) + .5rem)) auto auto var(--guide-left, .7rem); z-index: 12;
+	width: min(19rem, calc(100vw - 1.4rem)); max-height: min(75dvh, 32rem); overflow: auto;
+	margin: 0; padding: .8rem 1rem; border: 1px solid #536040; border-inline-start: 3px solid var(--q-accent);
+	border-radius: .2rem; background: #111725; color: #eef3ff; box-shadow: 0 .5rem 1.5rem #05070cb0;
+	font: 400 .86rem/1.45 var(--font-body, system-ui); text-align: start;
+}
+.quest-guide[data-position="right"] { inset-inline: auto .7rem; }
+.quest-guide[data-position="bottom"] { inset: auto auto .6rem .7rem; }
+.quest-guide[data-compact] { width: fit-content; max-width: calc(100vw - 1.4rem); padding: .4rem .7rem; }
+.qg-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.quest-guide .qg-top, .quest-guide footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.qg-top > span, .qg-body > small { font: 600 .68rem/1.45 var(--font-mono, monospace); letter-spacing: .045em; }
+.qg-top > span { text-transform: uppercase; color: var(--q-accent); }
+.qg-title { display: block; margin: .14rem 0; color: #f1f4ff; font: 800 1.5rem/1.12 var(--font-display, system-ui); }
+[data-compact] .qg-title { font-size: 1rem; }
+.qg-body > small, .qg-project { color: #b4c2da; }
+.qg-body > progress { display: block; width: 100%; height: .24rem; margin-block: .35rem .6rem; accent-color: var(--q-accent); }
+.quest-guide .qg-recovery { font-size: .78rem; margin-top: .5rem; }
+.qg-recovery summary { cursor: pointer; }
+.qg-body p { color: #e3e9f6; font: inherit; margin: .42rem 0; }
+.qg-project { font: .71rem var(--font-mono, monospace); overflow-wrap:anywhere; }
+.qg-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: .65rem; }
+.qg-actions:empty, .quest-guide p:empty { display:none; }
+.quest-guide button, .quest-guide a { font: 600 .78rem/1.35 var(--font-body,system-ui); }
+.qg-actions > :is(button,a) { display:inline-block; padding: .4rem .6rem; border: 1px solid #677452; border-radius: .18rem; color: #effbc2; background: #242e20; text-decoration:none; clip-path:none; }
+.qg-actions select { width: 100%; min-width: 0; font-size: .8rem; }
+.quest-guide footer { margin-top: .55rem; padding: .5rem 0 0; border-top: 1px solid #344059; }
+.quest-guide :is(.qg-top,footer) :is(button,a) { background: transparent; border: 0; clip-path:none; padding: .15rem; color:#bdcbe3; }
+.quest-guide :is(a,button):hover { color: #dafc3d; }
+.quest-guide :focus-visible { outline: 2px solid #dafc3d; outline-offset: 2px; }
+.quest-target { outline: 2px dashed #dafc3d !important; outline-offset: 3px; }
+#quest-board > .quest-guide { position: static; width: 100%; max-height:none; box-shadow:none; margin: 1rem 0 0; }
+#quest-board .quest-guide footer { justify-content:flex-start; }
+@media (max-width: 32rem) {
+	.quest-guide { max-height: 45dvh; width: min(17.5rem, calc(100vw - 1.4rem)); }
+}
+
+.quest-award {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	box-sizing: border-box;
+	margin: 0;
+	padding: .75rem;
+	border: 0;
+	background: radial-gradient(ellipse 25rem 15rem at center, #080c1bd9, transparent);
+	pointer-events: none;
+	user-select: none;
+	animation: quest-award-fade 3.4s ease both;
+}
+.quest-award::backdrop { background: transparent; pointer-events: none; }
+.quest-award-card {
+	--award-ink: #e1f89c;
+	--award-edge: #87954c;
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	grid-template-columns: clamp(4.5rem, 16vw, 7rem) minmax(0, 1fr);
+	align-items: center;
+	gap: clamp(.75rem, 2.5vw, 1.5rem);
+	box-sizing: border-box;
+	width: min(100%, 29rem);
+	padding: clamp(.9rem, 3vw, 1.5rem);
+	border: 1px solid var(--award-edge);
+	border-block: 2px solid var(--award-ink);
+	color: #f5f7ff;
+	background: radial-gradient(ellipse at 15% 50%, #343a39 0%, transparent 52%), #101724;
+	clip-path: polygon(0 9px, 9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px));
+	animation: quest-award-arrive .48s cubic-bezier(.2,.85,.3,1.12) both;
+}
+.quest-award-card[data-kind="side"] { --award-ink: #c6d2ff; --award-edge: #8194ce; }
+.quest-award-crest {
+	position: relative;
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	background: radial-gradient(circle, #ecba4f38, transparent 70%);
+}
+.quest-award-crest img { display: block; width: 100%; height: auto; }
+.quest-award-crest::before, .quest-award-crest::after {
+	content: "✦";
+	position: absolute;
+	color: #ffdd89;
+	line-height: 1;
+	animation: quest-award-spark .85s ease-out both;
+}
+.quest-award-crest::before { top: 8%; right: 0; font-size: 1rem; }
+.quest-award-crest::after { bottom: 12%; left: 0; font-size: .7rem; animation-delay: .12s; }
+.quest-award-copy { display: grid; gap: .25rem; text-align: start; }
+.quest-award-label {
+	display: flex;
+	align-items: center;
+	gap: .55rem;
+	color: var(--award-ink);
+	font: 700 .68rem/1.35 var(--font-mono, monospace);
+	text-transform: uppercase;
+	letter-spacing: .12em;
+}
+.quest-award-label::after { content: ""; flex: 1; height: 1px; background: var(--award-edge); }
+.quest-award-name { font: italic 800 clamp(2rem, 6.8vw, 3.45rem)/.98 var(--font-display, system-ui); overflow-wrap: anywhere; }
+.quest-award-quest { margin-top: .18rem; color: #c7d0e4; font: 500 .9rem/1.35 var(--font-body, system-ui); }
+@keyframes quest-award-arrive {
+	from { transform: translateY(.7rem) scale(.94); }
+	to { transform: none; }
+}
+@keyframes quest-award-spark {
+	0% { transform: scale(.25); opacity: 0; }
+	55% { transform: translateY(-.25rem) scale(1.2); opacity: 1; }
+	100% { transform: translateY(-.45rem) scale(.85); opacity: .85; }
+}
+@keyframes quest-award-fade { 0%, 100% { opacity: 0; } 7%, 88% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+	.quest-award, .quest-award-card, .quest-award-crest::before, .quest-award-crest::after { animation: none; }
+}

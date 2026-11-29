@@ -10,6 +10,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/config-reset.css" />
 		<script defer src="js/navigation-frame.js"></script>
 	</head>
@@ -22,8 +25,21 @@
 
 		<div id="layout">
 			<main>
-				<section id="workspace-backups" aria-labelledby="workspace-backups-title">
-					<h2 id="workspace-backups-title">Backups and recovery</h2>
+				<section id="workspace-backups" aria-labelledby="workspace-backups-label">
+					<h2 id="workspace-backups-title" aria-labelledby="workspace-backups-label">
+						<span class="with-info">
+							<span id="workspace-backups-label">Backups and recovery</span>
+							<button class="info-button" type="button" interestfor="workspace-move-guide" aria-label="Move to another browser or computer"><span aria-hidden="true">ⓘ</span></button>
+						</span>
+					</h2>
+					<div class="info-panel" id="workspace-move-guide" popover="hint" role="region" aria-labelledby="workspace-move-title">
+						<strong id="workspace-move-title">Move to another browser or computer</strong>
+						<ol>
+							<li>In the browser where you built your apps, choose <b>Download workspace backup</b>. The ZIP includes your apps, settings, and conversations.</li>
+							<li>Open SUSI Builder in the destination browser and go to <b>Configuration → Workspace</b>. Under <b>Restore a workspace backup</b>, select the ZIP and choose <b>Inspect backup</b>.</li>
+							<li>Review the summary. When you’re ready to replace the workspace in this browser, choose <b>Restore backup…</b>, then <b>Replace workspace</b>.</li>
+						</ol>
+					</div>
 					<p>Download projects, settings, run activity, saved editor drafts, and conversations.
 						API keys stored for this tab are excluded. Browser storage is tied to this origin and can be cleared by the browser.</p>
 					<p>Backups include model settings. Browser model files can be downloaded again after restoring.</p>
