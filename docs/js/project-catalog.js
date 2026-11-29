@@ -22,6 +22,29 @@ globalThis.ProjectCatalog = (() => {
 
 		async listPaths() { return projectPaths(await this.#vfs.ls("/")); }
 
+		async listForChat({ createScratchpad }) {
+			const name = "builder-scratchpad";
+			const canonical = VFS_APPS_DIRECTORY + name + "/";
+			let paths = await this.listPaths();
+			// A modified scratchpad and its conversations still belong to the same folder.
+			let scratchpad = [canonical, "/apps/" + name + "/"].find(path => paths.includes(path))
+				?? paths.find(path => /^\/(?:Apps|apps)\/builder-scratchpad \([1-9]\d*\)\/$/.test(path));
+			if (!scratchpad && createScratchpad) {
+				try {
+					await this.create(name, {
+						indexHtml: "<html>\n<head>\n<title>Scratchpad</title>\n</head>\n<body>\n</body>\n</html>\n",
+						exclusive: true
+					});
+				} catch (error) {
+					// Another tab may have just created it, or the name may belong to a non-project.
+					if (error.code !== "EEXIST") throw error;
+				}
+				paths = await this.listPaths();
+				if (paths.includes(canonical)) scratchpad = canonical;
+			}
+			return { paths, scratchpad };
+		}
+
 		async list() {
 			const entries = await this.#vfs.ls("/");
 			const files = new Set(entries);
@@ -38,13 +61,13 @@ globalThis.ProjectCatalog = (() => {
 			}));
 		}
 
-		async create(name, { entries, indexHtml = "", reuseMatching = false } = {}) {
+		async create(name, { entries, indexHtml = "", reuseMatching = false, exclusive = false } = {}) {
 			const files = entries ?? [
 				{ path: "index.html", value: indexHtml },
 				{ path: "app.json", value: JSON.stringify({ version: 1, name, pinned: false }, null, 2) + "\n" }
 			];
 			if (!files.some(entry => entry.path === "index.html")) throw new Error("An app needs an index.html file.");
-			return this.#vfs.addFolderTree(name, files, { parent: VFS_APPS_DIRECTORY, reuseMatching });
+			return this.#vfs.addFolderTree(name, files, { parent: VFS_APPS_DIRECTORY, reuseMatching, exclusive });
 		}
 
 		#manifestPath(project) {

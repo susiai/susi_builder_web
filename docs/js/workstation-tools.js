@@ -6,6 +6,17 @@ globalThis.WorkstationToolRegistry = (() => {
         'delete_file', 'copy_file', 'mkdir', 'file_exists', 'search_files'
     ]);
 
+    const LINUX_TOOL = { type: "function", function: {
+        name: "run_linux",
+        description: "Execute a Bash command in ~/susi. For simple workspace file operations, prefer the dedicated file tools " +
+            "when available (for example, list_files, read_file, edit_file and write_file). " +
+            "Builder Chat mounts the selected project there. Linux Terminal Chat mounts the full workspace. " +
+            "Installed packages and native files persist on the Debian system disk shared with Linux Terminal. " +
+            "Returns stdout, stderr and exit status.",
+        parameters: { type: "object", properties: { command: { type: "string" } },
+            required: ["command"], additionalProperties: false }
+    } };
+
     const BROWSER_TOOL_SCHEMAS = [
         { name: 'browser_tabs', description: 'List app tabs and still images explicitly shared by the user.', properties: {} },
         { name: 'browser_read', description: 'Read published text and controls from a shared app tab, or view a user-shared ' +
@@ -50,7 +61,7 @@ globalThis.WorkstationToolRegistry = (() => {
             delete current[legacy];
         }
         for (const name of ['get_datetime', 'calculator', 'search_skills', 'webfetch', 'read_attachments',
-            'run_python', 'run_javascript', ...FILE_TOOL_NAMES,
+            'run_python', 'run_javascript', 'run_linux', ...FILE_TOOL_NAMES,
             ...BROWSER_TOOL_SCHEMAS.map(tool => tool.name)]) {
             if (typeof current[name] === 'string') current[name] = agentToolDescription(current[name]);
         }
@@ -404,7 +415,7 @@ globalThis.WorkstationToolRegistry = (() => {
                     type: 'function',
                     function: {
                         name: 'write_file',
-                        description: 'Create or overwrite a file with text content.',
+                        description: 'Create or overwrite a file with text content. Prefer edit_file when modifying an existing file.',
                         parameters: {
                             type: 'object',
                             properties: {
@@ -664,6 +675,14 @@ globalThis.WorkstationToolRegistry = (() => {
             for (const { definition, handler, capability } of builtinTools(options)) {
                 if (!capability || permits(capability)) this.register(definition, handler);
             }
+            if (options.runLinux && permits("files.write")) {
+                this.register(LINUX_TOOL, (args, context) => {
+                    if (typeof args.command !== "string" || !args.command.trim() || Object.keys(args).length !== 1) {
+                        throw new Error("Provide one Bash command.");
+                    }
+                    return options.runLinux(args.command, context);
+                });
+            }
             if (permits("browser.read") && (!options.profile || this.#hasBrowser)) {
                 for (const schema of BROWSER_TOOL_SCHEMAS) {
                     if (schema.interactive && !permits("browser.interact")) continue;
@@ -700,6 +719,11 @@ globalThis.WorkstationToolRegistry = (() => {
                 });
             }
             return registry;
+        }
+
+        // Tool settings also describe optional tools before a project or browser is connected.
+        static configurableTools() {
+            return [...new WorkstationToolRegistry().listTools({}, { includeBrowser: true }), structuredClone(LINUX_TOOL)];
         }
 
         static normalizeName(name) { return agentToolName(name); }

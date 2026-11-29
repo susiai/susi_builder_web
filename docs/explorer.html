@@ -360,7 +360,7 @@
 		}
 	};
 
-	const refreshView = async (restore) => {
+	const refreshView = async (restore, refreshPreview = false) => {
 		const request = ++refreshRequest;
 		const vfs = await window.vfsReady;
 		const entries = await vfs.ls("/");
@@ -381,6 +381,14 @@
 				!restore.selectedFile.endsWith("/") && entries.includes(restore.selectedFile.slice(1))) {
 				selectedPath = restore.selectedFile;
 				updatePreview(selectedPath);
+			}
+		}
+		if (refreshPreview && selectedPath) {
+			if (entries.includes(selectedPath.slice(1))) updatePreview(selectedPath);
+			else {
+				selectedPath = null;
+				showPreviewPlaceholder();
+				pageSettings.save("explorer", { selectedFile: null });
 			}
 		}
 		const isRootExpanded = expandedPaths.has("/");
@@ -1033,6 +1041,21 @@
 		}
 		await refreshView();
 	});
+
+	let refreshTimer;
+	function refreshSharedFiles() {
+		if (refreshTimer) return;
+		refreshTimer = setTimeout(() => {
+			refreshTimer = undefined;
+			refreshView(null, true).catch(error => setStatus("Unable to refresh shared files: " + error.message, true));
+		}, 150);
+	}
+	try {
+		const changes = new BroadcastChannel("susi-linux-files:vfs");
+		changes.onmessage = refreshSharedFiles;
+	} catch {
+		window.addEventListener("focus", refreshSharedFiles);
+	}
 
 	pageSettings.read("explorer").then(refreshView).catch(error => setStatus(`Unable to list files: ${error?.message || error}`, true));
 			});

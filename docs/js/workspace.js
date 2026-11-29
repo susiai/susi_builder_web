@@ -169,8 +169,8 @@
 		try {
 			if (clearWorkspace) {
 				await clearVfsWorkspace(() => {
-					resetError.textContent = "Close other tabs using this workspace to finish clearing the database.";
-				});
+					resetError.textContent = "Close other tabs using this workspace or Linux to finish clearing storage.";
+				}, susiLinux.clearStorage);
 				vfs = null;
 				globalThis.vfsReady = Promise.resolve(null);
 				$("backup-safety").hidden = true;
@@ -178,7 +178,7 @@
 				notice("");
 				backupFile.value = "";
 				clearRestorePassphrase();
-				resetStatus.textContent = "Workspace cleared. Apps, conversations, and console history were deleted.";
+				resetStatus.textContent = "File system, Linux system, downloaded models, conversations, and console history cleared.";
 			} else {
 				await vfs.resetDefaultFiles();
 				resetStatus.textContent = "Default files restored.";
@@ -189,10 +189,8 @@
 			resetDialog.removeAttribute("aria-busy");
 		}
 	}, error => {
-		if (error?.name !== "AbortError") {
-			resetError.textContent = error?.message || (clearWorkspace
-				? "Unable to clear the workspace database." : "Unable to restore the default files.");
-		}
+		resetError.textContent = error?.message || (clearWorkspace
+			? "Unable to finish clearing storage. Try again." : "Unable to restore the default files.");
 	}, { openDatabase: !clearWorkspace });
 
 	controls();
@@ -200,6 +198,9 @@
 	catch (error) {
 		notice(error.message || String(error), true);
 		resetStatus.textContent = error?.message || "Unable to open the VFS.";
+		// Clear deletes the database directly, including when its schema could not be opened.
+		ready = true;
+		controls();
 		return;
 	}
 	try {

@@ -1,0 +1,90 @@
+name: Publish Builder
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+  schedule:
+    - cron: '27 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Find the current stable Unkernel release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/pithings/unkernel/releases/latest --jq .tag_name)
+          [[ "$tag" =~ ^v[[:alnum:]_.-]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]] && [[ "$(curl -fsS https://susi.ai/linux-runtime/release.json | jq -r .tag)" == "$tag" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./docs
+          destination: ./_site
+      - uses: actions/checkout@v6
+        with:
+          repository: pithings/unkernel
+          ref: ${{ needs.release.outputs.tag }}
+          path: upstream
+          persist-credentials: false
+      - name: Build the SDK and verify the release images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp -R _site "$RUNNER_TEMP/builder-site"
+          runtime="$RUNNER_TEMP/builder-site/linux-runtime"
+          out="$runtime/$TAG"
+          mkdir -p "$out"
+          gh api "repos/pithings/unkernel/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+          gh release download "$TAG" --repo pithings/unkernel --pattern unkernel.wasm --pattern debian.erofs --dir "$out"
+          npm install --prefix "$RUNNER_TEMP/sdk-build" --no-audit --no-fund esbuild@0.21.5
+          python3 tools/build-unkernel-sdk.py upstream "$RUNNER_TEMP/release.json" "$runtime" --esbuild "$RUNNER_TEMP/sdk-build/node_modules/.bin/esbuild"
+      - name: Boot the release in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/boot-test" --no-audit --no-fund puppeteer-core@24.37.2
+          NODE_PATH="$RUNNER_TEMP/boot-test/node_modules" node tools/test-linux-release.cjs "$RUNNER_TEMP/builder-site" "$(command -v google-chrome)"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/builder-site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

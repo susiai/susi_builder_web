@@ -1016,13 +1016,9 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 		if (!vfs || vfs.wasReset) return;
 		const request = ++projectRequest;
 		try {
-			const scratchpad = !projectsRoot && !isWorkspaceRecovering()
-				? await catalog.create("builder-scratchpad", {
-					indexHtml: "<html>\n<head>\n<title>Scratchpad</title>\n</head>\n<body>\n</body>\n</html>\n",
-					reuseMatching: true
-				})
-				: undefined;
-			const paths = projectsRoot ? await vfs.listProjectFolders(projectsRoot) : await catalog.listPaths();
+			const { paths, scratchpad } = projectsRoot
+				? { paths: await vfs.listProjectFolders(projectsRoot) }
+				: await catalog.listForChat({ createScratchpad: !isWorkspaceRecovering() });
 			if (request !== projectRequest) return;
 			if (JSON.stringify(paths) !== JSON.stringify(projectPaths)) {
 				projectPaths = paths;
@@ -1250,6 +1246,16 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			});
 			const registry = new WorkstationToolRegistry({ attachments: textAttachments, skillsVfs: vfs, profile,
 				vfs: context => createProjectVfs(vfs, project, { guard: { ...fence, signal: context.signal } }),
+				runLinux: !projectsRoot && isVfsPreviewFolder(project) && project !== "/" && vfs.fileSystem?.openFile ? async (command, context) => {
+					await loadBuilderScripts("susi-unkernel-fs.js", "linux-runtime.js");
+					const guard = { ...fence, signal: context.signal };
+					return susiLinux.run(vfs, project, command, { guard, signal: context.signal, status(message) {
+						if (!context.signal.aborted) {
+							setStatus(message);
+							view.note.textContent = message;
+						}
+					} });
+				} : undefined,
 				browser: browserAvailable ? browserClient : undefined, mcp });
 			const tools = registry.listTools(settings.toolDescriptions);
 			if (textAttachments?.length) {
@@ -1303,6 +1309,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 					if (call.function.name === "search_skills") activity = "Searching skills…";
 					if (call.function.name === "webfetch") activity = "Fetching a webpage…";
 					if (call.function.name === "read_attachments") activity = "Reading attachments…";
+					if (call.function.name === "run_linux") activity = "Running Linux command…";
 					if (call.function.name === "run_python") activity = "Running Python…";
 					if (call.function.name === "run_javascript") activity = "Running JavaScript…";
 					setStatus(call.function.name.startsWith("browser_") ? "Using Browser · approvals appear there" : activity);

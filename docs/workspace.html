@@ -62,27 +62,29 @@
 					<h2 id="workspace-reset-title">Reset workspace</h2>
 					<p><strong>Reset Default Files</strong> restores files from <code>vfs-preload</code>, including
 						<code>config.json</code>. Other files, conversations, and console history are kept.</p>
-					<p><strong>Clear</strong> deletes the workspace database, saved conversations, and console history for this address.</p>
+					<p>Clear Everything deletes your workspace files, downloaded models, Linux disk and cached Linux images for this address.</p>
 					<div class="workspace-actions">
 						<button id="open-default-files-reset" type="button" disabled>Reset Default Files</button>
-						<button id="open-vfs-reset" type="button" disabled>Clear</button>
+						<button id="open-vfs-reset" type="button" disabled>Clear Everything (File System, Linux System, Downloaded Models)</button>
 					</div>
 					<p id="vfs-reset-status" role="status"></p>
 				</section>
 			</main>
 		</div>
 		<dialog id="vfs-reset-dialog" aria-labelledby="vfs-reset-title" aria-describedby="vfs-reset-warning">
-			<h2 id="vfs-reset-title">Clear?</h2>
+			<h2 id="vfs-reset-title">Clear Everything?</h2>
 			<p id="default-files-reset-warning" hidden>Files supplied in <code>vfs-preload</code> will be restored,
 				including <code>config.json</code> and the default Skills. This replaces edits to those files.
 				Other files and folders, conversations, console history, and session credentials are kept.</p>
 			<p id="vfs-reset-warning">This permanently deletes the workspace database, including apps, files, settings, downloaded
-				models, and the restore safety backup. It also clears saved conversations, console history, and session credentials.
+				models, and the restore safety backup. It also deletes the Linux system disk, including installed packages
+				and files in your Linux home directory, and removes the downloaded kernel and Debian image.
+				Saved conversations, console history, and session credentials will be cleared.
 				Opening a page such as Explorer starts a fresh workspace with the default files.</p>
 			<p id="vfs-reset-error" role="alert"></p>
 			<form method="dialog">
 				<button id="cancel-vfs-reset" type="submit" autofocus>Cancel</button>
-				<button id="confirm-vfs-reset" type="button">Clear</button>
+				<button id="confirm-vfs-reset" type="button">Clear Everything (File System, Linux System, Downloaded Models)</button>
 			</form>
 		</dialog>
 		<dialog id="backup-restore-dialog" aria-labelledby="backup-restore-title">
@@ -97,6 +99,7 @@
 
 		<script defer src="js/script-loader.js"></script>
 		<script defer src="js/vfs.js" data-vfs-skip-preload></script>
+		<script defer src="js/linux-runtime.js"></script>
 		<script defer src="js/workspace-config-store.js"></script>
 		<script defer src="js/workspace.js"></script>
 	</body>

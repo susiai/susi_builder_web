@@ -516,7 +516,7 @@
   function checkVfsGeneration(session, state) {
     if (session && (session.stale || state?.generation !== session.generation)) {
       session.stale = true;
-      throw new Error('The VFS was reset. Reopen it before making changes.');
+      throw Object.assign(new Error('The VFS was reset. Reopen it before making changes.'), { code: 'ESTALE' });
     }
   }
 
@@ -584,8 +584,11 @@
     return IDBKeyRange.bound(path, `${path.slice(0, -1)}0`, descendantsOnly, true);
   }
 
-  function isWorkspaceRecovering() {
-    try { return JSON.parse(localStorage.getItem('webstation.recovery.active') || 'null')?.expiresAt > Date.now(); }
+  function isWorkspaceRecovering({ clearingOnly = false } = {}) {
+    try {
+      const active = JSON.parse(localStorage.getItem('webstation.recovery.active') || 'null');
+      return active?.expiresAt > Date.now() && (!clearingOnly || active.clearing === true);
+    }
     catch { return false; }
   }
 
@@ -654,20 +657,20 @@
       return previous;
     }
 
-    function beginVfsMaintenance() {
+    function beginVfsMaintenance(clearing) {
       const key = "webstation.recovery.active";
       let previous;
       try { previous = JSON.parse(localStorage.getItem(key) || "null"); } catch {}
       if (previous?.expiresAt > Date.now()) throw new Error("Another workspace restore is already in progress.");
       const owner = newVfsGeneration();
-      localStorage.setItem(key, JSON.stringify({ owner, expiresAt: Date.now() + 300000 }));
+      localStorage.setItem(key, JSON.stringify({ owner, expiresAt: Date.now() + 300000, clearing }));
       return () => { try { if (JSON.parse(localStorage.getItem(key) || "null")?.owner === owner) localStorage.removeItem(key); } catch {} };
     }
 
-    async function withVfsMaintenance(operation, { requireLock = true, databaseName = vfsDatabaseName } = {}) {
+    async function withVfsMaintenance(operation, { requireLock = true, databaseName = vfsDatabaseName, clearing = false } = {}) {
       const maintain = async () => {
         if (databaseName !== vfsDatabaseName) return operation();
-        const release = beginVfsMaintenance();
+        const release = beginVfsMaintenance(clearing);
         try { return await operation(); } finally { release(); }
       };
       if (!navigator.locks) {
@@ -686,14 +689,17 @@
       });
     }
 
-    async function clearVfsWorkspace(onBlocked) {
+    async function clearVfsWorkspace(onBlocked, clearSystemStorage) {
       return withVfsMaintenance(async () => {
         await clearVfsDatabase(onBlocked);
+        const deleteDatabase = name => clearVfsDatabase(onBlocked, name);
+        await deleteDatabase("webstation.chat.writes.v1");
+        await clearSystemStorage?.(deleteDatabase);
         const storage = localStorage;
         for (const key of Object.keys(storage)) {
           if (key.startsWith("webstation.") && key !== "webstation.recovery.active") storage.removeItem(key);
         }
-      }, { requireLock: false });
+      }, { requireLock: false, clearing: true });
     }
 
     // Every VFS connection in this page or worker uses the same lazily loaded ZIP codec.
@@ -1025,7 +1031,11 @@
 
   function createVfsFileSystem(database, directoryRange) {
     const encoder = new TextEncoder();
-    const read = (operation) => vfsTransaction(database, 'readonly', operation);
+    const read = (operation, { checkGeneration = false, guard } = {}) =>
+      vfsTransaction(database, 'readonly', async (store, meta) => {
+        if (checkGeneration) checkVfsGeneration(vfsSessions.get(database), await vfsRequest(meta.get('state')));
+        return operation(store);
+      }, guard);
     const write = (operation, guard) => vfsTransaction(database, 'readwrite', operation, guard);
 
     function fail(code, path) {
@@ -1154,7 +1164,9 @@
           if (existing && record !== original) await checkParent(store, path, true);
           const previous = record === original ? existing : existing && await verifyDestination(store, path, directory);
           const mtime = previous ? Math.max(Date.now(), (previous.mtime ?? 0) + 1, record.mtime ?? 0) : record.mtime;
-          await vfsRequest(store.put({ ...record, id, mtime }));
+          const copy = { ...record, id, mtime };
+          if (!move) delete copy.fileId;
+          await vfsRequest(store.put(copy));
         }
       }, guard);
     }
@@ -1209,17 +1221,97 @@
       return { bytes: value instanceof Blob ? new Uint8Array(await value.arrayBuffer()) : bytes(value), mtime };
     }
 
+    function attributes(record) {
+      const { mtime, ...entry } = treeEntry(record);
+      return { ...entry, isDirectory: record.id.endsWith('/'), mtime: new Date(mtime),
+        ...(record.atime !== undefined && { atime: new Date(record.atime) }) };
+    }
+
+    function resized(value, size, offset = 0, data = new Uint8Array()) {
+      if (!Number.isSafeInteger(size) || size < 0) fail('EINVAL', size);
+      if (value instanceof Blob) {
+        const prefix = value.slice(0, offset);
+        const end = offset + data.byteLength;
+        return new Blob([prefix, new Uint8Array(offset - prefix.size), data, value.slice(end, size),
+          new Uint8Array(Math.max(0, size - Math.max(value.size, end)))]);
+      }
+      const result = new Uint8Array(size);
+      result.set(bytes(value).subarray(0, size));
+      result.set(data, offset);
+      return vfsFileValue(result);
+    }
+
+    async function metadata(store, record, { size, mode, mtime, atime }) {
+      const updated = { ...record };
+      if (size !== undefined) {
+        if (record.id.endsWith('/')) fail('EISDIR', record.id);
+        updated.value = resized(record.value, size);
+        updated.mtime = Math.max(Date.now(), (record.mtime ?? 0) + 1);
+      }
+      if (mode != null) updated.mode = mode;
+      if (mtime != null) updated.mtime = mtime;
+      if (atime != null) updated.atime = atime;
+      await vfsRequest(store.put(updated));
+    }
+
     return {
       resolvePath,
       readFile,
       fileValue: vfsFileValue,
 
-      stat(path) {
+      stat(path, options) {
         return read(async (store) => {
           const record = await requireEntry(store, resolvePath('/', path));
-          const { mtime, ...entry } = treeEntry(record);
-          return { ...entry, isDirectory: record.id.endsWith('/'), mtime: new Date(mtime) };
-        });
+          return attributes(record);
+        }, options);
+      },
+
+      // Bind byte operations to the record opened. A moved, unlinked or replaced path is stale,
+      // including mutations by other tabs. Legacy records acquire an identity on first open.
+      async openFile(path, { create = false, truncate = false, mode = 0o644, guard } = {}) {
+        const key = resolvePath('/', path);
+        const readOptions = { checkGeneration: true, guard };
+        const existingId = !create && !truncate && await read(async store => (await requireFile(store, key)).fileId, readOptions);
+        const fileId = existingId || await write(async store => {
+          if (create) await changeEntry(store, key, () => '', { exclusive: true, mode });
+          const record = await requireFile(store, key);
+          if (!record.fileId || truncate) {
+            record.fileId ??= newVfsGeneration();
+            if (truncate) {
+              record.value = '';
+              record.mtime = Math.max(Date.now(), (record.mtime ?? 0) + 1);
+            }
+            await vfsRequest(store.put(record));
+          }
+          return record.fileId;
+        }, guard);
+        const access = (mode, operation) => {
+          const checked = async store => {
+            const record = await vfsRequest(store.get(key));
+            if (record?.fileId !== fileId) fail('ESTALE', key);
+            return operation(record, store);
+          };
+          return mode === 'readonly' ? read(checked, readOptions) : write(checked, guard);
+        };
+        return {
+          stat: () => access('readonly', attributes),
+          async read(offset, length) {
+            const value = await access('readonly', record => record.value);
+            return value instanceof Blob ? new Uint8Array(await value.slice(offset, offset + length).arrayBuffer())
+              : bytes(value).slice(offset, offset + length);
+          },
+          write(offset, data, append) {
+            return access('readwrite', async (record, store) => {
+              const { size } = treeEntry(record);
+              if (append) offset = size;
+              if (!data.byteLength) return 0;
+              const value = resized(record.value, Math.max(size, offset + data.byteLength), offset, data);
+              await vfsRequest(store.put({ ...record, value, mtime: Math.max(Date.now(), (record.mtime ?? 0) + 1) }));
+              return data.byteLength;
+            });
+          },
+          setMetadata: attr => access('readwrite', (record, store) => metadata(store, record, attr))
+        };
       },
 
       async readBytes(path) {
@@ -1336,7 +1428,7 @@
         return write(store => makeDirectories(store, key, { recursive, mode }), guard);
       },
 
-      async addFolderTree(name, entries, { parent = '/', reuseMatching = false, guard } = {}) {
+      async addFolderTree(name, entries, { parent = '/', reuseMatching = false, exclusive = false, guard } = {}) {
         if (typeof name !== 'string' || !name || name === '.' || name === '..' || /[/\\\x00-\x1f\x7f]/.test(name)) {
           throw new Error('Invalid folder name.');
         }
@@ -1350,6 +1442,7 @@
           await makeDirectories(store, resolvePath('/', parent), { recursive: true });
           const keys = await vfsRequest(store.getAllKeys(vfsDirectoryRange(parentPath, true)));
           const names = new Set(keys.map(key => key.slice(parentPath.length).split('/')[0]));
+          if (exclusive && names.has(name)) fail('EEXIST', parentPath + name);
           if (reuseMatching) {
             // Check for an unchanged tree in the same transaction that can create its replacement.
             for (const candidate of names) {
@@ -1373,12 +1466,12 @@
         }, guard);
       },
 
-      readdir(path) {
+      readdir(path, options) {
         return read(async (store) => {
           const { id } = await requireDirectory(store, resolvePath('/', path));
           const keys = await vfsRequest(store.getAllKeys(directoryRange(id)));
           return [...new Set(keys.filter((key) => key !== id).map((key) => key.slice(id.length).split('/')[0]))];
-        });
+        }, options);
       },
 
       rm(path, { recursive = false, force = false, allowRoot = false, fileOnly = false, guard } = {}) {
@@ -1409,10 +1502,10 @@
         return transfer(src, dest, { ...options, move: true, recursive: true });
       },
 
-      setMetadata(path, { mode, mtime, guard }) {
+      setMetadata(path, { guard, ...attr }) {
         return write(async (store) => {
           const record = await requireEntry(store, resolvePath('/', path));
-          await vfsRequest(store.put({ ...record, mode: mode ?? record.mode, mtime: mtime ?? record.mtime }));
+          await metadata(store, record, attr);
         }, guard);
       }
     };
@@ -1457,6 +1550,9 @@
   const emptyVfsDefaults = () => [];
 
   async function openVfsInstance({ databaseName, existingOnly, onBlocked, loadDefaults }, initialize) {
+    if (databaseName === vfsDatabaseName && isWorkspaceRecovering({ clearingOnly: true })) {
+      throw new Error('The workspace is being cleared. Reopen it when clearing finishes.');
+    }
     if (typeof databaseName !== 'string' || !databaseName) throw new TypeError('Supply a nonempty database name.');
     if (typeof loadDefaults !== 'function') throw new TypeError('Supply a function to load default files.');
     const request = indexedDB.open(databaseName, 2);

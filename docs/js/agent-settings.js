@@ -102,7 +102,7 @@ async function readAgentToolDescriptions() {
 
 // Save edited settings together, checking loaded values while retaining unrelated configuration sections.
 async function writeAgentSettings(changes, expected = {}) {
-	const defaults = new Map(new WorkstationToolRegistry().listTools({}, { includeBrowser: true })
+	const defaults = new Map(WorkstationToolRegistry.configurableTools()
 		.map(tool => [tool.function.name, tool.function.description]));
 	const edits = Object.entries(WorkstationToolRegistry.normalizeDescriptions(changes.toolDescriptions));
 	const loaded = WorkstationToolRegistry.normalizeDescriptions(expected.toolDescriptions);

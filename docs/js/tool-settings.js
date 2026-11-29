@@ -6,7 +6,6 @@
 	const status = document.getElementById("agent-tools-status");
 	const save = document.getElementById("agent-tools-save");
 	const maxToolCalls = document.getElementById("agent-max-tool-calls");
-	const registry = new WorkstationToolRegistry();
 	const fields = new Map();
 	let baseline = {};
 	let baselineLimit;
@@ -14,7 +13,7 @@
 	let saving = false;
 	let readRequest = 0;
 
-	for (const { function: tool } of registry.listTools({}, { includeBrowser: true })) {
+	for (const { function: tool } of WorkstationToolRegistry.configurableTools()) {
 		const item = document.createElement("div");
 		const label = document.createElement("label");
 		const name = document.createElement("code");
@@ -22,7 +21,7 @@
 		field.id = `tool-description-${tool.name}`;
 		field.name = tool.name;
 		field.rows = 3;
-		field.value = tool.description;
+		field.defaultValue = tool.description;
 		field.readOnly = true;
 		label.htmlFor = field.id;
 		name.textContent = tool.name;
@@ -55,9 +54,9 @@
 
 	function showSettings(settings) {
 		baseline = {};
-		for (const { function: tool } of registry.listTools(settings.toolDescriptions, { includeBrowser: true })) {
-			fields.get(tool.name).value = tool.description;
-			baseline[tool.name] = tool.description;
+		for (const [name, field] of fields) {
+			field.value = settings.toolDescriptions[name] ?? field.defaultValue;
+			baseline[name] = field.value;
 		}
 		baselineLimit = settings.maxToolCalls;
 		maxToolCalls.value = baselineLimit;

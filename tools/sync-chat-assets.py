@@ -35,7 +35,8 @@ def main():
         "docs/css/context-help.css", "docs/css/chat-model-settings.css", "docs/js/chat-model-settings.js",
         "docs/js/context-help.js", "docs/js/vendor/interestfor-1.0.14.min.js", "docs/js/vendor/interestfor-LICENSE.txt",
         "docs/css/chat.css", "docs/js/chat.js", "docs/templates/chat.css", "docs/js/model-progress.js",
-        "docs/js/chat-workspace.js", "docs/js/vfs-projects.js", "docs/js/workstation-tools.js",
+        "docs/js/chat-workspace.js", "docs/js/vfs.js", "docs/js/vfs-projects.js", "docs/js/workstation-tools.js",
+        "docs/js/agent-settings.js",
         "docs/js/llm-local.js",
     ):
         resources[path] = (root / path).read_text(encoding="utf-8")

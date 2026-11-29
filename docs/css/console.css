@@ -86,7 +86,7 @@ html:has(#console-page) {
 	min-height: 0;
 }
 
-#console-interrupt, #console-clear-history {
+#console-interrupt, #console-clear-history, #linux-help {
 	flex: none;
 	padding: 0.3rem 0.6rem;
 	border-color: var(--color-border);
@@ -95,7 +95,7 @@ html:has(#console-page) {
 	font: inherit;
 }
 
-#console-interrupt:hover, #console-clear-history:hover {
+#console-interrupt:hover, #console-clear-history:hover, #linux-help:hover {
 	border-color: var(--color-primary);
 }
 
@@ -130,3 +130,12 @@ html:has(#console-page) {
 #console-chat-result pre { max-width: 100%; overflow: auto; white-space: pre; }
 #console-chat-inserted { color: var(--color-muted); font-size: 0.8rem; }
 #console-chat .prompt-chat-status[data-error] { color: var(--color-accent-detail); }
+
+#linux-guide {
+	max-width: min(37rem, 90vw);
+	max-height: 85dvh;
+	overflow: auto;
+}
+#linux-guide p { margin-block: 0.8rem; }
+#linux-guide hr { margin-block: 1rem; }
+#linux-reset { background: var(--color-surface-raised); color: var(--color-accent-detail); }

@@ -1,0 +1,22 @@
+--- a/core/fs.ts
++++ b/core/fs.ts
+@@ -135,7 +135,7 @@
+ 	/** Open a regular file. */
+ 	open(path: string, flags: FsOpenFlags): MaybePromise<FsFile>;
+ 	/** Create a regular file (EEXIST if the name exists) and return it open for reading and writing. */
+-	create?(path: string, mode: number): MaybePromise<FsFile>;
++	create?(path: string, mode: number, append?: boolean): MaybePromise<FsFile>;
+ 	mkdir?(path: string, mode: number): MaybePromise<void>;
+ 	symlink?(path: string, target: string): MaybePromise<void>;
+ 	readlink?(path: string): MaybePromise<string>;
+--- a/core/9p.ts
++++ b/core/9p.ts
+@@ -1151,7 +1151,7 @@
+ 			let file: FsFile;
+ 			let how = { read: true, write: true, append: false };
+ 			try {
+-				file = await this.#open(f, state, this.#need("create")(path, mode & 0o7777), false);
++				file = await this.#open(f, state, this.#need("create")(path, mode & 0o7777, (flags & O_APPEND) !== 0), false);
+ 			} catch (e) {
+ 				// The guest sends Tlcreate for a name it believes missing; if it exists now (the host made
+ 				// it meanwhile), open(O_CREAT) without O_EXCL opens it, as on a local file system.

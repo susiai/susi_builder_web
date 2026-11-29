@@ -20,3 +20,19 @@ Use `--check` to confirm the generated files are current without rewriting them.
 python3 tools/sync-chat-assets.py --check
 node tools/sync-template-catalog.mjs --check
 ```
+
+## Linux Terminal runtime
+
+The [Pages workflow](../.github/workflows/pages.yml) stages the SDK, kernel, Debian image and license notices in the Pages artifact. Select **Settings → Pages → Build and deployment → Source → GitHub Actions** when enabling this workflow. GitHub Pages serves the resulting static site at `https://susi.ai`.
+
+A push to `master` or a manual run builds the latest stable [Unkernel release](https://github.com/pithings/unkernel/releases). A daily check also builds newly published tags. Each build uses one upstream tag for the SDK and both images. It checks the images against GitHub’s release digests, applies the three Builder patches, then boots Debian in Chromium before deployment. A failed check leaves the last successful deployment available.
+
+[build-unkernel-sdk.py](build-unkernel-sdk.py) takes an upstream checkout, the matching GitHub release JSON and a staging directory containing `<tag>/unkernel.wasm` and `<tag>/debian.erofs`. It writes the bundled SDK, license notices and `release.json` into staging. The workflow shows the full build command, including the esbuild version. [test-linux-release.cjs](test-linux-release.cjs) exercises both hosted and file launches against the staged artifact.
+
+Builder requests `https://susi.ai/linux-runtime/release.json` at startup. It reads the SDK and images from the versioned directory, verifies their sizes and SHA-256 digests, and saves a complete release in browser storage. A previously downloaded release can boot offline. The persistent Debian data disk and the SUSI workspace have their own storage.
+
+| SDK patch | Purpose |
+| --- | --- |
+| [unkernel-create-append.patch](unkernel-create-append.patch) | Passes Linux’s `O_APPEND` flag through the 9P server when it creates a shared file. For example, if Bash creates a log with `>>` and Builder appends to it before Bash writes, the VFS places Bash’s write at the new end of the file. This preserves both writes. |
+| [unkernel-blob-disk.patch](unkernel-blob-disk.patch) | Adds a read-only disk backed by a browser `Blob`. The kernel worker reads byte ranges directly from the Debian image that Builder has already verified. This avoids the second fetch through a temporary URL that could fail with `distro: Failed to fetch`. |
+| [unkernel-apt-fetch.patch](unkernel-apt-fetch.patch) | Adds a worker-compatible route for complete HTTP responses. Builder uses it for the Shandong University Debian mirror, which permits cross-origin reads from local files and hosted pages. The browser can fetch package indexes without forwarding APT’s conditional headers, which would require an OPTIONS request the mirror rejects. APT still verifies Debian’s signed indexes and package hashes. |

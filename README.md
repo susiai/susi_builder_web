@@ -35,6 +35,13 @@ Speech-to-text and speech output are off until you configure them there.
   and WASM. Qwen3 1.7B, Qwen3.5 2B, LFM2.5 1.2B Instruct, and LFM3 1.7B use WebGPU.
 - **Console** runs Bash-like commands and shell scripts against workspace files and keeps command history.
   Run `python3 script.py` (also `python` or `python3.14`) to execute a workspace script in the browser.
+- **Linux Terminal** opens Debian Bash in `~/susi`. The complete workspace is mounted there and SUSI’s `/bin` is
+  also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
+  (about 88 MiB) over HTTPS. Opening `linux.html` from disk uses the same downloads from `susi.ai`.
+  Later starts check for an update and can use the cached release offline.
+  Builder Chat’s `run_linux` tool boots from the same persistent Debian disk and mounts the selected project.
+  Packages and native files are shared across projects. Exit the terminal to release the disk for Builder Chat,
+  or enable command execution in the terminal’s Chat to run tools directly on the live Debian system.
 
 Python loads Pyodide from jsDelivr on demand, including Pyodide packages imported directly by the script. Scripts see
 workspace files under `/workspace` and use standard Python file operations. Changes are saved back when execution
@@ -80,8 +87,9 @@ backups, `vfs.archive.encodeBackup(snapshot)` and `vfs.archive.decodeBackup(file
 workspace manifest. Decoding a backup lets the caller inspect it before restoring it.
 
 **Reset Default Files** restores the bundled files from `vfs-preload/`, including `config.json`, and keeps other
-workspace files. **Clear** deletes the workspace database. Conversations, console history, and credentials use
-separate browser storage. Workspace opens without loading defaults. Opening a page such as Apps starts a
+workspace files. **Clear Everything (File System, Linux System, Downloaded Models)** deletes the workspace database
+with its downloaded models, the Linux system disk and cached Linux images. It also clears saved conversations,
+console history and session credentials. Workspace opens without loading defaults. Opening a page such as Apps starts a
 fresh workspace if the database is empty.
 
 ### Reusing the virtual file system

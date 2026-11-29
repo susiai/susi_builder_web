@@ -1,0 +1,44 @@
+"use strict";
+
+// Only linux.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
+const shellCache = "susi-linux-page-v4";
+const shell = new Set([
+    "linux.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
+    "fonts/geist-latin.woff2", "fonts/barlow-condensed-800.woff2", "fonts/barlow-condensed-800-italic.woff2",
+    "js/vendor/xterm-6.0.0.css", "js/vendor/xterm-6.0.0.js", "js/vendor/xterm-addon-fit-0.11.0.js",
+    "js/quest-journal.js", "js/script-loader.js",
+    "js/context-help.js", "js/vendor/interestfor-1.0.14.min.js",
+    "js/vfs.js", "js/console-chat.js", "js/console-terminal.js", "js/linux.js", "js/linux-runtime.js", "js/linux-scrollback.js",
+    "js/susi-unkernel-fs.js", "js/navigation-frame.js", "navigation.html", "js/navigation.js",
+    "js/select-picker.js", "img/susi26_black_small.png", "favicon.svg", "favicon.ico"
+].map(path => new URL(path, self.location.href).href));
+
+self.addEventListener("install", event => event.waitUntil((async () => {
+    const cache = await caches.open(shellCache);
+    await cache.addAll(Array.from(shell, url => new Request(url, { cache: "reload" })));
+    await self.skipWaiting();
+})()));
+
+self.addEventListener("activate", event => event.waitUntil((async () => {
+    await caches.delete("susi-linux-page-v1");
+    await caches.delete("susi-linux-page-v2");
+    await caches.delete("susi-linux-page-v3");
+    await self.clients.claim();
+})()));
+self.addEventListener("fetch", event => {
+    const url = new URL(event.request.url);
+    url.search = "";
+    if (event.request.method !== "GET" || !shell.has(url.href)) return;
+    event.respondWith((async () => {
+        const cache = await caches.open(shellCache);
+        try {
+            const response = await fetch(event.request);
+            if (response.ok) await cache.put(url.href, response.clone());
+            return response;
+        } catch (error) {
+            const saved = await cache.match(url.href);
+            if (saved) return saved;
+            throw error;
+        }
+    })());
+});
