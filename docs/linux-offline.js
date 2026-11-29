@@ -1,7 +1,7 @@
 "use strict";
 
 // Only linux.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
-const shellCache = "susi-linux-page-v5";
+const shellCache = "susi-linux-page-v6";
 const shell = new Set([
     "linux.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
     "fonts/geist-latin.woff2", "fonts/barlow-condensed-800.woff2", "fonts/barlow-condensed-800-italic.woff2",
@@ -24,6 +24,7 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
     await caches.delete("susi-linux-page-v2");
     await caches.delete("susi-linux-page-v3");
     await caches.delete("susi-linux-page-v4");
+    await caches.delete("susi-linux-page-v5");
     await self.clients.claim();
 })()));
 self.addEventListener("fetch", event => {

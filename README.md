@@ -33,8 +33,6 @@ Speech-to-text and speech output are off until you configure them there.
   Attach text, PDF, XLSX, DOCX, PPTX, or audio files. Audio attachments use the selected speech-to-text model.
   Browser chat models run offline once downloaded to `/Models/Chat/`. Qwen3 0.6B and LFM2.5 350M support WebGPU
   and WASM. Qwen3 1.7B, Qwen3.5 2B, LFM2.5 1.2B Instruct, and LFM3 1.7B use WebGPU.
-- **Console** runs Bash-like commands and shell scripts against workspace files and keeps command history.
-  Run `python3 script.py` (also `python` or `python3.14`) to execute a workspace script in the browser.
 - **Linux Terminal** opens Debian Bash in `~/susi`. The complete workspace is mounted there and SUSI’s `/bin` is
   also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
   (about 88 MiB) over HTTPS. Opening `linux.html` from disk uses the same downloads from `susi.ai`.
@@ -45,11 +43,12 @@ Speech-to-text and speech output are off until you configure them there.
   terminal and a project waits for active shells or commands to finish, then boots with the appropriate permissions.
   Packages and native files persist on the same Debian disk across these switches.
 
-Python loads Pyodide from jsDelivr on demand, including Pyodide packages imported directly by the script. Scripts see
+Builder Chat’s `run_python` tool loads Pyodide from jsDelivr on demand, including Pyodide packages imported directly by the script. Scripts see
 workspace files under `/workspace` and use standard Python file operations. Changes are saved back when execution
 finishes. An interrupted run discards pending writes.
 
-Try `python3 /bin/python_example_csv.py` in Console, or list the five examples with `ls /bin/python_example_*.py`.
+In [Linux Terminal](docs/linux.html), list the five examples with `ls ~/susi/bin/python_example_*.py`.
+To try one with Builder Chat, copy `python_example_csv.py` into your project and ask Chat to run it.
 Each example creates sample input and writes results under `python-examples/` in the current directory. Edit the
 sample input and rerun the script to see different results.
 

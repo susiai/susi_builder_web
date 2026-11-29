@@ -665,7 +665,6 @@ globalThis.templateCatalog = {
         {"source": "docs/js/workstation-state.js", "path": "js/chat-workbench/workstation-state.js", "rawScript": true},
         {"source": "docs/js/skills.js", "path": "js/chat-workbench/skills.js", "rawScript": true},
         {"source": "docs/js/file-search.js", "path": "js/chat-workbench/file-search.js", "rawScript": true},
-        {"source": "docs/js/just-bash-vfs.js", "path": "js/chat-workbench/just-bash-vfs.js", "rawScript": true},
         {"source": "docs/js/webfetch.js", "path": "js/chat-workbench/webfetch.js", "rawScript": true},
         {"source": "docs/js/llm.js", "path": "js/chat-workbench/llm.js", "rawScript": true},
         {"source": "docs/js/page-settings.js", "path": "js/chat-workbench/page-settings.js", "rawScript": true},
@@ -683,8 +682,8 @@ globalThis.templateCatalog = {
         {"source": "docs/css/speech-dictation.css", "path": "css/speech-dictation.css"},
         {"source": "docs/js/lgpl21.txt", "path": "js/lgpl21.txt"},
         {"source": "docs/js/vendor/markdown-it-LICENSE.txt", "path": "js/vendor/markdown-it-LICENSE.txt"},
-        {"source": "docs/js/vendor/just-bash-3.6.1.browser.js", "path": "js/vendor/just-bash-3.6.1.browser.js"},
-        {"source": "docs/js/vendor/just-bash-LICENSE.txt", "path": "js/vendor/just-bash-LICENSE.txt"},
+        {"source": "docs/js/vendor/re2js-1.3.3.min.js", "path": "js/chat-workbench/re2js-1.3.3.min.js"},
+        {"source": "docs/js/vendor/re2js-LICENSE.txt", "path": "js/vendor/re2js-LICENSE.txt"},
         {"source": "docs/js/vendor/quickjs-0.32.0.browser.js", "path": "js/vendor/quickjs-0.32.0.browser.js", "rawScript": true},
         {"source": "docs/js/vendor/quickjs-LICENSE.txt", "path": "js/vendor/quickjs-LICENSE.txt"},
         {"source": "docs/js/vendor/officeparser-8.9.0.browser.slim.iife.js", "path": "js/vendor/officeparser-8.9.0.browser.slim.iife.js"},
@@ -720,8 +719,8 @@ globalThis.templateCatalog = {
         "js/chat-workbench/agent-runtime.js",
         "js/chat-workbench/workstation-state.js",
         "js/chat-workbench/skills.js",
+        "js/chat-workbench/re2js-1.3.3.min.js",
         "js/chat-workbench/file-search.js",
-        "js/chat-workbench/just-bash-vfs.js",
         "js/chat-workbench/webfetch.js",
         "js/chat-workbench/llm.js",
         "js/chat-workbench/page-settings.js",
@@ -738,7 +737,7 @@ globalThis.templateCatalog = {
       ],
       "scripts": [],
       "styles": [],
-      "bytes": 11172607
+      "bytes": 10039704
     }
   ],
   "purposes": [

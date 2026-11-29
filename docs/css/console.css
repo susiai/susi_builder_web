@@ -49,21 +49,11 @@ html:has(#console-page) {
 	background: var(--color-surface-inset);
 }
 
-#console-shell:has(#console-status[hidden]) {
-	grid-template-rows: minmax(0, 1fr);
-}
-
 #console-status {
 	margin: 0;
 	padding: 0.6rem 0.8rem;
 	border-bottom: 1px solid var(--color-line);
 	color: var(--color-muted);
-}
-
-#console-reload {
-	margin-inline-start: 0.5rem;
-	padding: 0.25rem 0.5rem;
-	font: inherit;
 }
 
 #console-cwd {
@@ -86,7 +76,7 @@ html:has(#console-page) {
 	min-height: 0;
 }
 
-#console-interrupt, #console-clear-history, #linux-open-shell, #linux-help {
+#linux-open-shell, #linux-help {
 	flex: none;
 	padding: 0.3rem 0.6rem;
 	border-color: var(--color-border);
@@ -95,7 +85,7 @@ html:has(#console-page) {
 	font: inherit;
 }
 
-#console-interrupt:hover, #console-clear-history:hover, #linux-open-shell:hover, #linux-help:hover {
+#linux-open-shell:hover, #linux-help:hover {
 	border-color: var(--color-primary);
 }
 

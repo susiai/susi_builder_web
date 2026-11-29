@@ -637,7 +637,7 @@ globalThis.WorkstationToolRegistry = (() => {
                     type: 'function',
                     function: {
                         name: 'search_files',
-                        description: 'Search project files recursively with ripgrep. Returns path:line:text for matching and context lines. ' +
+                        description: 'Search text recursively in the selected project. Returns path:line:text for matching and context lines. ' +
                             'The global limit counts matching lines only. Truncation is reported, and no matches is a successful result.',
                         parameters: {
                             type: 'object',
@@ -645,7 +645,7 @@ globalThis.WorkstationToolRegistry = (() => {
                                 pattern: { type: 'string', description: 'Regular expression, or literal text when fixed_strings is true.' },
                                 path: { type: ['string', 'null'], description: 'Relative file or directory path without .. components. Null searches the project root.' },
                                 fixed_strings: { type: ['boolean', 'null'], description: 'Treat pattern as literal text. Null defaults to false.' },
-                                ignore_case: { type: ['boolean', 'null'], description: 'Ignore capitalization. Null defaults to false.' },
+                                ignore_case: { type: ['boolean', 'null'], description: 'Ignore capitalization. Otherwise patterns containing uppercase letters are case-sensitive.' },
                                 glob: { type: ['string', 'null'], description: 'Optional file glob such as *.sh or !vendor/**. Null applies no extra filter.' },
                                 context_lines: { type: ['integer', 'null'], minimum: 0, description: 'Lines before and after a match. Null defaults to 0.' },
                                 max_results: { type: ['integer', 'null'], minimum: 1, description: 'Global maximum matching lines. Null defaults to 100.' }
