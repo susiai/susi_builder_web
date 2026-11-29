@@ -1,5 +1,16 @@
 name: Publish Builder
 
+# A copy of the unkernel kernel and Debian image, plus Base64 copies
+# so linux.html are required for local file:// hosted SUSI Builder version
+# would add over 100 MiB to Git history.
+# A page opened from disk can still fetch over HTTPS. GitHub Pages serves the
+# images with the cross-origin headers that the upstream release downloads lack.
+#
+# The daily check picks up new stable releases even between Builder commits.
+# Each Pages artifact contains one matching SDK, kernel and Debian image. A
+# successful checksum check and Chromium boot let it replace the previous
+# deployment, keeping the large release files out of Git.
+
 on:
   push:
     branches: [master]

@@ -29,6 +29,7 @@ const susiLinux = (() => {
                 }
             }
         };
+        yieldDisk();
         if (!navigator.locks) return remove();
         let entered = false;
         try {
@@ -121,7 +122,7 @@ const susiLinux = (() => {
             signal?.throwIfAborted();
             if (previous && (!release || assets.some(name => previous.files[name].sha256 !== release.files[name].sha256)
                 || previous.tag !== release.tag)) return load(previous);
-            throw new Error("Could not load Debian. Check the connection and reload Linux Terminal. " + error.message, { cause: error });
+            throw new Error("Could not load Debian. Check the connection and try again. " + error.message, { cause: error });
         }
     }
 
@@ -129,7 +130,8 @@ const susiLinux = (() => {
         if (loadedSDK?.digest !== digest) {
             const url = URL.createObjectURL(new Blob([script], { type: "text/javascript" }));
             try {
-                await loadBuilderScript(url);
+                if (typeof document === "undefined") importScripts(url);
+                else await loadBuilderScript(url);
                 loadedSDK = { digest, kernel: SusiUnkernelSDK };
             } finally {
                 URL.revokeObjectURL(url);
@@ -138,12 +140,9 @@ const susiLinux = (() => {
         return loadedSDK.kernel;
     }
 
-    function withDisk(operation, { wait = false, signal } = {}) {
+    function withDisk(operation, signal) {
         if (!navigator.locks) throw new Error("Persistent Linux storage requires Web Locks. Open Builder on HTTPS or localhost.");
-        return navigator.locks.request(disk, wait ? { signal } : { ifAvailable: true }, lock => {
-            if (!lock) throw new Error("Debian is in use. Wait for the Linux command to finish or exit the other terminal, then reload.");
-            return operation();
-        });
+        return navigator.locks.request(disk, { signal }, operation);
     }
 
     async function boot(vfs, { project, guard, signal, status = () => {} } = {}) {
@@ -176,7 +175,7 @@ const susiLinux = (() => {
             }
             status("Starting Linux and mounting the workspace…");
             vm = await kernel.createKernel({
-                worker: true, cpus: 1, kernel: await wasm.arrayBuffer(), mounts, signal,
+                worker: typeof document !== "undefined", cpus: 1, kernel: await wasm.arrayBuffer(), mounts, signal,
                 distro: { kind: "blob", image: distro, identity: release.files["debian.erofs"].sha256 },
                 disks: [systemDisk],
                 // Agent sessions can fetch Debian packages. General-purpose proxy access belongs to the interactive shell.
@@ -222,24 +221,149 @@ const susiLinux = (() => {
         return { stdout: result.stdout, stderr: result.stderr, exit_code: result.exitCode, signal: result.signal };
     }
 
-    async function run(vfs, project, command, { guard, signal, status = () => {} } = {}) {
-        if (!project || !isVfsPreviewFolder(project) || project === "/" || project.startsWith("/.webstation/")) {
-            throw new Error("Choose a project folder to run Linux.");
+    // One writer owns the persistent disk. The host keeps that lock from boot through
+    // the final sync. A different mount or agent write fence must get a fresh guest.
+    let current;
+    let handoff;
+
+    function yieldDisk() {
+        try {
+            if (!handoff) {
+                handoff = new BroadcastChannel(disk + "-handoff");
+                handoff.onmessage = () => retire(current);
+            }
+            handoff.postMessage("waiting");
+        } catch { /* Some local-file contexts only share Web Locks. */ }
+    }
+
+    function retire(entry, force = false) {
+        if (!entry) return;
+        entry.retiring = true;
+        if (force || !entry.users) {
+            entry.stopping = true;
+            entry.stop.resolve();
+            if (!entry.vm) entry.controller.abort();
         }
-        const deadline = AbortSignal.timeout(120000);
-        const lifetime = signal ? AbortSignal.any([signal, deadline]) : deadline;
-        status("Waiting for the Debian system disk. If Linux Terminal is open, type exit there to release it.");
-        return withDisk(async () => {
-            const vm = await boot(vfs, { project, guard: guard && { ...guard, signal: lifetime }, signal: lifetime, status });
+    }
+
+    function start(vfs, project, guard, key) {
+        const entry = { key, users: 0, waiters: 0, ready: Promise.withResolvers(), stop: Promise.withResolvers(),
+            controller: new AbortController(), listeners: new Set() };
+        current = entry;
+        const signal = entry.controller.signal;
+        const permission = guard && { ...guard, signal };
+        const status = message => {
+            entry.message = message;
+            for (const listener of entry.listeners) listener(message);
+        };
+        const reset = () => retire(entry, true);
+        vfs.addEventListener("reset", reset, { once: true });
+        yieldDisk();
+        status("Waiting for the Debian disk. Exit any active shell using a different workspace or permission scope.");
+        entry.done = withDisk(async () => {
+            const vm = entry.vm = await boot(vfs, { project, guard: permission, signal, status });
             try {
-                await vfs.checkRun(guard);
-                status("Running Linux command…");
-                return await execute(vm, command, lifetime);
+                signal.throwIfAborted();
+                entry.ready.resolve(vm);
+                const stopping = await Promise.race([vm.exited.then(() => false), entry.stop.promise.then(() => true)]);
+                entry.stopping = true;
+                if (stopping && !vfs.wasReset) await vm.sync();
             } finally {
                 await vm.stop();
             }
-        }, { wait: true, signal: lifetime });
+        }, signal).catch(error => {
+            entry.stopping = true;
+            entry.ready.reject(error);
+            if (entry.vm && !signal.aborted) console.warn("Linux shutdown:", error);
+        }).finally(() => {
+            clearInterval(entry.poll);
+            vfs.removeEventListener("reset", reset);
+            if (current === entry) current = undefined;
+        });
+        // A legacy tab or an opaque file origin may queue for the lock without
+        // delivering a broadcast. Give it the disk as soon as our last shell exits.
+        if (permission || navigator.locks.query) {
+            entry.poll = setInterval(async () => {
+                if (entry.users || !entry.vm || entry.retiring) return;
+                // A tab may disappear between tool calls, before it can finish its run.
+                if (permission) {
+                    try { await vfs.checkRun(permission); }
+                    catch { retire(entry); return; }
+                }
+                try {
+                    const locks = await navigator.locks.query?.();
+                    if (locks?.pending.some(lock => lock.name === disk)) retire(entry);
+                } catch { /* The broadcast still handles normal handoffs. */ }
+            }, 2000);
+        }
+        return entry;
     }
+
+    function untilAborted(promise, signal) {
+        signal.throwIfAborted();
+        return new Promise((resolve, reject) => {
+            const cancel = () => reject(signal.reason);
+            signal.addEventListener("abort", cancel, { once: true });
+            promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
+        });
+    }
+
+    function scopeKey(vfs, project, guard) {
+        return JSON.stringify([vfs.databaseName, project, guard?.path, guard?.owner, guard?.runId]);
+    }
+
+    async function finishRun(vfs, project, guard) {
+        if (!project || !guard || current?.key !== scopeKey(vfs, project, guard)) return;
+        const entry = current;
+        retire(entry);
+        await entry.done;
+    }
+
+    async function use(vfs, project, guard, signal, status, operation) {
+        if (!navigator.locks) throw new Error("Linux requires Web Locks in this browser.");
+        if (project !== null && (!isVfsPreviewFolder(project) || project === "/" || project.startsWith("/.webstation/"))) {
+            throw new Error("Choose a project folder to run Linux.");
+        }
+        await vfs.checkRun(guard);
+        const key = scopeKey(vfs, project, guard);
+        signal.throwIfAborted();
+        while (current && (current.key !== key || current.stopping)) {
+            const old = current;
+            status("Waiting for the Debian disk. Exit any active shell using a different project or permission scope.");
+            signal.throwIfAborted();
+            old.waiters++;
+            try {
+                if (!old.users) retire(old);
+                await untilAborted(old.done, signal);
+            } finally { old.waiters--; }
+        }
+        if (vfs.wasReset) throw new Error("The workspace was reset. Reload Builder.");
+        const entry = current || start(vfs, project, guard, key);
+        entry.users++;
+        entry.listeners.add(status);
+        try {
+            if (entry.message && !entry.vm) status(entry.message);
+            const vm = await untilAborted(entry.ready.promise, signal);
+            await vfs.checkRun(guard);
+            signal.throwIfAborted();
+            return await operation(vm);
+        } finally {
+            entry.listeners.delete(status);
+            entry.users--;
+            if (!entry.users && (!entry.vm || entry.retiring || entry.waiters)) retire(entry);
+        }
+    }
+
+    async function resetDisk(vfs, signal) {
+        if (current?.users) throw new Error("Exit the other Linux shell or finish the running command before resetting Debian.");
+        const previous = current;
+        retire(previous);
+        await previous?.done;
+        yieldDisk();
+        return withDisk(() => reset(vfs), signal);
+    }
+
+    function closeHost() { retire(current, true); }
 
     function reset(vfs) {
         // Builder keeps the v1 IndexedDB backend across runtime upgrades.
@@ -250,5 +374,5 @@ const susiLinux = (() => {
         });
     }
 
-    return { workspace, boot, run, execute, withDisk, clearStorage, reset };
+    return { workspace, use, execute, clearStorage, resetDisk, finishRun, closeHost };
 })();

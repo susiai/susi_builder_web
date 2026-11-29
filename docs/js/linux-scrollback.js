@@ -1,7 +1,26 @@
 "use strict";
 
-// Persist the rendered normal screen. Full-screen applications have a separate xterm buffer.
 async function openLinuxScrollback(vfs, terminal, report) {
+    // Two PTYs may share Debian, but their xterm buffers are independent snapshots.
+    const ready = Promise.withResolvers();
+    const closed = Promise.withResolvers();
+    const saved = navigator.locks.request("susi-linux-history:" + vfs.databaseName, { ifAvailable: true }, async lock => {
+        if (!lock) {
+            report("Another terminal is saving the shared history. This shell keeps its output on screen.");
+            ready.resolve();
+            return;
+        }
+        const history = await readLinuxScrollback(vfs, terminal, report);
+        ready.resolve({ ...history, close: () => { closed.resolve(); return saved; } });
+        await closed.promise;
+        await history.flush();
+    });
+    saved.catch(ready.reject);
+    return ready.promise;
+}
+
+// Persist the rendered normal screen. Full-screen applications have a separate xterm buffer.
+async function readLinuxScrollback(vfs, terminal, report) {
     const path = "/.webstation/linux-terminal.txt";
     const limit = 256 * 1024;
     let previous = "";

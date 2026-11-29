@@ -4,6 +4,7 @@
     const output = document.getElementById("console-output");
     const terminal = openConsoleTerminal(output, { convertEol: false });
     const reset = document.getElementById("linux-reset");
+    const reopen = document.getElementById("linux-open-shell");
     const guide = document.getElementById("linux-guide");
     const historyStatus = document.getElementById("console-history-status");
     function reportHistory(message) {
@@ -12,10 +13,8 @@
     }
     const status = message => { document.getElementById("console-status").textContent = message; };
     const chat = mountConsoleChat({ terminal, output, linux: true, runLinux: (command, { signal }) => {
-        if (!session?.pty || session.controller.signal.aborted) throw new Error("Debian is no longer running.");
-        return susiLinux.execute(session.vm, command, AbortSignal.any([
-            signal, session.controller.signal, AbortSignal.timeout(120000)
-        ]));
+        if (!session?.send || session.controller.signal.aborted) throw new Error("Debian is no longer running.");
+        return susiLinuxClient.execute(workspace, command, { signal: AbortSignal.any([signal, session.controller.signal]) });
     } });
     let workspace;
     let session;
@@ -24,7 +23,8 @@
 
     function updateControls() {
         const unavailable = !workspace || workspace.wasReset || maintenance || leaving;
-        reset.disabled = unavailable || Boolean(session && !session.pty);
+        reset.disabled = unavailable || Boolean(session && !session.send);
+        reopen.hidden = Boolean(session) || unavailable;
     }
     if (location.protocol !== "file:" && navigator.serviceWorker) {
         navigator.serviceWorker.register("linux-offline.js", { scope: "./linux.html" })
@@ -50,51 +50,44 @@
     }).catch(error => status(error.message));
 
     document.getElementById("linux-help").onclick = () => guide.showModal();
-    terminal.onData(data => session?.pty?.write(data).catch(error => status(error.message)));
-    terminal.onResize(({ cols, rows }) => session?.pty?.resize(cols, rows));
+    reopen.onclick = launch;
+    terminal.onData(text => session?.send?.("write", { text }));
+    terminal.onResize(({ cols, rows }) => session?.send?.("resize", { cols, rows }));
 
     async function run(active) {
         const { signal } = active.controller;
         try {
-            await susiLinux.withDisk(async () => {
-                try {
-                    const vm = active.vm = await susiLinux.boot(workspace, { signal, status });
-                    try {
-                        active.history = await openLinuxScrollback(workspace, terminal, reportHistory);
-                    } catch (error) {
-                        reportHistory("Could not open Linux terminal history. " + error.message);
-                    }
-                    signal.throwIfAborted();
-                    const pty = active.pty = await vm.spawn("/bin/bash", ["-i"], {
-                        cwd: susiLinux.workspace, cols: terminal.cols, rows: terminal.rows, signal
-                    });
-                    const notice = vm.disks.find(disk => disk.notice)?.notice;
-                    status(notice || "Linux is running · SUSI workspace mounted");
+            try {
+                active.history = await openLinuxScrollback(workspace, terminal, reportHistory);
+            } catch (error) {
+                reportHistory("Could not open Linux terminal history. " + error.message);
+            }
+            await susiLinuxClient.shell(workspace, terminal.cols, terminal.rows, {
+                signal, status, onOpen({ output, kernelRelease, notice }, send) {
+                    active.send = send;
+                    const linux = kernelRelease ? "Linux " + kernelRelease : "Linux";
+                    status([linux + " is running", "SUSI workspace mounted at ~/susi", notice].filter(Boolean).join(" · "));
                     updateControls();
                     chat.setReady(true);
                     terminal.focus();
-                    await pty.output.pipeTo(new WritableStream({
+                    active.output = output.pipeTo(new WritableStream({
                         write: chunk => new Promise(resolve => terminal.write(chunk, () => {
                             active.history?.changed();
                             resolve();
                         }))
-                    }));
-                    const end = await pty.ended;
-                    if (!signal.aborted) {
-                        if (end.type === "lost") throw new Error("Linux terminal connection lost.");
-                        if (!await vm.sync()) throw new Error("Bash exited. The Linux system disk could not finish syncing.");
-                        status("Bash exited. Reload this page to open a new session.");
-                    }
-                } finally {
-                    await active.history?.flush();
-                    await active.vm?.stop();
+                    }), { signal }).catch(error => {
+                        if (!signal.aborted) active.controller.abort(error);
+                    });
                 }
-            }, { wait: true, signal });
+            });
+            if (!signal.aborted) status("Bash exited. Open another shell to continue.");
         } catch (error) {
-            if (!signal.aborted) {
-                status(error.message || String(error));
-            }
+            active.controller.abort(error);
+            if (!leaving && !maintenance && !workspace.wasReset) status(error.message || String(error));
         } finally {
+            await active.output;
+            active.controller.abort();
+            await active.history?.close();
             session = undefined;
             chat.setReady(false);
             updateControls();
@@ -108,7 +101,7 @@
         reportHistory("");
         chat.setReady(false);
         updateControls();
-        status("Waiting for the Debian system disk. If another Linux Terminal is open, type exit there to release it.");
+        status("Opening a Bash session…");
         session.done = run(session);
     }
 
@@ -122,10 +115,9 @@
             if (session) {
                 const active = session;
                 active.controller.abort();
-                await active.vm?.stop();
                 await active.done;
             }
-            await susiLinux.withDisk(() => susiLinux.reset(workspace));
+            await susiLinuxClient.reset(workspace, { status });
         } catch (error) {
             status(error.message);
             return;
@@ -139,7 +131,7 @@
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
             session?.history?.flush();
-            session?.vm?.sync().catch(error => console.warn("Linux sync:", error));
+            session?.send?.("sync");
         }
     });
     window.addEventListener("pagehide", () => {

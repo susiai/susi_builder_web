@@ -38,10 +38,12 @@ Speech-to-text and speech output are off until you configure them there.
 - **Linux Terminal** opens Debian Bash in `~/susi`. The complete workspace is mounted there and SUSI’s `/bin` is
   also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
   (about 88 MiB) over HTTPS. Opening `linux.html` from disk uses the same downloads from `susi.ai`.
-  Later starts check for an update and can use the cached release offline.
-  Builder Chat’s `run_linux` tool boots from the same persistent Debian disk and mounts the selected project.
-  Packages and native files are shared across projects. Exit the terminal to release the disk for Builder Chat,
-  or enable command execution in the terminal’s Chat to run tools directly on the live Debian system.
+  Debian boots on the first shell or Builder Chat `run_linux` request. Each boot checks for an update and can use the cached release offline.
+  Type `exit` and choose **Open Bash** to open a fresh shell on the running system. Hosted Builder tabs can share it
+  through a SharedWorker. Browsers that block this worker, including for local files, keep Linux in the requesting page.
+  Builder Chat mounts only the selected project. Commands in one agent run reuse its kernel. Switching between the
+  terminal and a project waits for active shells or commands to finish, then boots with the appropriate permissions.
+  Packages and native files persist on the same Debian disk across these switches.
 
 Python loads Pyodide from jsDelivr on demand, including Pyodide packages imported directly by the script. Scripts see
 workspace files under `/workspace` and use standard Python file operations. Changes are saved back when execution

@@ -29,7 +29,7 @@ A push to `master` or a manual run builds the latest stable [Unkernel release](h
 
 [build-unkernel-sdk.py](build-unkernel-sdk.py) takes an upstream checkout, the matching GitHub release JSON and a staging directory containing `<tag>/unkernel.wasm` and `<tag>/debian.erofs`. It writes the bundled SDK, license notices and `release.json` into staging. The workflow shows the full build command, including the esbuild version. [test-linux-release.cjs](test-linux-release.cjs) exercises both hosted and file launches against the staged artifact.
 
-Builder requests `https://susi.ai/linux-runtime/release.json` at startup. It reads the SDK and images from the versioned directory, verifies their sizes and SHA-256 digests, and saves a complete release in browser storage. A previously downloaded release can boot offline. The persistent Debian data disk and the SUSI workspace have their own storage.
+The first shell or `run_linux` request starts Debian. At each kernel boot, Builder checks `https://susi.ai/linux-runtime/release.json`, reads the SDK and images for that version, verifies their sizes and SHA-256 digests, and caches the complete release. Further shells on that kernel skip the release lookup. A previously downloaded release can boot offline. The persistent Debian data disk and the SUSI workspace have their own storage.
 
 | SDK patch | Purpose |
 | --- | --- |

@@ -1,7 +1,7 @@
 "use strict";
 
 // Only linux.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
-const shellCache = "susi-linux-page-v4";
+const shellCache = "susi-linux-page-v5";
 const shell = new Set([
     "linux.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
     "fonts/geist-latin.woff2", "fonts/barlow-condensed-800.woff2", "fonts/barlow-condensed-800-italic.woff2",
@@ -9,7 +9,7 @@ const shell = new Set([
     "js/quest-journal.js", "js/script-loader.js",
     "js/context-help.js", "js/vendor/interestfor-1.0.14.min.js",
     "js/vfs.js", "js/console-chat.js", "js/console-terminal.js", "js/linux.js", "js/linux-runtime.js", "js/linux-scrollback.js",
-    "js/susi-unkernel-fs.js", "js/navigation-frame.js", "navigation.html", "js/navigation.js",
+    "js/linux-client.js", "js/linux-host.js", "js/linux-worker.js", "js/vfs-projects.js", "js/susi-unkernel-fs.js", "js/navigation-frame.js", "navigation.html", "js/navigation.js",
     "js/select-picker.js", "img/susi26_black_small.png", "favicon.svg", "favicon.ico"
 ].map(path => new URL(path, self.location.href).href));
 
@@ -23,6 +23,7 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
     await caches.delete("susi-linux-page-v1");
     await caches.delete("susi-linux-page-v2");
     await caches.delete("susi-linux-page-v3");
+    await caches.delete("susi-linux-page-v4");
     await self.clients.claim();
 })()));
 self.addEventListener("fetch", event => {

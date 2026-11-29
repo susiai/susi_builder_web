@@ -86,7 +86,7 @@ html:has(#console-page) {
 	min-height: 0;
 }
 
-#console-interrupt, #console-clear-history, #linux-help {
+#console-interrupt, #console-clear-history, #linux-open-shell, #linux-help {
 	flex: none;
 	padding: 0.3rem 0.6rem;
 	border-color: var(--color-border);
@@ -95,7 +95,7 @@ html:has(#console-page) {
 	font: inherit;
 }
 
-#console-interrupt:hover, #console-clear-history:hover, #linux-help:hover {
+#console-interrupt:hover, #console-clear-history:hover, #linux-open-shell:hover, #linux-help:hover {
 	border-color: var(--color-primary);
 }
 

@@ -1211,6 +1211,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 		let round;
 		let renderFrame = 0;
 		let heartbeat;
+		let linuxFence;
 		let mcp;
 		const paintDraft = () => {
 			cancelAnimationFrame(renderFrame);
@@ -1247,9 +1248,10 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			const registry = new WorkstationToolRegistry({ attachments: textAttachments, skillsVfs: vfs, profile,
 				vfs: context => createProjectVfs(vfs, project, { guard: { ...fence, signal: context.signal } }),
 				runLinux: !projectsRoot && isVfsPreviewFolder(project) && project !== "/" && vfs.fileSystem?.openFile ? async (command, context) => {
-					await loadBuilderScripts("susi-unkernel-fs.js", "linux-runtime.js");
+					await loadBuilderScript("linux-client.js");
+					linuxFence = fence;
 					const guard = { ...fence, signal: context.signal };
-					return susiLinux.run(vfs, project, command, { guard, signal: context.signal, status(message) {
+					return susiLinuxClient.run(vfs, project, command, { guard, signal: context.signal, status(message) {
 						if (!context.signal.aborted) {
 							setStatus(message);
 							view.note.textContent = message;
@@ -1350,6 +1352,10 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			turn.state = signal.aborted ? "stopped" : "error";
 			turn.note = signal.aborted ? signal.reason.message : error?.message || "The request failed.";
 		} finally {
+			if (linuxFence) {
+				try { await susiLinuxClient.finishRun(vfs, project, linuxFence); }
+				catch (error) { console.warn("Closing Linux project session:", error); }
+			}
 			clearInterval(heartbeat);
 			await mcp?.close();
 			if (activeRun) {

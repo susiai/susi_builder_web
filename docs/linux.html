@@ -21,8 +21,7 @@
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/vendor/xterm-6.0.0.js"></script>
 		<script defer src="js/vendor/xterm-addon-fit-0.11.0.js"></script>
-		<script defer src="js/susi-unkernel-fs.js"></script>
-		<script defer src="js/linux-runtime.js"></script>
+		<script defer src="js/linux-client.js"></script>
 		<script defer src="js/console-chat.js"></script>
 		<script defer src="js/console-terminal.js"></script>
 		<script defer src="js/linux-scrollback.js"></script>
@@ -39,7 +38,7 @@
 				</div>
 				<div id="debian-info" class="info-panel" popover="hint" role="region" aria-labelledby="debian-info-title">
 					<strong id="debian-info-title">Debian Linux in your browser</strong>
-					<p>Unkernel runs a complete Debian Linux system in this browser tab. Bash opens in <code>~/susi</code>,
+					<p>Unkernel runs Debian in your browser. Bash opens in <code>~/susi</code>,
 						where the SUSI Builder virtual file system is mounted in your Linux home directory. Files you edit
 						there are also available in Builder.</p>
 					<p>Builder’s <code>/bin</code> directory is also mounted at <code>~/.local/bin</code>, which is on
@@ -50,6 +49,7 @@
 					aria-expanded="false" aria-keyshortcuts="Control+I Meta+I" title="Console chat (Ctrl+I / Command+I)" disabled>
 					<span aria-hidden="true">✦</span> Chat
 				</button>
+				<button id="linux-open-shell" type="button" hidden>Open Bash</button>
 				<button id="linux-help" type="button" aria-haspopup="dialog">Help</button>
 			</header>
 			<section id="console-shell" aria-label="Bash terminal">
@@ -72,11 +72,11 @@
 		</main>
 		<dialog id="linux-guide" aria-labelledby="linux-guide-title">
 			<h2 id="linux-guide-title">Working with Linux</h2>
-			<p>Debian starts automatically when you open this page. Bash opens in <code>~/susi</code>. Try <code>ls</code> or <code>mkdir -p Apps/linux-test</code>.
+			<p>Opening this page requests a Bash shell. Builder starts Debian on the first request and reuses it for later shells. Bash opens in <code>~/susi</code>. Try <code>ls</code> or <code>mkdir -p Apps/linux-test</code>.
 				Files you write here appear in File Explorer. Use <code>pwd</code> to see your current directory.</p>
 			<p>When you return, scroll up above “New Bash session” to read the previous terminal output.
 				Builder saves recent terminal text in <code>/.webstation/linux-terminal.txt</code> in the shared workspace.
-				This includes commands and values shown on screen. Each boot starts a fresh Bash session.</p>
+				This includes commands and values shown on screen. When multiple terminals are open, one saves the shared history.</p>
 			<p>Save a script with a Linux shebang in SUSI’s <code>/bin</code> and run <code>chmod +x ~/susi/bin/hello</code>.
 				Type <code>hello</code> to run it. Both <code>~/susi/bin</code> and <code>~/.local/bin</code> show SUSI’s bin directory.
 				This mount hides native files in <code>~/.local/bin</code> during the session.</p>
@@ -84,13 +84,13 @@
 				Reopen a shared file if Linux reports a stale file handle.</p>
 			<p>Linux needs WebAssembly JSPI, browser storage and HTTPS, localhost or a compatible local-file browser.
 				Even when you open this page from disk, it downloads the current Builder Linux release over HTTPS.
-				Allow about 88 MiB for the first start. Builder verifies the files and caches them for later sessions. Type <code>exit</code> to finish your Bash session and save the Linux disk.</p>
+				Allow about 88 MiB for the first start. Builder verifies the files and caches them for later sessions. Type <code>exit</code> to finish your Bash session. Choose <b>Open Bash</b> to start another shell on the running system.</p>
 			<p>To install Debian packages, run <code>sudo apt-get update</code>, then <code>sudo apt-get install binutils</code>.
 				Builder downloads packages over HTTPS from the Debian mirror at Shandong University. APT verifies them against Debian’s signed package indexes.</p>
 			<p>In this terminal’s Chat, select “Allow chat to run commands in this Debian session” to run tasks on the live system.
 				Builder Chat uses the same Linux disk and mounts the selected project at <code>~/susi</code>.
 				Packages, native files and shell startup scripts are shared across projects and later terminal sessions.
-				Type <code>exit</code> to release the disk for a Builder Chat command waiting in another tab.</p>
+				A project command waits for active terminal shells to exit before using the shared disk with its own file and network permissions.</p>
 			<form method="dialog"><button autofocus>Back to terminal</button></form>
 			<hr>
 			<button id="linux-reset" type="button" disabled>Reset Linux system disk…</button>
