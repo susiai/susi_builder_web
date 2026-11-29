@@ -155,7 +155,8 @@
 	margin: 0;
 }
 
-#ollama-setup > p { margin: 0; color: var(--color-muted); }
+#ollama-setup > summary { cursor: pointer; }
+#ollama-setup > p { margin: 0.45rem 0 0; color: var(--color-muted); }
 #ollama-setup ul { padding-inline-start: 1.2rem; }
 #ollama-setup > ul > li { margin-block: 0.75rem; }
 #ollama-setup > ul > li:last-child { margin-block-end: 0; }

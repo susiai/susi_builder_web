@@ -1,115 +1,6 @@
 "use strict";
 
-const chatModelSettingsMarkup = includeSystemPrompt => `
-	<form id="llm-config-form">
-		<div id="models-layout">
-			<div id="chat-model-config">
-				<fieldset id="chat-provider-options" disabled>
-					<legend>Inference method</legend>
-					<div class="model-fields">
-						<label><input type="radio" name="chat-provider" value="browser" checked /> Browser model</label>
-						<label><input type="radio" name="chat-provider" value="api" /> API endpoint</label>
-					</div>
-				</fieldset>
-				<fieldset id="chat-api-settings" hidden disabled>
-					<legend>Model endpoint</legend>
-					<label for="apihost">API host</label>
-					<input id="apihost" name="apihost" type="url" placeholder="http://localhost:11434" required />
-					<label for="api-key">API key (optional)</label>
-					<div class="model-key-entry">
-						<input id="api-key" type="password" autocomplete="off" spellcheck="false"
-							aria-describedby="api-key-help" />
-						<button id="api-key-clear" type="button" title="Forget this endpoint's key">Forget key</button>
-					</div>
-					<p id="api-key-help">Saved keys stay in this tab. Use HTTPS for remote providers.</p>
-				</fieldset>
-				${includeSystemPrompt ? `<div>
-					<label for="systemprompt">System prompt</label>
-					<textarea id="systemprompt" name="systemprompt" rows="4"></textarea>
-				</div>` : ""}
-				<div class="model-fields">
-					<div>
-						<label for="request-timeout">Idle timeout (seconds)</label>
-						<input id="request-timeout" type="number" min="10" max="600" step="1" required value="120" />
-					</div>
-					<label id="thinking-option" for="thinking">
-						<input id="thinking" name="thinking" type="checkbox" checked /> Allow thinking
-					</label>
-				</div>
-			</div>
-			<section id="model-list" aria-labelledby="model-list-title">
-				<header class="model-actions">
-					<h3 id="model-list-title">Available models</h3>
-					<button type="button" id="refresh-models" hidden disabled>Refresh list</button>
-				</header>
-				<p id="browser-model-help">WebGPU runs first, with WASM as a fallback. Model files download as needed.</p>
-				<p id="model-status" role="status"></p>
-				<div id="ollama-setup" hidden>
-					<p>Ollama is the recommended API option for running larger models locally.</p>
-					<ul>
-						<li><strong>Install Ollama.</strong> Get the desktop app for your system from
-							<a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com</a>.</li>
-						<li><strong>Allow browser connections on macOS.</strong> Run this in Terminal, then
-							quit Ollama and reopen it.
-							<pre><code>launchctl setenv OLLAMA_ORIGINS "*"</code></pre>
-						</li>
-						<li><strong>Allow browser connections on Windows.</strong> Quit Ollama from the system tray,
-							open <em>Edit environment variables for your account</em>, and create a user variable
-							named <code>OLLAMA_ORIGINS</code> with the value <code>*</code>. Reopen Ollama from the
-							Start menu. <a href="https://objectgraph.com/blog/ollama-cors/#on-windows"
-								target="_blank" rel="noopener">Windows walkthrough</a></li>
-						<li><strong>Download a model.</strong> Run one of these commands in Terminal or PowerShell.
-							<ul>
-								<li><code>ollama pull lfm3:1.7b-q4_K_M</code></li>
-								<li><code>ollama pull gemma4:e4b-it-qat</code></li>
-								<li><code>ollama pull gemma4:12b-it-qat</code></li>
-								<li><code>ollama pull qwen3.6:35b-a3b-q4_K_M</code></li>
-								<li><code>ollama pull qwen3.8:27b-mtp-q4_K_M</code></li>
-								<li><code>ollama pull inkling-2-mini:26b-a5b</code></li>
-							</ul>
-						</li>
-						<li><strong>Connect to Ollama.</strong><br />
-							Type <code>http://localhost:11434</code> into the <strong>API host</strong> field.<br />
-							Leave the API key blank and choose <strong>Check connection</strong>.</li>
-					</ul>
-				</div>
-				<div id="api-model-entry" hidden>
-					<label for="model-id">Model ID</label>
-					<input id="model-id" autocomplete="off" spellcheck="false" placeholder="Choose or enter a model ID" />
-				</div>
-				<div id="model-choices" hidden></div>
-				<div id="models-local-progress" class="model-loading" hidden>
-					<progress aria-label="Browser model preparation"></progress>
-					<span role="status"></span>
-				</div>
-			</section>
-		</div>
-		<div class="model-actions" id="chat-model-actions">
-			<button id="save-chat-model" type="submit" disabled>Save settings</button>
-			<p id="chat-model-settings-status" data-vfs-open-status role="status">Opening the workspace…</p>
-		</div>
-	</form>
-	<section id="model-test" aria-labelledby="model-test-title">
-		<h3 id="model-test-title">Test model</h3>
-		<p id="model-test-help">Test the current settings here. Save settings to use them in Chat.</p>
-		<form id="model-test-form">
-			<div>
-				<label for="model-test-prompt">Test prompt</label>
-				<input id="model-test-prompt" required maxlength="4000" aria-describedby="model-test-help"
-						value="Reply with the word Ready." />
-			</div>
-			<div class="model-actions">
-				<button id="model-test-run" type="submit" disabled>Run test</button>
-				<button id="model-test-cancel" type="button" hidden>Stop test</button>
-			</div>
-		</form>
-		<p id="model-test-status" role="status"></p>
-		<pre id="model-test-reply" aria-label="Test reply" tabindex="0" hidden></pre>
-	</section>
-`;
-
-async function mountChatModelSettings(container, { readConfig, writeConfig, readKey, writeKey, includeSystemPrompt = true, demo = false } = {}) {
-	container.innerHTML = chatModelSettingsMarkup(includeSystemPrompt);
+async function mountChatModelSettings(container, { readConfig, writeConfig, readKey, writeKey, demo = false } = {}) {
 	const get = id => container.querySelector("#" + id);
 	function notice(element, message, error = false) {
 		if (element.textContent !== message) element.textContent = message;
@@ -124,9 +15,9 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	const forgetKey = get("api-key-clear");
 	const timeout = get("request-timeout"), prompt = get("systemprompt"), thinking = get("thinking");
 	const choices = get("model-choices"), modelStatus = get("model-status"), refresh = get("refresh-models");
-	const modelListTitle = get("model-list-title"), ollamaSetup = get("ollama-setup");
+	const ollamaSetup = get("ollama-setup");
 	const modelLoading = get("models-local-progress");
-	const browserHelp = get("browser-model-help"), apiSelection = get("api-model-entry");
+	const apiSelection = get("api-model-entry");
 	const save = get("save-chat-model"), saveStatus = get("chat-model-settings-status");
 	const testForm = get("model-test-form"), testPrompt = get("model-test-prompt");
 	const testRun = get("model-test-run"), testCancel = get("model-test-cancel");
@@ -142,6 +33,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	];
 	let config, operation, modelRequest, localCheck, localStatus;
 	let localSelection, apiCatalog = { models: [] };
+	let needsOllamaSetup = false;
 
 	function matchesSavedPair(selection, saved = config) {
 		return saved?.chatProvider === "browser" && selection.chatLocalPrimary === saved.chatLocalPrimary &&
@@ -165,15 +57,12 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		const locked = demo || !config || Boolean(operation);
 		const hasHost = Boolean(host.value.trim());
 		const showSetup = !local && !apiCatalog.connected;
-		const title = showSetup ? "Set up Ollama" : "Available models";
 		const refreshLabel = showSetup ? "Check connection" : "Refresh list";
-		if (modelListTitle.textContent !== title) modelListTitle.textContent = title;
 		if (refresh.textContent !== refreshLabel) refresh.textContent = refreshLabel;
 		methods.disabled = timeout.disabled = thinking.disabled = locked;
 		if (prompt) prompt.disabled = locked;
 		apiFields.hidden = refresh.hidden = local;
 		apiSelection.hidden = local;
-		browserHelp.hidden = !local;
 		apiFields.disabled = locked || local;
 		modelID.disabled = refresh.disabled = key.disabled = forgetKey.disabled = locked || local || !hasHost;
 		choices.inert = locked;
@@ -181,13 +70,17 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		testRun.disabled = save.disabled || (!local && !modelID.value.trim());
 		testPrompt.readOnly = Boolean(operation);
 		testCancel.hidden = operation?.kind !== "test";
-		ollamaSetup.hidden = !showSetup;
+		if (showSetup !== needsOllamaSetup) {
+			ollamaSetup.open = showSetup;
+			needsOllamaSetup = showSetup;
+		}
 
 		if (local) {
 			const hasDraft = config && !matchesSavedPair(localSelection);
 			const message = localStatus?.ready ?
 				[`${localStatus.label} is ready.`, localStatus.fallbackReason].filter(Boolean).join(" ") :
-				localStatus?.message || (hasDraft ? "Save settings to use the selected models in Chat." : "");
+				localStatus?.message || (hasDraft ? "Save settings to use the selected models in Chat." :
+					localStatus?.pending ? "The model loads on first use." : "");
 			notice(modelStatus, message, Boolean(localStatus?.message));
 		} else {
 			notice(modelStatus, apiCatalog.message || "", apiCatalog.error);
@@ -235,10 +128,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		if (demo || !config || operation || localCheck || !isBrowser() || !matchesSavedPair(localSelection)) return;
 		const controller = localCheck = new AbortController();
 		try {
-			const status = await client.modelStatus(llmClient.requestOptions(config), {
-				signal: controller.signal,
-				onProgress(state) { if (localCheck === controller) renderModelProgress(modelLoading, state); }
-			});
+			const status = await client.modelStatus(llmClient.requestOptions(config), { signal: controller.signal, prepare: false });
 			if (localCheck === controller) localStatus = status;
 		} catch (error) {
 			if (localCheck === controller) localStatus = { ready: false, message: error.message || String(error) };

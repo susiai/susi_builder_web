@@ -120,9 +120,9 @@ const templateEngine = (() => {
 	const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 	const hostedReader = assetReader(async file => {
 		const { source, binary, rawScript } = file;
-		// Repository-level files such as LICENSE ship in the static resource bundle.
-		if (!source.startsWith('docs/')) return (await localReader(file)).value;
-		const response = await fetch(sourceURL(source), { cache: 'no-cache' });
+		// GitHub Pages publishes docs/ only. Read its copy of the license without loading the offline bundle.
+		const url = sourceURL(source === 'LICENSE' ? 'docs/templates/susi-MIT.txt' : source);
+		const response = await fetch(url, { cache: 'no-cache' });
 		if (!response.ok) throw new Error(`Unable to load ${source} (HTTP ${response.status}).`);
 		const bytes = new Uint8Array(await response.arrayBuffer());
 		if (binary) return bytes;
@@ -132,6 +132,21 @@ const templateEngine = (() => {
 
 	async function packageFiles(item, reader = siteRoot.protocol === 'file:' ? localReader : hostedReader) {
 		return Promise.all(item.files.map(reader));
+	}
+
+	async function loadSharedHTML(page, section, reader) {
+		const [{ value }] = await packageFiles({ files: [{ source: 'docs/' + page, path: page }] }, reader);
+		const parts = value.split(`<!-- shared ${section} -->`);
+		if (parts.length !== 3 || !parts[1].trim()) throw new Error(`Missing shared ${section} in ${page}.`);
+		return parts[1].trim();
+	}
+
+	async function loadChatModelSettings(reader) {
+		const markup = await loadSharedHTML('models.html', 'chat model settings', reader);
+		const prompt = '<!-- app system prompt -->';
+		if (!markup.includes(prompt)) throw new Error('Missing app system prompt marker in models.html.');
+		return markup.replace(prompt, '<div><label for="systemprompt">System prompt</label>' +
+			'<textarea id="systemprompt" name="systemprompt" rows="4" disabled></textarea></div>');
 	}
 
 	async function build(options, reader) {
@@ -162,10 +177,16 @@ const templateEngine = (() => {
 		const withChat = settings.libraries.includes('chat');
 		const workbench = libraries.find(library => library.id === 'chat-workbench');
 		const workbenchHome = Boolean(workbench && libraries.length === 1 && !settings.blocks.length && purpose.id === 'chat');
-		if (withChat || workbench) settings.appId = newVfsGeneration();
+		let modelSettings, chatIntro;
+		if (withChat || workbench) {
+			[modelSettings, chatIntro] = await Promise.all([
+				loadChatModelSettings(reader), loadSharedHTML('chat.html', 'chat intro', reader)
+			]);
+			settings.appId = newVfsGeneration();
+		}
 		const pageAssets = packages.filter(item => item.blocks);
-		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes));
-		if (withChat) files.set('config.html', makeTemplateChatConfig(settings, design));
+		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, chatIntro));
+		if (withChat) files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
 		if (workbench) {
 			const destination = withChat ? 'agent-chat.html' : 'index.html';
 			const bundle = workbench.bundle.map(path => {
@@ -178,9 +199,9 @@ const templateEngine = (() => {
 			files.set('js/workbench-start.js', 'const container = document.getElementById("workbench-panel") || document.body;\n' +
 				'susiChatApp.mount({ container }).catch(error => {\n' +
 				'  document.getElementById("workbench-status").textContent = error.message || String(error);\n});\n');
-			if (workbenchHome || withChat) files.set(destination, makeTemplateWorkbench(settings, design, withChat));
+			if (workbenchHome || withChat) files.set(destination, makeTemplateWorkbench(settings, design, withChat, chatIntro));
 			const returnTo = workbenchHome || withChat ? destination : 'index.html#workbench-panel';
-			files.set('agent-chat-config.html', makeTemplateChatConfig(settings, design, returnTo));
+			files.set('agent-chat-config.html', makeTemplateChatConfig(settings, design, modelSettings, returnTo));
 			files.set('Projects/', '');
 		}
 		const ace = libraries.find(library => library.id === 'ace');
@@ -235,7 +256,7 @@ const templateEngine = (() => {
 		return { ...project, path };
 	}
 
-	function makeTemplateHTML(settings, design, purpose, libraries, pagePackages, playtestNotes) {
+	function makeTemplateHTML(settings, design, purpose, libraries, pagePackages, playtestNotes, chatIntro) {
 		const has = id => settings.libraries.includes(id);
 		const sections = [];
 		const add = (id, title, body) => sections.push({ id, title, html: `<section id="${id}"><h2>${title}</h2>${body}</section>` });
@@ -269,6 +290,7 @@ const templateEngine = (() => {
 		const embeddedWorkbench = workbench && !chat;
 		const chatPurpose = purpose.id === 'chat' && chat;
 		if (chat) add('project-chat', 'Conversation', `
+		${chatIntro}
 		<p id="chat-model-status" role="status"></p>
 		<div id="chat-log" role="log" aria-label="Conversation messages" aria-live="off" tabindex="0"></div>
 		<form id="chat-form">
@@ -413,7 +435,7 @@ const templateEngine = (() => {
 			'<label for="contact-message">Your note</label><textarea id="contact-message" required></textarea>' +
 			'<button type="submit">Leave a note</button><p id="contact-status" class="demo-status" role="status"></p></form>');
 		if (embeddedWorkbench) {
-			add('workbench-panel', 'Chat Workbench', '<p id="workbench-status" role="status"></p>');
+			add('workbench-panel', 'Chat Workbench', chatIntro + '<p id="workbench-status" role="status"></p>');
 			if (purpose.id === 'chat') sections.unshift(sections.pop());
 		}
 		if (!sections.length) add('start', 'A little room to begin', '<p>This is your starting canvas. Add a section, try a new layout, or tell a new story.</p>');
@@ -460,7 +482,7 @@ const templateEngine = (() => {
 			.join('\n');
 	}
 
-	function makeTemplateWorkbench({ name, appId }, design, showAppLink) {
+	function makeTemplateWorkbench({ name, appId }, design, showAppLink, chatIntro) {
 		return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -475,13 +497,17 @@ const templateEngine = (() => {
 </head>
 <body id="chat-page" data-app-id="${appId}">
 	${showAppLink ? '<nav class="workbench-nav" aria-label="App"><a href="index.html">App home</a></nav>' : ''}
+	<header class="chat-page-heading">
+		<h1>Chat</h1>
+		${chatIntro}
+	</header>
 	<p id="workbench-status" role="status"></p>
 </body>
 </html>
 `;
 	}
 
-	function makeTemplateChatConfig({ name, appId }, design, workbenchPage) {
+	function makeTemplateChatConfig({ name, appId }, design, modelSettings, workbenchPage) {
 		return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -503,7 +529,7 @@ const templateEngine = (() => {
 		<main>
 			<section aria-labelledby="chat-config-title">
 				<h2 id="chat-config-title">Model settings</h2>
-				<div id="chat-model-settings"></div>
+				${modelSettings}
 			</section>
 		</main>
 	</div>

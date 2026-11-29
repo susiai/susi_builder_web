@@ -24,7 +24,7 @@
 	const dataFile = document.getElementById('template-data-file');
 	const dataStatus = document.getElementById('template-data-status');
 	let vfs;
-	let preview;
+	let preview, previewEnabled = false;
 	let previewTimer;
 	let previewRequest = 0;
 	let creating = false;
@@ -32,23 +32,10 @@
 	let selectionChanged = false;
 	let gameDraft, notesDraft, notebookText, editToken;
 	let editRevision = 0;
-	let dataset, localDataset, preferredDataset, parquetReady;
+	let dataset, localDataset, preferredDataset;
 	let datasetKey = '', sourceRequest = 0, readingData = false, listingTables = false;
 	const size = bytes => bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-	for (const design of templateCatalog.designs) {
-		const label = document.createElement('label');
-		label.className = 'template-design';
-		label.dataset.design = design.id;
-		const input = document.createElement('input');
-		input.type = 'radio'; input.name = 'design'; input.value = design.id;
-		input.checked = design.id === 'webstation';
-		const title = document.createElement('strong'); title.textContent = design.name;
-		const summary = document.createElement('small'); summary.textContent = design.summary;
-		label.append(input, title, summary);
-		document.getElementById('template-designs').append(label);
-	}
-	for (const item of templateCatalog.purposes) purpose.add(new Option(item.name, item.id));
 	for (const item of templateCatalog.layouts) layout.add(new Option(item.name, item.id));
 	for (const block of templateCatalog.blocks) {
 		const label = document.createElement('label');
@@ -173,20 +160,12 @@
 			else if (key) {
 				const name = file ? file.name : key.split('/').at(-1);
 				const format = tableFileFormat(name);
-				if (format === 'parquet' && !globalThis.Hyparquet) {
-					if (!parquetReady) parquetReady = new Promise((resolve, reject) => {
-						const library = templateCatalog.libraries.find(item => item.id === 'hyparquet');
-						const script = document.createElement('script');
-						script.src = library.files.find(file => file.path === library.scripts[0]).source.slice('docs/'.length);
-						script.onload = resolve;
-						script.onerror = () => { script.remove(); parquetReady = undefined; reject(new Error('Unable to load the Parquet reader.')); };
-						document.head.append(script);
-					});
-					await parquetReady;
-				}
-				const bytes = file ? new Uint8Array(await file.arrayBuffer()) : (await vfs.fileSystem.readFile(key)).bytes;
+				const [buffer] = await Promise.all([
+					file ? file.arrayBuffer() : vfs.fileSystem.readBytes(key),
+					loadBuilderScripts('vendor/lossless-json-4.3.3.min.js', 'table-formats.js')
+				]);
 				if (request !== sourceRequest) return;
-				const sheet = await tableFormats.read(format, bytes);
+				const sheet = await tableFormats.read(format, buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
 				if (request !== sourceRequest) return;
 				const columns = sheet.columns.map(column => column.name);
 				next = { name, columns, rows: sheet.rows.map(row => columns.map((_, i) =>
@@ -257,13 +236,14 @@
 	});
 
 	async function refreshPreview() {
+		if (!previewEnabled) return;
 		clearTimeout(previewTimer);
 		const request = ++previewRequest;
 		previewStatus.removeAttribute('data-error');
 		previewStatus.textContent = 'Preparing preview…';
 		try {
 			const revision = editRevision;
-			const project = await templateEngine.build(options(true));
+			const [project] = await Promise.all([templateEngine.build(options(true)), loadBuilderScript('vfs-preview.js')]);
 			if (request !== previewRequest) return;
 			if (project.settings.libraries.some(id => id === 'chat' || id === 'chat-workbench')) {
 				for (const entry of project.entries) {
@@ -347,10 +327,26 @@
 		} else if (libraryOptions.contains(control)) {
 			pageSettings.save('templates', libraryPreferences());
 		}
-		clearTimeout(previewTimer);
-		previewTimer = setTimeout(refreshPreview, 350);
+		if (previewEnabled) {
+			clearTimeout(previewTimer);
+			previewTimer = setTimeout(refreshPreview, 350);
+		}
 	});
-	document.getElementById('template-refresh').addEventListener('click', refreshPreview);
+	document.getElementById('template-catalog').addEventListener('click', event => {
+		const link = event.target.closest('a[data-template-purpose]');
+		if (!link || creating || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		purpose.value = link.dataset.templatePurpose;
+		purpose.dispatchEvent(new Event('change', { bubbles: true }));
+	});
+	function startPreview() {
+		previewObserver.disconnect();
+		previewEnabled = true;
+		refreshPreview();
+	}
+	const previewObserver = new IntersectionObserver(entries => {
+		if (entries.some(entry => entry.isIntersecting)) startPreview();
+	});
+	document.getElementById('template-refresh').addEventListener('click', startPreview);
 	function sizePreview() {
 		const phone = phoneOverride ?? narrow.matches;
 		phoneButton.setAttribute('aria-pressed', String(phone));
@@ -419,8 +415,7 @@
 		}
 	}
 	recommend();
-	// Preview uses an in-memory project and can start while the workspace is opening.
-	previewTimer = setTimeout(refreshPreview, 150);
+	previewObserver.observe(shell);
 	try {
 		const settings = await pageSettings.read('templates');
 		const selected = (select, value) => [...select.options].some(option => option.value === value);

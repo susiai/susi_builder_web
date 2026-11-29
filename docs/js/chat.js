@@ -129,12 +129,20 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 	let configRequest = 0;
 	let refreshModelAfterReply = false;
 	let previousConversation = [];
-	const markdown = window.markdownit({ html: false }).disable("image");
-	for (const type of ["fence", "code_block"]) {
-		const renderCode = markdown.renderer.rules[type];
-		markdown.renderer.rules[type] = (...args) => '<div class="chat-code">' +
-			'<button class="chat-copy" type="button" aria-label="Copy code" title="Copy code to clipboard">' +
-			'<span aria-hidden="true"></span></button>' + renderCode(...args) + '</div>\n';
+	let markdown;
+	async function prepareMarkdown() {
+		if (typeof window.markdownit !== "function") {
+			try { await loadBuilderScript("vendor/markdown-it-15.0.3.min.js"); }
+			catch { return; } // Keep replies readable as plain text if the renderer cannot load.
+		}
+		if (markdown) return;
+		markdown = window.markdownit({ html: false }).disable("image");
+		for (const type of ["fence", "code_block"]) {
+			const renderCode = markdown.renderer.rules[type];
+			markdown.renderer.rules[type] = (...args) => '<div class="chat-code">' +
+				'<button class="chat-copy" type="button" aria-label="Copy code" title="Copy code to clipboard">' +
+				'<span aria-hidden="true"></span></button>' + renderCode(...args) + '</div>\n';
+		}
 	}
 	const toolingGuidance =
 		"Use search_files to locate text in the project. " +
@@ -279,9 +287,9 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			else button.removeAttribute("aria-current");
 		}
 		importPrevious.hidden = historyLoading || historyReadError || historyConflict || !activeProject || Boolean(turns.length) || !previousConversation.length;
-		document.getElementById("chat-empty-title").textContent = activeProject ? "Build your app by talking to it." : "Choose a project";
+		document.getElementById("chat-empty-title").textContent = activeProject ? "Start a conversation" : "Choose a project";
 		document.getElementById("chat-empty-description").textContent = activeProject
-			? "Say what you want to change, and Chat will update the project files."
+			? "Chat can edit files in this project."
 			: "Select a project or create one to start a conversation.";
 	}
 
@@ -769,6 +777,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 		updateControls();
 		try {
 			const saved = key ? await conversations.read(key) : [];
+			if (saved.some(turn => turn.messages.some(message => message.role === "assistant" && message.content))) await prepareMarkdown();
 			if (request === historyRequest && key === historyKey()) turns = saved;
 		} catch {
 			if (request === historyRequest && key === historyKey()) {
@@ -792,6 +801,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 	}
 
 	function renderDraft(round, text) {
+		if (!markdown) { round.textContent = text; return; }
 		const parsed = document.createElement("template");
 		parsed.innerHTML = markdown.render(text);
 		const blocks = Array.from(parsed.content.childNodes);
@@ -912,7 +922,11 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 		const toolCalls = new Map();
 		for (const message of turn.messages) {
 			if (message.role === "assistant") {
-				if (message.content) appendRound(replies).innerHTML = markdown.render(message.content);
+				if (message.content) {
+					const round = appendRound(replies);
+					if (markdown) round.innerHTML = markdown.render(message.content);
+					else round.textContent = message.content;
+				}
 				for (const call of message.tool_calls || []) toolCalls.set(call.id, call);
 			} else if (message.role === "tool") {
 				appendToolResult(replies, toolCalls.get(message.tool_call_id), message);
@@ -1085,6 +1099,7 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 				const legacy = conversations.readLegacy(config).catch(() => []);
 				await restoreHistory();
 				const previous = await legacy;
+				if (previous.length) await prepareMarkdown();
 				if (ConversationStore.scope(currentConfig) === ConversationStore.scope(config)) previousConversation = previous;
 				if (request !== configRequest) { updateControls(); return; }
 				jumpToLatest();
@@ -1098,17 +1113,15 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 				chatModelWarning.hidden = true;
 				updateControls();
 			} else showModelPreparation();
-			const check = selectedModel.status({
-				onProgress(state) { if (request === configRequest) showModelPreparation(state); }
-			}).then(model => {
+			const check = selectedModel.status({ prepare: false }).then(model => {
 				if (request !== configRequest) return;
 				modelReady = model.ready;
 				showModelPreparation();
 				const label = model.label ? `Model · ${model.label}` : "No model selected";
 				if (chatModel.textContent !== label) chatModel.textContent = label;
-				chatModel.title = model.fallbackReason || "";
-				chatModel.parentElement.hidden = !modelReady;
-				chatModelWarning.hidden = modelReady || Boolean(generation);
+				chatModel.title = model.pending ? "The model loads when you send a message." : model.fallbackReason || "";
+				chatModel.parentElement.hidden = !modelReady && !model.pending;
+				chatModelWarning.hidden = modelReady || Boolean(model.pending) || Boolean(generation);
 				chatModelWarning.querySelector("strong").textContent = model.message || "No model active.";
 				if (!generation) showReadyStatus();
 				updateControls();
@@ -1172,12 +1185,22 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			followLatest();
 		};
 		try {
+			await Promise.all([
+				prepareMarkdown(),
+				typeof readAgentSettings === "undefined" ? loadBuilderScript("agent-settings.js") : undefined,
+				typeof runAgent === "undefined" ? loadBuilderScript("agent-runtime.js") : undefined
+			]);
+			signal.throwIfAborted();
 			const [settings, profiles] = await Promise.all([readAgentSettings(), readAgentProfiles()]);
 			const profile = profiles[turn.profile || agentChoice.value];
 			if (!profile) throw new Error("Unknown agent profile.");
 			const browserAvailable = allowBrowser && profile.capabilities.includes("browser.read") && await browserClient.available();
 			if (profile.id === "browser" && !browserAvailable) throw new Error(browserClient.error || "Connect a shared tab in Browser first.");
-			if (profile.capabilities.includes("mcp.tools")) mcp = await susiMcp.forAgent(vfs);
+			if (profile.capabilities.includes("mcp.tools")) {
+				if (typeof susiMcp === "undefined") await loadBuilderScript("mcp.js");
+				signal.throwIfAborted();
+				mcp = await susiMcp.forAgent(vfs);
+			}
 			const apiKey = config.chatProvider === "api" && readApiKey ? await readApiKey(config.apihost) : undefined;
 			signal.throwIfAborted();
 			activeRun = await workstationStore.start({ taskId: turn.taskId, project, profile: profile.id, prompt: turn.prompt });
@@ -1296,7 +1319,6 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			view.note.textContent = "Loading reply…";
 			chatModelWarning.hidden = true;
 		}
-		replySpeech.prepare();
 		replySpeech.update(view.speech, turn);
 		view.retry.setAttribute("aria-busy", "true");
 		updateControls();
@@ -1677,16 +1699,15 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 
 	function chatMarkup(embedded) {
 		const tag = embedded ? "div" : "main";
-		const heading = embedded ? "h3" : "h1";
+		const heading = embedded ? "h3" : "h2";
 		return `
 <${tag} id="chat" data-projects-open="true">
 	<aside id="chat-projects" aria-labelledby="chat-projects-title">
 		<header>
-			<${heading}>Chat</${heading}>
+			<${heading} id="chat-projects-title">Projects</${heading}>
 			<button id="chat-project-new" type="button" disabled>New project</button>
 		</header>
 		<div id="chat-projects-scroll">
-			<h2 id="chat-projects-title">Projects</h2>
 			<p id="chat-projects-empty">Loading projects…</p>
 			<ul id="chat-project-list" aria-label="Projects"></ul>
 		</div>
@@ -1830,10 +1851,6 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			message(row);
 		}
 
-		function prepare() {
-			if (settings && !document.hidden) tts.prepare(vfs, settings).catch(() => {});
-		}
-
 		async function say(row, replies) {
 			if (playback?.row === row) { stop(); return; }
 			if (!settings || row.hidden) return;
@@ -1871,8 +1888,6 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			row.append(button, status);
 			render(row, false);
 			button.addEventListener("click", () => say(row, replies));
-			button.addEventListener("pointerenter", prepare);
-			button.addEventListener("focus", prepare);
 			return row;
 		}
 
@@ -1880,7 +1895,6 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			const readable = turn.state !== "streaming" && turn.messages.some(item => item.role === "assistant" && item.content?.trim());
 			row.toggleAttribute("data-readable", readable);
 			row.hidden = !settings || !readable;
-			if (!row.hidden) prepare();
 		}
 
 		function setSettings(next) {
@@ -1892,9 +1906,8 @@ function mountSusiChat({ conversationStore, modelHref = "models.html", readApiKe
 			if (!next || engineChanged) tts.close();
 			settings = next;
 			for (const row of chatLog.querySelectorAll(".chat-speech")) row.hidden = !settings || !row.hasAttribute("data-readable");
-			if (chatLog.querySelector(".chat-speech:not([hidden])")) prepare();
 		}
 
-		return { create, update, setSettings, prepare, stop };
+		return { create, update, setSettings, stop };
 	}
 }

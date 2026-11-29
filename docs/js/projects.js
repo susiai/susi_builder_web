@@ -1,6 +1,6 @@
 "use strict";
 
-(async () => {
+(() => {
 	const status = document.getElementById("project-status");
 	const loading = document.getElementById("project-loading");
 	const list = document.getElementById("project-list");
@@ -263,8 +263,24 @@
 		});
 	}
 
-	try {
-		vfs = await window.vfsReady;
+	async function openCatalog() {
+		if (pinnedSection && typeof openVfs === "undefined") {
+			const databases = await globalThis.indexedDB?.databases?.().catch(() => undefined);
+			if (databases && !databases.some(database => database.name === "vfs")) {
+				list.setAttribute("aria-busy", "false");
+				return;
+			}
+			await loadBuilderScript("vfs.js", { "data-vfs-skip-preload": "" });
+		}
+		const connection = await (window.vfsReady ??= openVfs({ existingOnly: true }));
+		if (!connection && pinnedSection) {
+			window.vfsReady = undefined;
+			list.setAttribute("aria-busy", "false");
+			return;
+		}
+		if (pinnedSection) await Promise.all([loadBuilderScript("project-catalog.js"), loadBuilderScript("vfs-browser.js")]);
+		if (connection.wasReset) return;
+		vfs = connection;
 		catalog = new ProjectCatalog(vfs);
 		window.addEventListener("vfs-reset", event => {
 			if (!event.detail?.cleared) return;
@@ -283,16 +299,21 @@
 		await refresh();
 		if (open && !vfs.wasReset) enableAppCreation();
 		if (deleteDialog && !vfs.wasReset) enableAppDeletion();
-		const refreshApps = () => {
-			if (!creating && !vfs.wasReset) refresh().catch(error => notice(error.message || String(error), true));
-		};
-		window.addEventListener("focus", refreshApps);
-		window.addEventListener("pageshow", event => {
-			if (event.persisted) refreshApps();
-		});
-	} catch (error) {
+	}
+	function reportError(error) {
 		if (loading) loading.hidden = true;
 		list.setAttribute("aria-busy", "false");
 		notice(error.message || String(error), true);
 	}
+	let opening;
+	function refreshApps() {
+		if (opening || creating || vfs?.wasReset) return;
+		if (vfs) refresh().catch(reportError);
+		else opening = openCatalog().catch(reportError).finally(() => { opening = undefined; });
+	}
+	window.addEventListener("focus", refreshApps);
+	window.addEventListener("pageshow", event => {
+		if (event.persisted) refreshApps();
+	});
+	refreshApps();
 })();

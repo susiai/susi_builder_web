@@ -23,7 +23,9 @@ function previewFileURL(path) {
 }
 
 // A parser keeps import-like text inside comments, strings, and regular expressions intact.
-function preparePreviewScript(source, base, imports) {
+async function preparePreviewScript(source, base, imports) {
+	if (!/\b(?:import|export)\b/.test(source)) return source;
+	if (typeof acorn === "undefined") await loadBuilderScript("vendor/acorn-8.18.0.js");
 	let program;
 	try {
 		program = acorn.parse(source, { ecmaVersion: "latest", sourceType: "module" });
@@ -71,13 +73,13 @@ async function prepareVfsPreview(entries) {
 		let source = value;
 		if (typeof source !== "string" && /\.(?:html?|css|m?js)$/i.test(path)) source = await new Blob([source]).text();
 		if (typeof source === "string" && /\.(?:m?js)$/i.test(path)) {
-			source = preparePreviewScript(source, url, imports);
+			source = await preparePreviewScript(source, url, imports);
 		} else if (typeof source === "string" && /\.html?$/i.test(path)) {
 			const doc = new DOMParser().parseFromString(source, "text/html");
 			const base = new URL(doc.querySelector("base[href]")?.getAttribute("href") || url, url).href;
 			for (const script of doc.querySelectorAll("script:not([src])")) {
 				if (!script.type || /^(?:module|(?:text|application)\/(?:java|ecma)script)$/i.test(script.type)) {
-					script.textContent = preparePreviewScript(script.textContent, base, imports);
+					script.textContent = await preparePreviewScript(script.textContent, base, imports);
 				}
 			}
 			source = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;

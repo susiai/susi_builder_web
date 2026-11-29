@@ -92,7 +92,7 @@
 	}
 
 	function showModel(model, config) {
-		modelAvailable = Boolean(model?.ready);
+		modelAvailable = Boolean(model?.ready || model?.pending);
 		imageModelAvailable = modelAvailable && client.supportsImages(llmClient.requestOptions(config));
 		modelLabel.textContent = modelAvailable ? `Model · ${model.label}` : "";
 		modelWarning.hidden = modelAvailable;
@@ -111,13 +111,7 @@
 			const config = await readLLMConfig();
 			if (request !== modelRequest) return;
 			renderModelProgress(modelLoading);
-			const model = await client.selectModel(config).status({
-				onProgress(state) {
-					if (request !== modelRequest) return;
-					modelWarning.hidden = true;
-					showModelPreparation(state);
-				}
-			});
+			const model = await client.selectModel(config).status({ prepare: false });
 			if (request !== modelRequest) return;
 			showModel(model, config);
 		} catch (error) {

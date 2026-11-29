@@ -2088,6 +2088,8 @@
 		const separate = exportRows || flatExport;
 		if (answers.work) { status("Waiting for model answers before saving…"); await answers.settle(); }
 		const original = !separate && source && !source.newParquet && (xlsx ? !workbook.dirty && answers.version === savedAnswerVersion : !workbook.dataDirty) && format === extension(source.name);
+		if (!original && format === "parquet" && typeof Hyparquet === "undefined")
+			await loadBuilderScript("vendor/hyparquet-1.32.0.min.js");
 		const bytes = original ? source.snapshot.bytes : xlsx ? await tableWorkbook.write(workbook.sheets,calculate,answers.records()) :
 			tableFormats.write(exportRows ? exportSheet() : flatExport ? {...sheet,rows:values(),originalRows:undefined} : sheet, format);
 		// Reopen conversions and Parquet encodings. Native JSONL saves retain the displayed order of sparse columns.

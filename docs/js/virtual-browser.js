@@ -43,8 +43,10 @@
 		const project = folder !== "/" && !folder.startsWith("/.webstation/");
 		const workbench = project && entries.some(({ path }) => path === "js/susi-chat.js" || path === "js/webstation-chat.js");
 		const browserChat = project && entries.some(({ path }) => path === "js/llm-local.js");
+		if (browserChat || workbench) await loadBuilderScript("llm-client.js");
+		if (workbench) await loadBuilderScript("chat-workspace.js");
 		const workspace = workbench ? createChatWorkspaceAccess(vfs, folder + ".chat-workspace/", folder + "Projects/") : undefined;
-		const apiKey = llmClient.createSessionKeyStore(folder, new Map());
+		const apiKey = browserChat && !workbench ? llmClient.createSessionKeyStore(folder, new Map()) : undefined;
 		const snapshot = await prepareVfsPreview(workbench
 			? entries.filter(entry => !entry.path.startsWith(".chat-workspace/"))
 			: entries);
@@ -58,7 +60,12 @@
 				}
 				throw new Error("Invalid Chat settings operation.");
 			} : undefined),
-			localModel: browserChat ? llmLocal.previewRequest : undefined
+			localModel: browserChat ? async (method, args, signal, emit) => {
+				if (method === "close") return globalThis.llmLocal?.previewRequest(method, args);
+				await loadBuilderBrowserModel();
+				signal?.throwIfAborted();
+				return llmLocal.previewRequest(method, args, signal, emit);
+			} : undefined
 		});
 		await navigate("/index.html");
 	} catch (error) {

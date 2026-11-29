@@ -90,7 +90,10 @@ const { tableFormats, tableParquet } = (() => {
 	}
 
 	async function read(format, bytes, maxRows = Infinity, csvOptions) {
-		if (format === "parquet") return parquet.read(bytes, maxRows);
+		if (format === "parquet") {
+			if (typeof Hyparquet === "undefined") await loadBuilderScript("vendor/hyparquet-1.32.0.min.js");
+			return parquet.read(bytes, maxRows);
+		}
 		if (format === "csv") {
 			const { text, encoding } = decodeTableText(format, bytes);
 			const bom = text.startsWith("\uFEFF");

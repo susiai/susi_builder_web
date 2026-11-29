@@ -4,7 +4,7 @@
 // discover the currently needed questions and schedule missing answers separately.
 const tableModel = (() => {
 	async function ask(prompt, signal, report) {
-		const config = await readLLMConfig();
+		const config = await readBuilderModelConfig();
 		signal.throwIfAborted();
 		const client = llmClient.create({readApiKey:readLLMApiKey});
 		const {options, canPrepareOnDemand} = client.selectModel(config);

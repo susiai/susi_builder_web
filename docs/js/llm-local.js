@@ -273,11 +273,12 @@ globalThis.llmLocal = (() => {
 		return Math.min(adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize);
 	}
 
-	async function status({ model, fallbackModel, device, timeoutMs }, { onProgress, signal } = {}) {
+	async function status({ model, fallbackModel, device, timeoutMs }, { onProgress, signal, prepare = true } = {}) {
 		try {
 			signal?.throwIfAborted();
 			const pair = requestSelection(model, fallbackModel, device);
 			usePair(pair);
+			if (!prepare) return engine?.ready ? readyState(engine) : { ready: false, pending: true, label: modelLabel(pair.primary) };
 			const session = await preparePair(pair, { onProgress, signal, timeoutMs, allowRetry: !operation });
 			return readyState(session);
 		} catch (error) {
@@ -1087,8 +1088,9 @@ globalThis.llmLocal = (() => {
 		const closePreview = () => { void preview("close", []).catch(() => {}); };
 		window.addEventListener("pagehide", closePreview);
 		return { models, modelPaths, defaultConfig, primaryConfigKey, localConfig, modelPair, modelLabel, supportsImages, onModelStatusChange,
-			status: (options, { signal, onProgress } = {}) =>
-				preview("status", [options], signal, (name, value) => { if (name === "progress") onProgress?.(value); }),
+			status: (options, { signal, onProgress, prepare = true } = {}) => prepare
+				? preview("status", [options], signal, (name, value) => { if (name === "progress") onProgress?.(value); })
+				: status(options, { signal, prepare }),
 			generate: ({ signal, onToken, onStatus, onProgress, onRestart, ...options }) => {
 				const handlers = { token: onToken, status: onStatus, progress: onProgress, restart: onRestart };
 				return preview("generate", [options, Boolean(onRestart)], signal, (name, value) => handlers[name]?.(value));

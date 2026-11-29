@@ -5,12 +5,12 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
 		<title>SUSI Builder Workspace</title>
+		<meta name="robots" content="noindex" />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/config-reset.css" />
-		<script defer src="js/select-picker.js"></script>
 		<script defer src="js/navigation-frame.js"></script>
 	</head>
 	<body id="workspace-page">
@@ -79,12 +79,9 @@
 				<button id="backup-restore-confirm" type="button">Replace workspace</button></div>
 		</dialog>
 
-		<script src="js/vfs.js" data-vfs-skip-preload></script>
-		<script src="js/transformer-model-assets.js"></script>
-		<script src="js/llm-local.js"></script>
-		<script src="js/stt.js"></script>
-		<script src="js/tts.js"></script>
-		<script src="js/workspace-config-store.js"></script>
-		<script src="js/workspace.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/vfs.js" data-vfs-skip-preload></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/workspace.js"></script>
 	</body>
 </html>

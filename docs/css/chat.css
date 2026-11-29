@@ -8,7 +8,7 @@ html:has(#chat-page) {
 
 #chat-page {
 	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
+	grid-template-rows: auto auto minmax(0, 1fr);
 	height: min(100dvh, var(--chat-viewport-height, 100dvh));
 	min-height: 0;
 	overflow: hidden;
@@ -18,9 +18,25 @@ html:has(#chat-page) {
 	position: static;
 }
 
-#chat-page[data-app-id] > #chat {
+#chat-page > :is(#site-menu, .workbench-nav) { grid-row: 1; }
+
+#chat-page > .chat-page-heading {
 	grid-row: 2;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.2rem 0.75rem;
+	width: auto;
+	margin: 0;
+	padding: 0.4rem var(--page-gutter);
+	border-bottom: 1px solid var(--color-line);
 }
+
+#chat-page > .chat-page-heading h1 { margin: 0; font-size: 1.25rem; }
+.chat-intro { font-size: 0.875rem; color: var(--color-muted); }
+#chat-page > .chat-page-heading .chat-intro { margin: 0; }
+#chat-page > :is(#chat, #workbench-status) { grid-row: 3; }
+#chat-page > #workbench-status { align-self: start; z-index: 1; margin: 0; padding: 0.4rem var(--page-gutter); }
 
 #workbench-status:empty { display: none; }
 
@@ -68,7 +84,6 @@ html:has(#chat-page) {
 }
 
 #chat-projects > header {
-	--page-heading-size: 1.6rem;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -77,11 +92,6 @@ html:has(#chat-page) {
 	padding: 0.55rem 0.8rem;
 	border-bottom: 1px solid var(--color-line);
 	background: linear-gradient(105deg, var(--color-secondary), var(--color-background-box));
-}
-
-#chat-projects > header :is(h1, h3) {
-	margin: 0;
-	font-size: var(--page-heading-size);
 }
 
 #chat-projects-scroll {
@@ -93,11 +103,8 @@ html:has(#chat-page) {
 }
 
 #chat-projects-title {
-	margin: 0.25rem 0.4rem 0.65rem;
-	color: var(--color-muted);
-	font: 700 0.72rem var(--font-mono);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	margin: 0;
+	font-size: 1.2rem;
 }
 
 #chat-project-list {

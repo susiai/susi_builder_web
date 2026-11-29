@@ -51,7 +51,7 @@ function mountConsoleChat({ terminal, output, getWorkingDirectory, insertDraft }
   const result = document.getElementById("console-chat-result");
   const resultOutput = result.querySelector(".prompt-chat-output");
   const inserted = document.getElementById("console-chat-inserted");
-  let chat;
+  let markdown;
   let ready = false;
   let request;
 
@@ -134,9 +134,10 @@ function mountConsoleChat({ terminal, output, getWorkingDirectory, insertDraft }
     close.focus();
     setStatus("Thinking…");
     try {
-      const config = await readLLMConfig();
+      const [config] = await Promise.all([readBuilderModelConfig(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js")]);
       signal.throwIfAborted();
-      chat ??= new ConsoleChat(llmClient.create({ readApiKey: readLLMApiKey }), window.markdownit({ html: false }).disable("image"));
+      markdown ??= window.markdownit({ html: false }).disable("image");
+      const chat = new ConsoleChat(llmClient.create({ readApiKey: readLLMApiKey }), markdown);
       const reply = await chat.suggest(config, instruction, {
         cwd, signal,
         onStatus: text => { if (!signal.aborted) setStatus(text); }

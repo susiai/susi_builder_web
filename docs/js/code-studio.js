@@ -233,6 +233,7 @@
 				continue;
 			}
 			const base = hasDraft && !alreadySaved ? tab.base : current;
+			await ensureEditor();
 			const file = createTab(tab.path, { text: base, encoded: base === current ? encoded : undefined });
 			if (hasDraft && !alreadySaved) {
 				file.session.setValue(tab.draft);
@@ -514,7 +515,11 @@
 		try {
 			await Promise.allSettled([...pendingWrites]);
 			if (!await persistSession()) throw new Error("Unable to preserve open editor drafts.");
-			const config = await readLLMConfig();
+			const [config] = await Promise.all([
+				readBuilderModelConfig(), loadBuilderScript("studio-file-chat.js"),
+				loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
+			]);
+			signal.throwIfAborted();
 			const workspace = await new WorkspaceConfigStore(vfs).read();
 			const before = (await readSource(file.path)).text;
 			if (typeof before !== "string" ||
@@ -529,6 +534,7 @@
 				maxToolCalls: agentSettings(workspace).maxToolCalls, signal,
 				onStatus: status => { chatStatus.textContent = status; }
 			});
+			if (before !== text) await loadBuilderScript("vendor/diff-8.0.4.min.js");
 			signal.throwIfAborted();
 			chatClose.disabled = true;
 			chatStatus.textContent = "Finishing edit…";
@@ -577,10 +583,12 @@
 		}
 	}
 
-	function restoreAfterChat() {
+	async function restoreAfterChat() {
 		const { studioEdit, ...state } = history.state || {};
 		if (!studioEdit) return;
 		history.replaceState(state, "");
+		if (studioEdit.path !== active?.path || chatUnavailable()) return;
+		if (studioEdit.ranges?.length) await loadBuilderScript("studio-file-chat.js");
 		if (studioEdit.path !== active?.path || chatUnavailable()) return;
 		if (studioEdit.ranges?.length && StudioFileChat.textStamp(active.source) === studioEdit.stamp) {
 			const session = active.session;
@@ -637,7 +645,7 @@
 		showMessage(file?.error, Boolean(file?.error));
 		if (!file) {
 			dictation.close();
-			editor.setSession(emptySession);
+			editor?.setSession(emptySession);
 			panel.removeAttribute("aria-labelledby");
 			queueSessionSave(true);
 			return;
@@ -650,7 +658,7 @@
 		panel.setAttribute("aria-labelledby", file.label.id);
 		updateFilebar(file);
 		selectFile(file.path);
-		editor.setSession(file.session || emptySession);
+		editor?.setSession(file.session || emptySession);
 		if (file.session) editor.resize(true);
 		if (focus) {
 			if (narrow.matches) showExplorer(false);
@@ -665,6 +673,19 @@
 		file.tab.toggleAttribute("data-dirty", file.dirty);
 		if (active === file) updateSaveStatus();
 		queueSessionSave();
+	}
+
+	async function ensureEditor() {
+		if (editor) return;
+		await loadBuilderScripts("vendor/ace-1.45.2/ace.js", "vendor/ace-1.45.2/ext-modelist.js");
+		if (editor) return;
+		editor = createVfsAceEditor(host);
+		editor.on("changeSelection", updateChatSelection);
+		emptySession = editor.session;
+		editor.textInput.getElement().setAttribute("aria-label", "Code editor");
+		new ResizeObserver(() => {
+			if (active?.session) editor.resize();
+		}).observe(host);
 	}
 
 	function createTab(path, { text: source, encoded, image }) {
@@ -731,6 +752,8 @@
 				if (request === openRequest) showMessage("Use Download in the file menu to open this binary file.");
 				return;
 			}
+			if (!source.image) await ensureEditor();
+			if (chatRun || isBusy(path) || !fileRows.has(path)) return;
 			const file = openFiles.get(path) || createTab(path, source);
 			if (!active || request === openRequest) activate(file, request === openRequest);
 		} catch {
@@ -850,6 +873,7 @@
 		busyPaths.add(path);
 		let write;
 		try {
+			if (!isDirectory && !tableUrl && !vfsImageType(path)) await ensureEditor();
 			// These public VFS operations check for both files and folders in the same write transaction.
 			write = isDirectory ? vfs.fileSystem.mkdir(path) : vfs.fileSystem.write(path, "", { exclusive: true });
 			pendingWrites.add(write);
@@ -986,14 +1010,7 @@
 
 	try {
 		vfs = await window.vfsReady;
-		editor = createVfsAceEditor(host);
-		editor.on("changeSelection", updateChatSelection);
-		emptySession = editor.session;
-		editor.textInput.getElement().setAttribute("aria-label", "Code editor");
 		refreshSpeechSettings();
-		new ResizeObserver(() => {
-			if (active?.session) editor.resize();
-		}).observe(host);
 	} catch {
 		treeEmpty.textContent = "Unable to start Code Studio.";
 		return;
@@ -1168,5 +1185,5 @@
 	}
 	if (requested?.startsWith("/") && !requested.endsWith("/")) await openFile(requested);
 	updateChatControls();
-	restoreAfterChat();
+	restoreAfterChat().catch(error => showMessage(error.message || String(error), true));
 })();

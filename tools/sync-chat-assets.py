@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Refresh shared Chat resources in Builder's offline template bundle."""
+
+import argparse
+import json
+from pathlib import Path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Check the bundle without writing it.")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    bundle = root / "docs/js/template-static.js"
+    original = bundle.read_text(encoding="utf-8")
+    header, opening, data = original.partition("document.currentScript.susiSource(")
+    closing = ");\n"
+    if not opening or not data.endswith(closing):
+        parser.error("Unexpected format in docs/js/template-static.js")
+    resources = json.loads(data.removesuffix(closing))
+
+    for path, section in (("docs/models.html", "chat model settings"), ("docs/chat.html", "chat intro")):
+        marker = f"<!-- shared {section} -->"
+        parts = (root / path).read_text(encoding="utf-8").split(marker)
+        if len(parts) != 3 or not parts[1].strip():
+            parser.error(f"Missing shared {section} in {path}")
+        resources[path] = marker + parts[1] + marker
+    if "<!-- app system prompt -->" not in resources["docs/models.html"]:
+        parser.error("Missing app system prompt marker in docs/models.html")
+
+    for path in (
+        "LICENSE",
+        "docs/css/chat-model-settings.css", "docs/js/chat-model-settings.js",
+        "docs/css/chat.css", "docs/js/chat.js", "docs/templates/chat.css",
+        "docs/js/chat-workspace.js", "docs/js/vfs-projects.js", "docs/js/workstation-tools.js",
+        "docs/js/llm-local.js",
+    ):
+        resources[path] = (root / path).read_text(encoding="utf-8")
+
+    updated = header + opening + json.dumps(resources, ensure_ascii=False, indent=2, sort_keys=True) + closing
+    if updated != original:
+        if args.check:
+            parser.error("Run python3 tools/sync-chat-assets.py to refresh the bundle")
+        bundle.write_text(updated, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

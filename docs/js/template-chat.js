@@ -86,11 +86,8 @@
 		else {
 			const preparation = new AbortController();
 			window.addEventListener('pagehide', () => preparation.abort(), { once: true });
-			const model = await selectedModel.status({
-				signal: preparation.signal,
-				onProgress: state => report(modelStatus, state.message || state.label || '')
-			});
-			if (model.ready) report(modelStatus, [model.label, model.fallbackReason].filter(Boolean).join(' · '));
+			const model = await selectedModel.status({ signal: preparation.signal, prepare: false });
+			if (model.ready || model.pending) report(modelStatus, [model.label, model.fallbackReason].filter(Boolean).join(' · '));
 			else {
 				report(modelStatus, (model.message || 'No model active.') + ' ', true);
 				const setup = document.createElement('a');
@@ -140,7 +137,10 @@
 						...inference, apiKey, signal: current.signal,
 						messages: [{ role: 'system', content: settings.systemprompt }, ...messages, prompt],
 						onStatus: stage => report(status, stage),
-						onProgress: state => { if (state.message) report(status, state.message); },
+						onProgress(state) {
+							if (state.message) report(status, state.message);
+							if (state.ready) report(modelStatus, [state.label, state.fallbackReason].filter(Boolean).join(' · '));
+						},
 						onRestart: () => { answer.text.data = ''; },
 						onToken(token) {
 							const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
@@ -180,7 +180,7 @@
 
 	(configPanel ? configure() : chat()).catch(error => {
 		if (error?.name === 'AbortError') return;
-		const status = configPanel || get('chat-model-status');
+		const status = configPanel ? get('chat-model-settings-status') : get('chat-model-status');
 		report(status, 'Could not load settings. ' + (error.message || error), true);
 	});
 })();

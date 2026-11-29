@@ -1,24 +1,33 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>SUSI Builder Create App</title>
+		<title>Web App Templates with Live Preview · SUSI Builder</title>
+		<meta name="description" content="Start with a chatbot, dashboard, portfolio, knowledge base, or game. Customize the design, layout, and tools, then preview the result before creating your app." />
+		<link rel="canonical" href="https://susi.ai/create_app.html" />
+		<meta property="og:site_name" content="SUSI Builder" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/create_app.html" />
+		<meta property="og:title" content="Web App Templates with Live Preview · SUSI Builder" />
+		<meta property="og:description" content="Start with a chatbot, dashboard, portfolio, knowledge base, or game. Customize the design, layout, and tools, then preview the result before creating your app." />
+		<meta property="og:image" content="https://susi.ai/assets/share/templates.jpg" />
+		<meta property="og:image:type" content="image/jpeg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Create App showing design controls and a dashboard in the live preview." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/templates.css" />
+		<script defer src="js/script-loader.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/project-catalog.js"></script>
 		<script defer src="js/workspace-config-store.js"></script>
 		<script defer src="js/page-settings.js"></script>
 		<script defer src="js/vfs-browser.js"></script>
-		<script defer src="js/vendor/lossless-json-4.3.3.min.js"></script>
-		<script defer src="js/table-formats.js"></script>
-		<script defer src="js/vendor/acorn-8.18.0.js"></script>
-		<script defer src="js/vfs-preview.js"></script>
 		<script defer src="templates/catalog.js"></script>
 		<script defer src="js/template-engine.js"></script>
 		<script defer src="js/templates.js"></script>
@@ -29,8 +38,11 @@
 		<iframe id="site-menu" title="Pages" src="navigation.html#create-app"></iframe>
 		<header>
 			<h1>Create App</h1>
-			<p>Mix a design, a purpose and the tools to make it yours.</p>
-			<a href="#template-preview-panel">Jump to preview ↓</a>
+			<p>Build a chatbot, dashboard, portfolio, or knowledge base. Start with a template and customize its design, layout, and tools.</p>
+			<nav class="template-page-links" aria-label="Create App shortcuts">
+				<a href="#template-catalog">Browse templates</a>
+				<a class="template-preview-link" href="#template-preview-panel">Jump to preview ↓</a>
+			</nav>
 		</header>
 		<div id="layout">
 			<main id="templates-workspace">
@@ -39,11 +51,68 @@
 					<small id="template-name-help">This is a folder name under /Apps/ in the virtual file system.</small>
 					<input id="template-name" name="name" value="My next website" maxlength="80" required
 						aria-describedby="template-name-help" />
-					<fieldset id="template-designs"><legend><span>01</span> Choose a design</legend></fieldset>
+					<fieldset id="template-designs">
+						<legend><span>01</span> Choose a design</legend>
+						<!-- Generated template designs -->
+						<label class="template-design" data-design="webstation">
+							<input type="radio" name="design" value="webstation" checked />
+							<strong>Webstation</strong>
+							<small>Citron accents, precise type and a future-facing dark canvas.</small>
+						</label>
+						<label class="template-design" data-design="field-notes">
+							<input type="radio" name="design" value="field-notes" />
+							<strong>Notes</strong>
+							<small>Warm paper, editorial serif type and quiet olive details.</small>
+						</label>
+						<label class="template-design" data-design="harbor">
+							<input type="radio" name="design" value="harbor" />
+							<strong>Harbor</strong>
+							<small>A crisp, spacious workspace in cloud white and cobalt blue.</small>
+						</label>
+						<label class="template-design" data-design="bloom">
+							<input type="radio" name="design" value="bloom" />
+							<strong>Bloom</strong>
+							<small>Plum, peach and expressive curves for ideas with personality.</small>
+						</label>
+						<label class="template-design" data-design="hacker">
+							<input type="radio" name="design" value="hacker" />
+							<strong>Hacker</strong>
+							<small>Phosphor green on near-black, with monospace type and a terminal grid.</small>
+						</label>
+						<label class="template-design" data-design="flower">
+							<input type="radio" name="design" value="flower" />
+							<strong>Flower</strong>
+							<small>Raspberry pink, lilac and apricot with floral shapes on a blush canvas.</small>
+						</label>
+						<label class="template-design" data-design="xp">
+							<input type="radio" name="design" value="xp" />
+							<strong>XP</strong>
+							<small>Glossy cobalt, soft cream panels and a bright green accent.</small>
+						</label>
+						<label class="template-design" data-design="spectrum">
+							<input type="radio" name="design" value="spectrum" />
+							<strong>Spectrum</strong>
+							<small>Pixel type, sharp color blocks and a deep blue 8-bit canvas.</small>
+						</label>
+						<!-- Generated template designs -->
+					</fieldset>
 					<fieldset>
 						<legend><span>02</span> Give it a purpose</legend>
 						<label for="template-purpose">What are you making?</label>
-						<select id="template-purpose" name="purpose" aria-describedby="template-purpose-help"></select>
+						<select id="template-purpose" name="purpose" aria-describedby="template-purpose-help">
+							<!-- Generated template purposes -->
+							<option value="chat">Chat</option>
+							<option value="dashboard">Dashboard</option>
+							<option value="landing">Landing page</option>
+							<option value="portfolio">Portfolio</option>
+							<option value="knowledge">Knowledge base</option>
+							<option value="playground">Code playground</option>
+							<option value="data">Data workspace</option>
+							<option value="notebook">VFS notebook</option>
+							<option value="game">2D game</option>
+							<option value="game-design">Game design lab</option>
+							<!-- Generated template purposes -->
+						</select>
 						<p id="template-purpose-help"></p>
 						<label for="template-layout">Page structure</label>
 						<select id="template-layout" name="layout" aria-describedby="template-layout-help"></select>
@@ -87,16 +156,66 @@
 						<nav id="template-created-links" aria-label="Continue with the new app"></nav>
 					</section>
 				</form>
-				<aside id="template-preview-panel" aria-labelledby="template-preview-title" tabindex="-1">
-					<div class="template-preview-toolbar">
-						<div><small>Your starting point</small><h2 id="template-preview-title">Live preview</h2></div>
-						<button id="template-phone" type="button" aria-pressed="false">Phone view</button>
-						<button id="template-refresh" type="button">Refresh</button>
-					</div>
-					<p id="template-preview-status" role="status">Preparing your first preview…</p>
-					<div id="template-frame-shell"><iframe id="template-preview" title="Generated website preview"></iframe></div>
-					<details id="template-files"><summary>App files</summary><pre id="template-file-list"></pre></details>
-				</aside>
+				<div class="template-preview-column">
+					<aside id="template-preview-panel" aria-labelledby="template-preview-title" tabindex="-1">
+						<div class="template-preview-toolbar">
+							<div><small>Your starting point</small><h2 id="template-preview-title">Live preview</h2></div>
+							<button id="template-phone" type="button" aria-pressed="false">Phone view</button>
+							<button id="template-refresh" type="button">Refresh</button>
+						</div>
+						<p id="template-preview-status" role="status">Preview loads when visible.</p>
+						<div id="template-frame-shell"><iframe id="template-preview" title="Generated website preview"></iframe></div>
+						<details id="template-files"><summary>App files</summary><pre id="template-file-list"></pre></details>
+					</aside>
+				</div>
+				<section id="template-catalog" aria-labelledby="template-catalog-title">
+					<h2 id="template-catalog-title">Web app templates</h2>
+					<p>Choose a template to load its recommended layout, building blocks, and libraries.</p>
+					<ul class="template-catalog-list" role="list">
+						<!-- Generated template catalog -->
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="chat">Chat</a></h3>
+							<p>Build a chatbot with streaming replies and a separate page for model settings.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="dashboard">Dashboard</a></h3>
+							<p>Track key metrics, compare trends in a chart, and explore recent activity in a searchable table.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="landing">Landing page</a></h3>
+							<p>Introduce a product, explain its value and invite people in.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="portfolio">Portfolio</a></h3>
+							<p>Showcase selected projects and introduce yourself on a portfolio site.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="knowledge">Knowledge base</a></h3>
+							<p>Organize notes and reference material with a sidebar, a searchable table, and a Markdown preview.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="playground">Code playground</a></h3>
+							<p>Explore code, inspect JavaScript and try commands in a local shell.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="data">Data workspace</a></h3>
+							<p>Inspect records, compare groups and check the quality of each column.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="notebook">VFS notebook</a></h3>
+							<p>Build an app that reads and writes a Markdown file in its app folder.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="game">2D game</a></h3>
+							<p>Build a tile-based game with keyboard and touch controls.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="game-design">Game design lab</a></h3>
+							<p>Paint levels and sprites, playtest the rules and record what to change.</p>
+						</li>
+						<!-- Generated template catalog -->
+					</ul>
+				</section>
 			</main>
 		</div>
 	</body>

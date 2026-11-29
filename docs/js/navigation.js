@@ -7,6 +7,11 @@ const pageLinks = [...siteNav.querySelectorAll("li > a")];
 const groups = [];
 let openGroup;
 
+// Opening the site from disk requires the filename instead of the directory URL.
+if (location.protocol === "file:") {
+	for (const link of siteNav.querySelectorAll('a[href="./"]')) link.href = "index.html";
+}
+
 function markCurrentPage() {
 	const current = pageLinks.find(link => "#" + link.parentElement.id === location.hash);
 	for (const link of pageLinks) {

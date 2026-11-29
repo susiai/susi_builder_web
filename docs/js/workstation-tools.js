@@ -208,8 +208,12 @@ globalThis.WorkstationToolRegistry = (() => {
                         }
                     }
                 },
-                handler: (args, context) => Promise.resolve(options.skillsVfs ?? window.vfsReady)
-                    .then(vfs => new SkillLibrary(vfs).search(args.query, context.signal))
+                handler: async (args, context) => {
+                    if (typeof SkillLibrary === 'undefined') await loadBuilderScript('skills.js');
+                    const vfs = await (options.skillsVfs ?? window.vfsReady);
+                    context.signal?.throwIfAborted();
+                    return new SkillLibrary(vfs).search(args.query, context.signal);
+                }
             },
             {
                 definition: {
@@ -227,7 +231,11 @@ globalThis.WorkstationToolRegistry = (() => {
                         }
                     }
                 },
-                handler: (args, context) => fetchAgentPage(args.url, context.signal)
+                handler: async (args, context) => {
+                    if (typeof fetchAgentPage === 'undefined') await loadBuilderScript('webfetch.js');
+                    context.signal?.throwIfAborted();
+                    return fetchAgentPage(args.url, context.signal);
+                }
             },
             {
                 definition: {
@@ -637,10 +645,11 @@ globalThis.WorkstationToolRegistry = (() => {
                         strict: true
                     }
                 },
-                handler: (args, context) => searchAgentFiles(
-                    () => resolveVfs(context),
-                    args, context.signal
-                )
+                handler: async (args, context) => {
+                    if (typeof searchAgentFiles === 'undefined') await loadBuilderScript('file-search.js');
+                    context.signal?.throwIfAborted();
+                    return searchAgentFiles(() => resolveVfs(context), args, context.signal);
+                }
             }
         ];
     }

@@ -67,6 +67,7 @@
   let clearing = false;
   let fs;
   let shell;
+  let shellReady;
 
   const shellSeparator = /[\t\r\n ;|&()<>]/;
 
@@ -147,7 +148,13 @@
   }
 
   const readline = new XtermReadline.Readline();
-  readline.setCompletionHandler((line, cursor) => fs ? completeVfsPath(fs, cwd, env.HOME, line, cursor) : '');
+  readline.setCompletionHandler(async (line, cursor) => {
+    if (!fs) return '';
+    try {
+      await openShell();
+      return await completeVfsPath(fs, cwd, env.HOME, line, cursor);
+    } catch { return ''; }
+  });
   terminal.loadAddon(readline);
   const chat = mountConsoleChat({
     terminal, output,
@@ -160,24 +167,13 @@
   const storageWarning = setTimeout(() => {
     reload.hidden = false;
   }, 10000);
-  const shellReady = Promise.resolve().then(async () => {
+  const workspaceReady = Promise.resolve().then(async () => {
     if (!window.vfsReady) throw new Error('Workspace storage did not start. Reload the console.');
     const vfs = await window.vfsReady;
     fs = createJustBashFileSystem(vfs);
-    const displayText = (args, { exec, cwd, stdin }) =>
-      exec('cat', { args, cwd, stdin, stdinKind: 'bytes' });
-    shell = new JustBash.Bash({
-      fs,
-      cwd: '/',
-      env: { TERM: 'xterm-256color', COLORTERM: 'truecolor', TMPDIR: '/' },
-      customCommands: [
-        ...['more', 'less'].map(name => ({ name, execute: displayText })),
-        ...susiPython.shellCommands(vfs.fileSystem)
-      ]
-    });
-    env = shell.getEnv();
+    return vfs;
   });
-  shellReady.then(() => {
+  workspaceReady.then(() => {
     clearTimeout(storageWarning);
     status.hidden = true;
   }, error => {
@@ -187,9 +183,27 @@
     reload.hidden = false;
   });
 
+  function openShell() {
+    return shellReady ??= Promise.all([workspaceReady, loadBuilderScript('vendor/just-bash-3.6.1.browser.js')])
+      .then(([vfs]) => {
+        const displayText = (args, { exec, cwd, stdin }) =>
+          exec('cat', { args, cwd, stdin, stdinKind: 'bytes' });
+        shell = new JustBash.Bash({
+          fs,
+          cwd: '/',
+          env: { TERM: 'xterm-256color', COLORTERM: 'truecolor', TMPDIR: '/' },
+          customCommands: [
+            ...['more', 'less'].map(name => ({ name, execute: displayText })),
+            ...susiPython.shellCommands(vfs.fileSystem)
+          ]
+        });
+        env = shell.getEnv();
+      }).catch(error => { shellReady = undefined; throw error; });
+  }
+
   function waitForShell(signal) {
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => finish(new Error('Command timed out waiting for workspace storage. Try again when it opens.')), 15000);
+      const timeout = setTimeout(() => finish(new Error('Command timed out waiting for the shell. Try again when it opens.')), 15000);
       const abort = () => finish(signal.reason || new DOMException('Interrupted.', 'AbortError'));
       function finish(error) {
         clearTimeout(timeout);
@@ -198,8 +212,8 @@
         else resolve();
       }
       signal.addEventListener('abort', abort, { once: true });
-      if (signal.aborted) abort();
-      shellReady.then(() => finish(), finish);
+      if (signal.aborted) return abort();
+      openShell().then(() => finish(), finish);
     });
   }
 

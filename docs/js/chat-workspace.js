@@ -23,10 +23,12 @@ function createChatWorkspaceAccess(vfs, root, projects = root + "Projects/") {
 			return value;
 		};
 	}
-	function runScript(runtime, signal, folder, script, fence) {
+	async function runScript(method, signal, folder, script, fence) {
 		if (!isVfsPreviewFolder(folder) || !folder.startsWith("/Projects/") || folder === "/Projects/") {
 			throw new Error("Choose an app project folder to run the script.");
 		}
+		const runtime = await projectScriptRuntime(method);
+		signal?.throwIfAborted();
 		return runtime.runFile(vfs.fileSystem, resolve(folder), script, { ...writeOptions(fence, signal), signal });
 	}
 	async function createFolder(name, parent, entries) {
@@ -44,8 +46,8 @@ function createChatWorkspaceAccess(vfs, root, projects = root + "Projects/") {
 		readdir: (_signal, path) => vfs.fileSystem.readdir(resolve(path)),
 		readFile: (_signal, path) => vfs.fileSystem.readFile(resolve(path)),
 		checkRun: (signal, fence) => vfs.checkRun(writeOptions(fence, signal).guard),
-		runPython: (signal, folder, script, fence) => runScript(susiPython, signal, folder, script, fence),
-		runJavaScript: (signal, folder, script, fence) => runScript(susiJavaScript, signal, folder, script, fence),
+		runPython: (signal, folder, script, fence) => runScript("runPython", signal, folder, script, fence),
+		runJavaScript: (signal, folder, script, fence) => runScript("runJavaScript", signal, folder, script, fence),
 		put: (signal, path, value, fence) => vfs.put(resolve(path), value, writeOptions(fence, signal)),
 		edit: (signal, path, edits, fence) => vfs.editFile(resolve(path), edits, writeOptions(fence, signal)),
 		remove: (signal, path, fence) => vfs.rm(resolve(path), writeOptions(fence, signal)),

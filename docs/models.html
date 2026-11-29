@@ -1,10 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>SUSI Builder Models</title>
+		<title>Local AI Models and Ollama Setup · SUSI Builder</title>
+		<meta name="description" content="Choose and test a browser model with WebGPU and a WASM fallback. Follow the Ollama setup steps to connect a model running on your computer." />
+		<link rel="canonical" href="https://susi.ai/models.html" />
+		<meta property="og:site_name" content="SUSI Builder" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/models.html" />
+		<meta property="og:title" content="Local AI Models and Ollama Setup · SUSI Builder" />
+		<meta property="og:description" content="Choose and test a browser model with WebGPU and a WASM fallback. Follow the Ollama setup steps to connect a model running on your computer." />
+		<meta property="og:image" content="https://susi.ai/assets/share/models.jpg" />
+		<meta property="og:image:type" content="image/jpeg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Models settings showing browser model choices and the Ollama setup option." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -35,7 +47,115 @@
 			<main>
 				<section aria-labelledby="chat-model-title">
 					<h2 id="chat-model-title">Chat model</h2>
-					<div id="chat-model-settings"></div>
+					<!-- shared chat model settings -->
+					<div id="chat-model-settings">
+						<form id="llm-config-form">
+							<div id="models-layout">
+								<div id="chat-model-config">
+									<fieldset id="chat-provider-options" disabled>
+										<legend>Inference method</legend>
+										<div class="model-fields">
+											<label><input type="radio" name="chat-provider" value="browser" checked /> Browser model</label>
+											<label><input type="radio" name="chat-provider" value="api" /> API endpoint</label>
+										</div>
+									</fieldset>
+									<fieldset id="chat-api-settings" hidden disabled>
+										<legend>Model endpoint</legend>
+										<label for="apihost">API host</label>
+										<input id="apihost" name="apihost" type="url" placeholder="http://localhost:11434" required />
+										<label for="api-key">API key (optional)</label>
+										<div class="model-key-entry">
+											<input id="api-key" type="password" autocomplete="off" spellcheck="false"
+												aria-describedby="api-key-help" />
+											<button id="api-key-clear" type="button" title="Forget this endpoint's key">Forget key</button>
+										</div>
+										<p id="api-key-help">Saved keys stay in this tab. Use HTTPS for remote providers.</p>
+									</fieldset>
+									<!-- app system prompt -->
+									<div class="model-fields">
+										<div>
+											<label for="request-timeout">Idle timeout (seconds)</label>
+											<input id="request-timeout" type="number" min="10" max="600" step="1" required value="120" disabled />
+										</div>
+										<label id="thinking-option" for="thinking">
+											<input id="thinking" name="thinking" type="checkbox" checked disabled /> Allow thinking
+										</label>
+									</div>
+								</div>
+								<section id="model-list" aria-labelledby="model-list-title">
+									<header class="model-actions">
+										<h3 id="model-list-title">Available models</h3>
+										<button type="button" id="refresh-models" hidden disabled>Refresh list</button>
+									</header>
+									<p id="browser-model-help">Run local AI models in your browser with WebGPU and a WASM fallback.
+										Models download as needed and work offline once downloaded. You can also connect to Ollama
+										or another OpenAI-compatible API endpoint.</p>
+									<p id="model-status" role="status"></p>
+									<details id="ollama-setup">
+										<summary>Set up Ollama</summary>
+										<p>Ollama is the recommended API option for running larger models locally.</p>
+										<ul>
+											<li><strong>Install Ollama.</strong> Get the desktop app for your system from
+												<a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com</a>.</li>
+											<li><strong>Allow browser connections on macOS.</strong> Run this in Terminal, then
+												quit Ollama and reopen it.
+												<pre><code>launchctl setenv OLLAMA_ORIGINS "*"</code></pre>
+											</li>
+											<li><strong>Allow browser connections on Windows.</strong> Quit Ollama from the system tray,
+												open <em>Edit environment variables for your account</em>, and create a user variable
+												named <code>OLLAMA_ORIGINS</code> with the value <code>*</code>. Reopen Ollama from the
+												Start menu. <a href="https://objectgraph.com/blog/ollama-cors/#on-windows"
+													target="_blank" rel="noopener">Windows walkthrough</a></li>
+											<li><strong>Download a model.</strong> Run one of these commands in Terminal or PowerShell.
+												<ul>
+													<li><code>ollama pull lfm3:1.7b-q4_K_M</code></li>
+													<li><code>ollama pull gemma4:e4b-it-qat</code></li>
+													<li><code>ollama pull gemma4:12b-it-qat</code></li>
+													<li><code>ollama pull qwen3.6:35b-a3b-q4_K_M</code></li>
+													<li><code>ollama pull qwen3.8:27b-mtp-q4_K_M</code></li>
+													<li><code>ollama pull inkling-2-mini:26b-a5b</code></li>
+												</ul>
+											</li>
+											<li><strong>Connect to Ollama.</strong><br />
+												Type <code>http://localhost:11434</code> into the <strong>API host</strong> field.<br />
+												Leave the API key blank and choose <strong>Check connection</strong>.</li>
+										</ul>
+									</details>
+									<div id="api-model-entry" hidden>
+										<label for="model-id">Model ID</label>
+										<input id="model-id" autocomplete="off" spellcheck="false" placeholder="Choose or enter a model ID" />
+									</div>
+									<div id="model-choices" hidden></div>
+									<div id="models-local-progress" class="model-loading" hidden>
+										<progress aria-label="Browser model preparation"></progress>
+										<span role="status"></span>
+									</div>
+								</section>
+							</div>
+							<div class="model-actions" id="chat-model-actions">
+								<button id="save-chat-model" type="submit" disabled>Save settings</button>
+								<p id="chat-model-settings-status" data-vfs-open-status role="status">Opening the workspace…</p>
+							</div>
+						</form>
+						<section id="model-test" aria-labelledby="model-test-title">
+							<h3 id="model-test-title">Test model</h3>
+							<p id="model-test-help">Test the current settings here. Save settings to use them in Chat.</p>
+							<form id="model-test-form">
+								<div>
+									<label for="model-test-prompt">Test prompt</label>
+									<input id="model-test-prompt" required maxlength="4000" aria-describedby="model-test-help"
+											value="Reply with the word Ready." />
+								</div>
+								<div class="model-actions">
+									<button id="model-test-run" type="submit" disabled>Run test</button>
+									<button id="model-test-cancel" type="button" hidden>Stop test</button>
+								</div>
+							</form>
+							<p id="model-test-status" role="status"></p>
+							<pre id="model-test-reply" aria-label="Test reply" tabindex="0" hidden></pre>
+						</section>
+					</div>
+					<!-- shared chat model settings -->
 				</section>
 				<section id="system-prompts" aria-labelledby="system-prompts-title">
 					<h2 id="system-prompts-title">System prompts</h2>
@@ -210,23 +330,23 @@
 			</main>
 		</div>
 
-		<script src="js/workspace-config-store.js"></script>
-		<script src="js/llm-client.js"></script>
-		<script src="js/model-progress.js"></script>
-		<script src="js/llm.js"></script>
-		<script src="js/vfs.js" data-vfs-workspace></script>
-		<script src="js/page-settings.js"></script>
-		<script src="js/transformer-model-assets.js"></script>
-		<script src="js/llm-local.js"></script>
-		<script src="js/stt.js"></script>
-		<script src="js/tts.js"></script>
-		<script src="js/chat-model-settings.js"></script>
-		<script src="js/studio-file-chat.js"></script>
-		<script src="js/models.js"></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/llm-client.js"></script>
+		<script defer src="js/model-progress.js"></script>
+		<script defer src="js/llm.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/page-settings.js"></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/llm-local.js"></script>
+		<script defer src="js/stt.js"></script>
+		<script defer src="js/tts.js"></script>
+		<script defer src="js/chat-model-settings.js"></script>
+		<script defer src="js/studio-file-chat.js"></script>
+		<script defer src="js/models.js"></script>
 		<script>
-			mountChatModelSettings(document.getElementById("chat-model-settings"), {
-				includeSystemPrompt: false, readConfig: readLLMConfig, writeConfig: writeLLMConfig, readKey: readLLMApiKey, writeKey: writeLLMApiKey
-			});
+			document.addEventListener("DOMContentLoaded", () => mountChatModelSettings(document.getElementById("chat-model-settings"), {
+				readConfig: readLLMConfig, writeConfig: writeLLMConfig, readKey: readLLMApiKey, writeKey: writeLLMApiKey
+			}));
 		</script>
 	</body>
 </html>

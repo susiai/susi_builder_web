@@ -1,21 +1,38 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>SUSI Builder — Agentic coding</title>
+		<title>SUSI Builder · Open-Source AI App Builder in Your Browser</title>
+		<meta name="description" content="Build web apps, chatbots, and skills with an open-source coding agent. Use app templates and run AI models locally in your browser." />
+		<link rel="canonical" href="https://susi.ai/" />
+		<meta property="og:site_name" content="SUSI Builder" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/" />
+		<meta property="og:title" content="SUSI Builder · Open-Source AI App Builder in Your Browser" />
+		<meta property="og:description" content="Build web apps, chatbots, and skills with an open-source coding agent. Use app templates and run AI models locally in your browser." />
+		<meta property="og:image" content="https://susi.ai/assets/share/home.jpg" />
+		<meta property="og:image:type" content="image/jpeg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="SUSI Builder homepage with an illustrated computer terminal and links to open or create apps." />
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@type": "WebSite",
+				"name": "SUSI Builder",
+				"url": "https://susi.ai/"
+			}
+		</script>
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/projects.css" />
-		<script src="js/vfs.js" data-vfs-workspace defer></script>
-		<script defer src="js/project-catalog.js"></script>
-		<script defer src="js/vfs-browser.js"></script>
+		<script defer src="js/script-loader.js"></script>
 		<script defer src="js/projects.js"></script>
-		<script defer src="js/select-picker.js"></script>
 		<script defer src="js/navigation-frame.js"></script>
 	</head>
 	<body>
@@ -24,8 +41,8 @@
 			<div>
 				<small>Agentic coding</small>
 				<h1>SUSI Builder</h1>
-				<p>Chat with an agent in your browser to build your own chatbots, web apps, and skills. Start from Templates.</p>
-				<p>No cloud required. Easily attach a model on your own computer.</p>
+				<p><a href="chat.html">Chat with an agent</a> in your browser to build your own chatbots, web apps, and skills. <a href="create_app.html#template-catalog">Start from a template</a>.</p>
+				<p>No cloud required. <a href="models.html">Run a model locally or connect to Ollama</a>.</p>
 				<p>You can also use an in-browser code studio and a bash-like shell for traditional development.</p>
 				<nav class="hero-actions" aria-label="Start building">
 					<a href="apps.html">Open apps →</a>
@@ -58,6 +75,8 @@
 		</main>
 		<footer>
 			<small>
+				<a href="FAQ.html">FAQ</a>
+				<span aria-hidden="true">·</span>
 				<a href="impressum.html">Imprint</a>
 				<span aria-hidden="true">·</span>
 				<a href="https://github.com/susiai/susi_builder_web">Source code on GitHub</a>

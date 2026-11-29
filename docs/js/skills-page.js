@@ -6,7 +6,7 @@
 	const edit = get("edit-skill"), empty = get("skill-empty"), status = get("skills-status");
 	const install = get("install-skills");
 	const deleteDialog = get("delete-skill-dialog"), deleteName = get("delete-skill-name");
-	const markdown = window.markdownit({ html: false }).disable("image");
+	let markdown;
 	let skills, paths = [], selected, request = 0, busy = false;
 	let enabled = new Set();
 	let activationReady = false;
@@ -69,8 +69,9 @@
 		showList();
 		if (!selected) return;
 		try {
-			const skill = await skills.read(selected);
+			const [skill] = await Promise.all([skills.read(selected), loadBuilderScript("vendor/markdown-it-15.0.3.min.js")]);
 			if (current !== request) return;
+			markdown ??= window.markdownit({ html: false }).disable("image");
 			const doc = new DOMParser().parseFromString(markdown.render(skill.content), "text/html");
 			// A document heading sits under the Skills page heading.
 			for (const heading of doc.querySelectorAll("h1")) {

@@ -17,7 +17,6 @@
 	const resetError = $("vfs-reset-error");
 	const actions = [$("backup-export"), $("backup-inspect"), $("backup-safety"), backupFile, restorePassphrase,
 		$("backup-restore-cancel"), clearButton, resetDefaults, $("cancel-vfs-reset"), resetConfirm];
-	const modelPaths = new Set([...llmLocal.modelPaths, ...stt.modelPaths, ...tts.modelPaths]);
 	let vfs;
 	let busy = false;
 	let ready = false;
@@ -63,7 +62,10 @@
 		restorePassphraseField.hidden = true;
 	}
 
-	function encodeWorkspace(snapshot, local) {
+	async function encodeWorkspace(snapshot, local) {
+		await loadBuilderScript("transformer-model-assets.js");
+		await Promise.all(["llm-local.js", "stt.js", "tts.js"].map(path => loadBuilderScript(path)));
+		const modelPaths = new Set([...llmLocal.modelPaths, ...stt.modelPaths, ...tts.modelPaths]);
 		// Pinned model downloads can be restored from their sources and exceed the archive limit.
 		const entries = snapshot.entries.filter(({ path }) =>
 			!modelPaths.has(path.replace(/^\.webstation\/apps\/[a-f0-9]{32}\/chat\//, "")));

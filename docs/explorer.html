@@ -5,6 +5,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
 		<title>SUSI Builder Explorer</title>
+		<meta name="robots" content="noindex" />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -49,6 +50,7 @@
 				#finder-list [data-role="file-size"] { text-align: start; }
 			}
 		</style>
+		<script defer src="js/script-loader.js"></script>
 		<script defer src="js/select-picker.js"></script>
 		<script defer src="js/navigation-frame.js"></script>
 	</head>
@@ -119,12 +121,6 @@
 		<script defer src="js/workspace-config-store.js"></script>
 		<script defer src="js/page-settings.js"></script>
 		<script defer src="js/vfs-browser.js"></script>
-		<script defer src="js/vendor/lossless-json-4.3.3.min.js"></script>
-		<script defer src="js/vendor/hyparquet-1.32.0.min.js"></script>
-		<script defer src="js/table-formats.js"></script>
-		<script defer src="js/highlight.min.js"></script>
-		<script defer src="js/vendor/ace-1.45.2/ace.js"></script>
-		<script defer src="js/vendor/ace-1.45.2/ext-modelist.js"></script>
 		<script defer src="js/vfs-editor.js"></script>
 		<script>
 			window.addEventListener("DOMContentLoaded", () => {
@@ -516,7 +512,8 @@
 			const format = tableFileFormat(path);
 			if (format) {
 				const maxRows = 25;
-				const bytes = await vfs.fileSystem.readBytes(path);
+				const [bytes] = await Promise.all([vfs.fileSystem.readBytes(path),
+					loadBuilderScripts("vendor/lossless-json-4.3.3.min.js", "table-formats.js")]);
 				if (!current()) return;
 				const sheet = await tableFormats.read(format, bytes, maxRows + 1);
 				if (current()) renderTablePreview(sheet, maxRows);
@@ -539,6 +536,8 @@
 				return;
 			}
 			const languageHint = extensionToLanguage(fileName);
+			await loadBuilderScript("highlight.min.js").catch(() => {});
+			if (!current()) return;
 			const highlighted = renderHighlighted(contents, languageHint);
 			const languageClass = languageHint ? ` language-${languageHint}` : "";
 			previewBody.innerHTML = `<pre><code class="hljs${languageClass}">${highlighted}</code></pre>`;

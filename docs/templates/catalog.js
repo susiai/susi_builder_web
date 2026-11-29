@@ -741,7 +741,7 @@ globalThis.templateCatalog = {
     {
       "id": "chat",
       "name": "Chat",
-      "summary": "Build a chat interface with streaming replies and a separate page for model settings.",
+      "summary": "Build a chatbot with streaming replies and a separate page for model settings.",
       "headline": "Chat with a model of your choice.",
       "chart": "none",
       "libraries": ["chat"],
@@ -751,7 +751,7 @@ globalThis.templateCatalog = {
     {
       "id": "dashboard",
       "name": "Dashboard",
-      "summary": "Track the numbers, compare trends and inspect recent activity.",
+      "summary": "Track key metrics, compare trends in a chart, and explore recent activity in a searchable table.",
       "headline": "A clearer view of what matters.",
       "chart": "plotly",
       "libraries": [],
@@ -777,7 +777,7 @@ globalThis.templateCatalog = {
     {
       "id": "portfolio",
       "name": "Portfolio",
-      "summary": "Tell your story through selected work and a personal introduction.",
+      "summary": "Showcase selected projects and introduce yourself on a portfolio site.",
       "headline": "Good work. A point of view.",
       "chart": "none",
       "libraries": [],
@@ -790,7 +790,7 @@ globalThis.templateCatalog = {
     {
       "id": "knowledge",
       "name": "Knowledge base",
-      "summary": "Turn useful notes into a welcoming, readable reference.",
+      "summary": "Organize notes and reference material with a sidebar, a searchable table, and a Markdown preview.",
       "headline": "Make room for useful knowledge.",
       "chart": "none",
       "libraries": [

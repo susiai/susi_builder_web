@@ -6,6 +6,15 @@ function isVfsPreviewFolder(path) {
 			part && part !== "." && part !== ".." && !/[\\\x00-\x1f\x7f]/.test(part)));
 }
 
+async function projectScriptRuntime(method) {
+	if (method === "runPython") {
+		if (typeof susiPython === "undefined") await loadBuilderScripts("workspace-runner.js", "python-runner.js");
+		return susiPython;
+	}
+	if (typeof susiJavaScript === "undefined") await loadBuilderScripts("workspace-runner.js", "javascript-runner.js");
+	return susiJavaScript;
+}
+
 // Both /index.html and index.html refer to a file at the root of the selected project.
 function createVfsProjectPathResolver(root) {
 	if (!root.startsWith("/") || !root.endsWith("/") || root.startsWith("/.webstation/") || root.includes("\0") ||
@@ -49,11 +58,13 @@ function createProjectVfs(vfs, root, { guard } = {}) {
 	}
 	const resolve = path => resolver.resolve(withinProject(path));
 	const filePath = path => resolver.filePath(withinProject(path));
-	function runScript(path, signal, method, runtime, label) {
+	async function runScript(path, signal, method, label) {
 		if (root === "/") throw new Error(`Choose a project folder to run ${label}.`);
 		const script = filePath(path).slice(root.length);
-		return vfs[method] ? vfs[method](root, script, { guard, signal }) :
-			runtime.runFile(vfs.fileSystem, root, script, { guard, signal });
+		if (vfs[method]) return vfs[method](root, script, { guard, signal });
+		const runtime = await projectScriptRuntime(method);
+		signal?.throwIfAborted();
+		return runtime.runFile(vfs.fileSystem, root, script, { guard, signal });
 	}
 	return {
 		projectPath: path => `./${resolve(path).slice(root.length)}`,
@@ -65,8 +76,8 @@ function createProjectVfs(vfs, root, { guard } = {}) {
 			readBytes: path => vfs.fileSystem.readBytes(resolver.filePath(path))
 		},
 		getasync: (path) => vfs.getasync(resolve(path)),
-		runPython: (path, signal) => runScript(path, signal, "runPython", susiPython, "Python"),
-		runJavaScript: (path, signal) => runScript(path, signal, "runJavaScript", susiJavaScript, "JavaScript"),
+		runPython: (path, signal) => runScript(path, signal, "runPython", "Python"),
+		runJavaScript: (path, signal) => runScript(path, signal, "runJavaScript", "JavaScript"),
 		ls: (path) => vfs.ls(resolve(path.endsWith("/") ? path : `${path}/`)),
 		put: (path, value, options) => vfs.put(path.endsWith("/") ? resolve(path) : filePath(path), value, { ...options, guard }),
 		applyDiff: (path, diff) => vfs.applyDiff(filePath(path), diff, { guard }),

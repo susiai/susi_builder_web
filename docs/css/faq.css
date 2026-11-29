@@ -1,0 +1,24 @@
+#faq-page {
+	--page-width: 58rem;
+}
+
+#faq-page #layout {
+	gap: 1rem;
+}
+
+#faq-page main > section {
+	margin: 0;
+}
+
+#no-cloud {
+	border-block-start: 2px solid var(--color-primary);
+}
+
+#faq-page main h3 {
+	margin-block: 1.25rem 0.3rem;
+}
+
+#faq-page main p {
+	max-width: 72ch;
+	margin-block: 0;
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>FAQ · SUSI Builder</title>
+		<meta name="description" content="Learn how SUSI Builder runs in your browser without a cloud service, keeps your workspace local, and helps you build and share apps without coding." />
+		<link rel="canonical" href="https://susi.ai/FAQ.html" />
+		<meta property="og:site_name" content="SUSI Builder" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/FAQ.html" />
+		<meta property="og:title" content="FAQ · SUSI Builder" />
+		<meta property="og:description" content="Learn how SUSI Builder runs in your browser without a cloud service, keeps your workspace local, and helps you build and share apps without coding." />
+		<meta property="og:image" content="https://susi.ai/assets/share/home.jpg" />
+		<meta property="og:image:type" content="image/jpeg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="SUSI Builder homepage with an illustrated computer terminal and links to open or create apps." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/faq.css" />
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body id="faq-page">
+		<iframe id="site-menu" title="Pages" src="navigation.html#faq"></iframe>
+		<header>
+			<h1>Frequently asked questions</h1>
+		</header>
+		<main id="layout">
+			<section id="no-cloud">
+				<h2>Does SUSI Builder need the cloud?</h2>
+				<p><strong>No. This website is the app.</strong> SUSI Builder runs in your browser. You can build and preview apps and run AI models on your own device. You don’t need an account, a cloud service, or a server of your own.</p>
+
+				<h3 id="local-coding">Can the coding agent work without an external AI service?</h3>
+				<p>Yes. Describe a change in <a href="chat.html">Chat</a> and the coding agent can read and edit your project files. It runs an AI model directly in your browser using WebGPU and can work offline after the initial model download. To run larger models on your own computer, we recommend the <a href="models.html#ollama-setup">Ollama desktop app</a>. You can also connect any local inference service with an OpenAI-compatible API and a model that supports tool calls.</p>
+			</section>
+			<section>
+				<h2>Building and sharing apps</h2>
+
+				<h3>Do I need to know how to code?</h3>
+				<p>No. Pick a starter in <a href="create_app.html#template-catalog">Create App</a> or describe what you want in <a href="chat.html">Chat</a>. Try “Make a checklist for a camping trip that I can tick off and reuse.” Open the preview, try the app, and ask for changes in your own words.</p>
+
+				<h3>What can I make?</h3>
+				<p>Build a personal site, a chatbot with its own instructions, a small browser game, or a dashboard from a spreadsheet. If you have a CSV, import it in Create App to give a data starter something to work with.</p>
+
+				<h3>How do I share an app or take it with me?</h3>
+				<p>Open <a href="apps.html">Apps</a> and download your project as a ZIP. Unzip it to keep editing the source, or publish the files on a static web host and share the link.</p>
+			</section>
+			<section>
+				<h2>Privacy, storage, and local AI</h2>
+
+				<h3>Where are my files and conversations stored?</h3>
+				<p>Your projects, settings, and chat history are saved in browser storage for the site you opened. A different browser profile, device, or site address has its own workspace. Use <a href="workspace.html">Workspace</a> to download a backup before clearing browser data or moving to another device.</p>
+
+				<h3>When do my prompts or files leave my device?</h3>
+				<p>A browser model runs on your device. If you use a hosted model, remote tool, or transcription API, that service receives the data needed for your request. See the <a href="impressum.html#privacy">privacy information</a> for more details.</p>
+
+				<h3>Can I work offline?</h3>
+				<p>Yes. Download the <a href="https://github.com/susiai/susi_builder_web">source repository</a> as a ZIP, unzip it, and open <code>docs/index.html</code> in your browser. Browser models need an initial download and can run offline afterward. Some optional tools, such as Python, fetch their runtimes on first use.</p>
+
+				<h3>Can I use my own AI model?</h3>
+				<p>Yes. In <a href="models.html">Models</a>, choose a model to run in the browser with WebGPU or a WASM fallback, connect to Ollama running on your computer, or enter an OpenAI-compatible API endpoint you already use.</p>
+			</section>
+			<section>
+				<h2>Development and source code</h2>
+
+				<h3>Can I edit the code and run scripts myself?</h3>
+				<p>Open <a href="code-studio.html">Code Studio</a> to edit your app’s HTML, CSS, or JavaScript. Use <a href="console.html">Console</a> for Bash-like commands and Python scripts. The editor, Chat, Console, and preview use the same virtual file system, backed by IndexedDB.</p>
+
+				<h3>Can I see how SUSI Builder works or contribute?</h3>
+				<p>Yes. Visit the <a href="https://github.com/susiai/susi_builder_web">project on GitHub</a> to read the MIT-licensed source, report a problem, or propose a change.</p>
+			</section>
+		</main>
+	</body>
+</html>

@@ -163,7 +163,12 @@ function mountTableChat({context, prepare, apply, focusGrid}) {
 		const {signal} = turn.controller;
 		controls(); close.focus(); message("Thinking…");
 		try {
-			const [config,settings] = await Promise.all([readLLMConfig(),readAgentSettings()]);
+			const [config] = await Promise.all([
+				readBuilderModelConfig(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js"),
+				loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
+			]);
+			signal.throwIfAborted();
+			const settings = await readAgentSettings();
 			signal.throwIfAborted();
 			turn.reply = await turn.session.ask({client:llmClient.create({readApiKey:readLLMApiKey}), config, documentName:current.documentName,
 				instruction,history,maxToolCalls:settings.maxToolCalls,signal,onStatus:text => { if (!signal.aborted) message(text); }});

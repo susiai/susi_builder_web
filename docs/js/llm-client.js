@@ -348,7 +348,7 @@ globalThis.llmClient = (() => {
                 const onProgress = preparation.onProgress && (state => {
                     if (!signal.aborted) preparation.onProgress(state);
                 });
-                const result = await this.modelStatus(options, { signal, onProgress });
+                const result = await this.modelStatus(options, { signal, onProgress, prepare: preparation.prepare });
                 signal.throwIfAborted();
                 return result;
             };

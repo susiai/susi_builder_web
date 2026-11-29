@@ -107,6 +107,8 @@ function createVfsEditor({ onStatus, onSaved }) {
 			}
 
 			if (!editor) {
+				await loadBuilderScripts("vendor/ace-1.45.2/ace.js", "vendor/ace-1.45.2/ext-modelist.js");
+				if (request !== openRequest) return;
 				editor = createVfsAceEditor(host);
 				editor.commands.addCommand({
 					name: "saveVfsFile",
