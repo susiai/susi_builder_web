@@ -1,11 +1,14 @@
 "use strict";
 
 globalThis.WorkspaceRunStore = (() => {
+	const currentProfile = value => ["builder", "planner", "chat"].includes(value);
+
 	function validateState(state) {
 		const statuses = ["queued", "running", "completed", "failed", "stopped", "interrupted"];
 		const project = value => typeof value === "string" && value !== "/" && value.startsWith("/") && value.endsWith("/") &&
 			!/[\\\x00-\x1f\x7f]/.test(value) && !value.slice(1, -1).split("/").some(part => !part || part === "." || part === "..");
-		const profile = value => ["builder", "planner", "reviewer", "browser"].includes(value);
+		// Keep older tasks and completed runs readable after retiring these profiles.
+		const profile = value => currentProfile(value) || value === "reviewer" || value === "browser";
 		const id = value => typeof value === "string" && /^[a-zA-Z0-9-]{1,80}$/.test(value);
 		if (!state || state.version !== 1 || !Array.isArray(state.tasks) || !Array.isArray(state.runs) ||
 			state.tasks.length > 5000 || state.runs.length > 1000) throw new Error("Unsupported workspace record. Export it before repair.");
@@ -203,6 +206,7 @@ globalThis.WorkspaceRunStore = (() => {
 		}
 
 		createTask({ title, prompt, project, profile = "builder", dependsOn = [] }) {
+			if (!currentProfile(profile)) throw new Error("Unknown agent profile.");
 			return this.#change(state => {
 				if (state.tasks.filter(task => !task.archived).length >= 500) throw new Error("Archive tasks before adding more than 500 active tasks.");
 				const now = Date.now();
@@ -217,6 +221,7 @@ globalThis.WorkspaceRunStore = (() => {
 		}
 
 		updateTask(id, edits, expectedUpdatedAt) {
+			if (Object.hasOwn(edits, "profile") && !currentProfile(edits.profile)) throw new Error("Unknown agent profile.");
 			return this.#change(state => {
 				const task = state.tasks.find(item => item.id === id);
 				if (!task || task.status === "running") throw new Error("Stop the task before editing it.");
@@ -232,6 +237,7 @@ globalThis.WorkspaceRunStore = (() => {
 		}
 
 		async start({ taskId = null, project, profile, prompt }) {
+			if (!currentProfile(profile)) throw new Error("Unknown agent profile.");
 			const { run, discarded } = await this.#change(state => {
 				interruptRuns(state, false);
 				if (state.runs.some(run => run.status === "running" &&

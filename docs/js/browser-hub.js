@@ -4,7 +4,7 @@
 	const $ = id => document.getElementById(id);
 	const pageTitle = document.title;
 	const hubId = newVfsGeneration();
-	$("browser-chat").href = "coding_agent.html?" + new URLSearchParams({ browserSession: hubId });
+	$("browser-chat").href = "coding_agent.html?" + new URLSearchParams({ browserSession: hubId, profile: "builder" });
 	const pending = new Map();
 	const targets = new Map();
 	const images = new Map();
@@ -142,7 +142,7 @@
 		if (!target || target.action !== method || snapshot.snapshot !== args.snapshot) throw new Error("Read a fresh page before requesting an action.");
 		if (method === "fill" && (typeof args.value !== "string" || args.value.length > 8000)) throw new Error("Invalid field value.");
 		if (pending.size >= 5) throw new Error("Review the pending browser actions first.");
-		const questAction = method === "click" && run?.profile === "Browser operator" && { hub: hubId, tab: tab.id, agent: true, label: target.label };
+		const questAction = method === "click" && run?.id && { hub: hubId, tab: tab.id, agent: true, label: target.label };
 		await new Promise((resolve, reject) => {
 			const node = document.createElement("article");
 			node.append(element("h3", `${method === "click" ? "Click" : "Fill"}: ${target.label}`),

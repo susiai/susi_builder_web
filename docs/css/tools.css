@@ -1,28 +1,23 @@
-#agent-tools-help,
-#agent-call-limit-help {
-	color: var(--color-muted);
+#agent-tool-definitions,
+#agent-call-limit-heading label {
+	margin: 0;
+}
+
+#agent-call-limit-heading {
+	display: flex;
 }
 
 #agent-max-tool-calls {
+	display: block;
 	max-width: 12rem;
-}
-
-#agent-call-limit-help {
-	margin-top: 0.5rem;
+	margin-bottom: 0.8rem;
 }
 
 #agent-tools-toolbar {
-	position: sticky;
-	z-index: 1;
-	top: var(--nav-height);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.75rem;
-	margin-bottom: 1.25rem;
-	padding-block: 0.75rem;
-	border-bottom: 1px solid var(--color-line);
-	background: var(--color-background-box);
 }
 
 #agent-tools-status {
@@ -39,39 +34,115 @@
 	flex: none;
 }
 
-#agent-tool-list {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 1.25rem;
+.agent-tool-table {
+	width: 100%;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	border-collapse: separate;
+	border-spacing: 0;
 }
 
-#agent-tool-list > div {
-	min-width: 0;
+.agent-tool-table thead {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 1;
+	background: var(--color-surface-raised);
 }
 
-#agent-tool-list label {
-	display: block;
-	margin-bottom: 0.45rem;
+#tools-page .agent-tool-table thead {
+	inset-block-start: var(--nav-height);
 }
 
-#agent-tool-list code {
+.agent-tool-table :is(th, td) {
+	padding: 0.65rem;
+	vertical-align: middle;
+	border-bottom: 1px solid var(--color-line);
+}
+
+.agent-tool-table th {
+	text-align: start;
+}
+
+.agent-tool-table :is(th, td):nth-child(n+3) {
+	text-align: center;
+}
+
+.agent-tool-table code {
 	color: var(--color-primary);
+	overflow-wrap: anywhere;
 }
 
-#agent-tool-list textarea {
+.agent-tool-table textarea {
 	display: block;
-	min-height: 7rem;
+	width: 100%;
+	min-height: 4.5rem;
+	field-sizing: content;
+	resize: vertical;
+	font: 0.85rem/1.4 var(--font-body);
 }
 
-@media (max-width: 57rem) {
-	#agent-tool-list {
-		grid-template-columns: minmax(0, 1fr);
+.agent-tool-table input[type="checkbox"] {
+	width: 1.2rem;
+	height: 1.2rem;
+	accent-color: var(--color-primary);
+	cursor: pointer;
+}
+
+.agent-tool-profile-label {
+	display: none;
+}
+
+@media (width > 46rem) {
+	.agent-tool-table th:not(:nth-child(2)) {
+		width: 1%;
+		white-space: nowrap;
 	}
 }
 
-@media (max-width: 28rem) {
-	#agent-tools-toolbar {
-		align-items: start;
-		flex-direction: column;
+@media (max-width: 46rem) {
+	.agent-tool-table,
+	.agent-tool-table :is(thead, tbody),
+	#agent-tools-actions,
+	.agent-tool-table thead tr:first-child {
+		display: block;
+	}
+
+	#agent-tool-columns {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		clip-path: inset(50%);
+		overflow: hidden;
+	}
+
+	.agent-tool-table tbody tr {
+		display: grid;
+		grid-template-columns: repeat(var(--tool-profile-count, 1), minmax(0, 1fr));
+		gap: 0.5rem;
+		padding: 0.75rem;
+		border-bottom: 1px solid var(--color-line);
+	}
+
+	.agent-tool-table tbody :is(th, td) {
+		padding: 0;
+		border: 0;
+	}
+
+	.agent-tool-table tbody tr > :nth-child(-n+2) {
+		grid-column: 1 / -1;
+		width: auto;
+	}
+
+	.agent-tool-table tbody td:nth-child(n+3) {
+		display: grid;
+		justify-items: center;
+		align-content: start;
+		gap: 0.3rem;
+	}
+
+	.agent-tool-profile-label {
+		display: block;
+		color: var(--color-muted);
+		font-size: 0.85rem;
 	}
 }

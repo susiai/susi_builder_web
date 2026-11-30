@@ -53,7 +53,7 @@
 		follow.onclick = () => {
 			$("tasks-project").value = run.project;
 			render();
-			$("tasks-profile").value = run.profile === "planner" ? "builder" : "reviewer";
+			$("tasks-profile").value = normalizeAgentProfileId(run.profile) === "planner" ? "builder" : "planner";
 			$("tasks-task-name").value = "Follow up: " + run.prompt.slice(0, 100);
 			$("tasks-prompt").value = ("Continue this task in the current project:\n" + run.prompt + "\n\nPrevious agent result:\n" +
 				(run.result || "No final answer.")).slice(0, 30000);
@@ -138,7 +138,7 @@
 					catch (error) { notice(error.message, true); } };
 				actions.append(edit, archive);
 			}
-			item.append(element("strong", task.title), element("p", `${task.project} · ${profiles[task.profile]?.name || task.profile}`),
+			item.append(element("strong", task.title), element("p", `${task.project} · ${profiles[normalizeAgentProfileId(task.profile)].name}`),
 				element("p", task.prompt.slice(0, 240)), actions);
 			return item;
 		}));
@@ -270,7 +270,8 @@
 		filterProject = requestedProject ?? settings.filterProject ?? "";
 		rememberedProject = requestedProject || settings.project;
 		selectedRun = settings.selectedRun;
-		if (Object.hasOwn(profiles, settings.profile)) $("tasks-profile").value = settings.profile;
+		const profile = normalizeAgentProfileId(settings.profile);
+		if (Object.hasOwn(profiles, profile)) $("tasks-profile").value = profile;
 		$("tasks-show-archived").checked = settings.showArchived === true;
 		describeProfile();
 		vfs = await window.vfsReady;

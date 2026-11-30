@@ -2,9 +2,11 @@
 
 // Entry point for Coding Agent and Workbench Chat. App launchers can supply scoped history and model credentials.
 function mountCodingAgent({ conversationStore, modelHref = "models.html", readApiKey,
-	allowBrowser = true, showProjectPreview = true, demo = false, container = document.body, projectsRoot } = {}) {
+	allowBrowser = true, showProjectPreview = true, demo = false, container = document.body,
+	projectsRoot, fixedBuilder = false, toolsHref = "tools.html" } = {}) {
 	if (document.getElementById("chat")) throw new Error("Chat is already mounted.");
 	container.insertAdjacentHTML("beforeend", chatMarkup(container !== document.body));
+	document.getElementById("chat-tool-settings").href = toolsHref;
 	const chatAttach = document.getElementById("chat-attach");
 	const attachmentInfo = document.getElementById("chat-attachment-info");
 	if (attachmentInfo) {
@@ -89,7 +91,6 @@ function mountCodingAgent({ conversationStore, modelHref = "models.html", readAp
 	chatExportMarkdown.addEventListener("click", () => downloadConversation(
 		ConversationStore.exportMarkdown(activeProject, session.turns), "text/markdown;charset=utf-8", "conversation.md"));
 	const agentChoice = document.getElementById("chat-agent");
-	if (!allowBrowser) agentChoice.querySelector('option[value="browser"]').remove();
 	let activeTask;
 	let stopWatchingRuns;
 	let chatPreferences = {};
@@ -291,7 +292,7 @@ function mountCodingAgent({ conversationStore, modelHref = "models.html", readAp
 		chatExport.disabled = chatExportMarkdown.disabled = searchToggle.disabled = !turns.length;
 		if (!turns.length && !searchForm.hidden) closeSearch(false);
 		updateSearch();
-		agentChoice.disabled = !workspace.ready || replying;
+		agentChoice.disabled = fixedBuilder || !workspace.ready || replying;
 		chatEmpty.hidden = turns.length > 0;
 		chatInput.disabled = history.loading || !hasModel() || !activeProject;
 		useExample.disabled = chatInput.disabled || Boolean(chatInput.value) || composerBusy || replying;
@@ -1225,7 +1226,7 @@ function mountCodingAgent({ conversationStore, modelHref = "models.html", readAp
 					if (call.function.name === "search_skills") activity = "Searching skills…";
 					if (call.function.name === "webfetch") activity = "Fetching a webpage…";
 					if (call.function.name === "read_attachments") activity = "Reading attachments…";
-					if (call.function.name === "run_linux") activity = "Running Linux command…";
+					if (call.function.name === "run_bash") activity = "Running Bash command…";
 					if (call.function.name === "run_python") activity = "Running Python…";
 					if (call.function.name === "run_javascript") activity = "Running JavaScript…";
 					setStatus(call.function.name.startsWith("browser_") ? "Using Browser · approvals appear there" : activity);
@@ -1608,7 +1609,8 @@ function mountCodingAgent({ conversationStore, modelHref = "models.html", readAp
 			const profiles = Array.from(agentChoice.options, option => option.value);
 			chatPreferences = { ...await workspace.readPreferences(profiles, !conversationStore), ...chatPreferences };
 			const { profile: requestedProfile, project: requestedProject, task: requestedTask } = workspace.launch;
-			const profile = [requestedProfile, chatPreferences.profile].find(value => profiles.includes(value));
+			const profile = [requestedProfile, chatPreferences.profile].map(normalizeAgentProfileId)
+				.find(value => profiles.includes(value));
 			if (profile) agentChoice.value = profile;
 			restoreProjectSidebar();
 			await workspace.initialize();
@@ -1617,7 +1619,8 @@ function mountCodingAgent({ conversationStore, modelHref = "models.html", readAp
 			if (requestedTask !== null) {
 				const task = await workspace.findTask(requestedTask);
 				if (!task || !projectPaths.includes(task.project)) throw new Error("This task or its project is unavailable.");
-				await selectProject(task.project); activeTask = task; agentChoice.value = task.profile;
+				await selectProject(task.project); activeTask = task;
+				if (!fixedBuilder) agentChoice.value = normalizeAgentProfileId(task.profile);
 				chatInput.value = task.prompt; resizeComposer();
 				document.getElementById("chat-task").textContent = `Task: ${task.title} · Review the instructions and send to start.`;
 				document.getElementById("chat-task").hidden = false;
@@ -1651,17 +1654,19 @@ function mountCodingAgent({ conversationStore, modelHref = "models.html", readAp
 		<header class="chat-header">
 			<button id="chat-project-toggle" type="button" aria-expanded="true" aria-controls="chat-projects">Projects</button>
 			<span id="chat-project-path">No project selected</span>
-			<label class="chat-label" for="chat-agent">Agent profile</label>
+			${fixedBuilder ? '<span class="chat-label">Agent profile</span>' : '<label class="chat-label" for="chat-agent">Agent profile</label>'}
 			<div class="with-info">
-				<select id="chat-agent" aria-label="Agent profile" data-fit-options>
-					<option value="builder">Builder</option><option value="planner">Planner</option>
-					<option value="reviewer">Reviewer</option><option value="browser">Browser operator</option>
+				${fixedBuilder ? "<span>Builder</span>" : ""}
+				<select id="chat-agent" aria-label="Agent profile" data-fit-options${fixedBuilder ? " hidden disabled" : ""}>
+					${agentProfileDefaults.filter(profile => !fixedBuilder || profile.id === "builder")
+						.map(profile => `<option value="${profile.id}">${profile.name}</option>`).join("")}
 				</select>
 				<button class="info-button" type="button" interestfor="agent-guide" aria-label="About agent profiles"><span aria-hidden="true">ⓘ</span></button>
 			</div>
-			<div class="info-panel" id="agent-guide" popover="hint" role="region" aria-label="Choose an agent profile">
-				<strong>Choose an agent profile</strong>
-				<p>Choose <b>Builder</b> to change project files. <b>Planner</b> proposes steps and <b>Reviewer</b> checks your work.${allowBrowser ? " <b>Browser operator</b> works with tabs you share." : ""}</p>
+			<div class="info-panel" id="agent-guide" popover="hint" role="region" aria-label="Agent profiles">
+				${fixedBuilder ? "<p>This workbench uses the fixed <b>Builder</b> profile.</p>" :
+					'<p><b>Builder</b> can edit project files and run code. <b>Planner</b> can read project files to plan and review changes. <b>Chat</b> answers questions without access to project files.</p>'}
+				<p>Change which tools the profile can use in <a id="chat-tool-settings" href="tools.html">Tool Definitions</a>.</p>
 			</div>
 			<p id="chat-status" data-vfs-open-status role="status">Loading configuration…</p>
 			<button id="chat-new" type="button" disabled>New chat</button>

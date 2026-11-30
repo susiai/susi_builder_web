@@ -1,34 +1,76 @@
 "use strict";
 
-(() => {
+function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 	const form = document.getElementById("agent-tools-form");
 	const list = document.getElementById("agent-tool-list");
+	const columns = document.getElementById("agent-tool-columns");
 	const status = document.getElementById("agent-tools-status");
 	const save = document.getElementById("agent-tools-save");
 	const maxToolCalls = document.getElementById("agent-max-tool-calls");
+	const profiles = agentProfileDefaults.filter(profile => !profileId || profile.id === profileId);
+	const supportsTool = (profile, name) => agentToolSupported(profile, name, toolScope) &&
+		(!profileId || name !== "run_bash") && (!window.susi?.workspace || !name.startsWith("browser_"));
 	const fields = new Map();
-	let baseline = {};
-	let baselineLimit;
-	let loaded = false;
+	let baseline;
+	let savedProfiles = {};
 	let saving = false;
 	let readRequest = 0;
 
+	document.getElementById("agent-tools-actions").colSpan = profiles.length + 2;
+	list.style.setProperty("--tool-profile-count", profiles.length);
+	for (const profile of profiles) {
+		const heading = document.createElement("th");
+		heading.scope = "col";
+		heading.setAttribute("role", "columnheader");
+		heading.textContent = profile.name;
+		columns.append(heading);
+	}
 	for (const { function: tool } of WorkstationToolRegistry.configurableTools()) {
-		const item = document.createElement("div");
-		const label = document.createElement("label");
+		if (!profiles.some(profile => supportsTool(profile, tool.name))) continue;
+		const row = document.createElement("tr");
+		row.setAttribute("role", "row");
+		const nameCell = document.createElement("th");
+		nameCell.scope = "row";
+		nameCell.setAttribute("role", "rowheader");
 		const name = document.createElement("code");
+		name.textContent = tool.name;
+		nameCell.append(name);
+		const description = document.createElement("td");
+		description.setAttribute("role", "cell");
 		const field = document.createElement("textarea");
-		field.id = `tool-description-${tool.name}`;
-		field.name = tool.name;
-		field.rows = 3;
+		field.id = "tool-description-" + tool.name;
+		field.setAttribute("aria-label", "Description for " + tool.name);
+		field.rows = 2;
 		field.defaultValue = tool.description;
 		field.readOnly = true;
-		label.htmlFor = field.id;
-		name.textContent = tool.name;
-		label.append(name);
-		item.append(label, field);
-		list.append(item);
-		fields.set(tool.name, field);
+		description.append(field);
+		row.append(nameCell, description);
+		const checks = new Map();
+		for (const profile of profiles) {
+			const cell = document.createElement("td");
+			cell.setAttribute("role", "cell");
+			const label = document.createElement("span");
+			label.className = "agent-tool-profile-label";
+			label.setAttribute("aria-hidden", "true");
+			label.textContent = profile.name;
+			cell.append(label);
+			if (supportsTool(profile, tool.name)) {
+				const check = document.createElement("input");
+				check.type = "checkbox";
+				check.setAttribute("aria-label", "Enable " + tool.name + " for " + profile.name);
+				check.disabled = true;
+				checks.set(profile.id, check);
+				cell.append(check);
+			} else {
+				const dash = document.createElement("span");
+				dash.setAttribute("aria-label", "Unavailable in " + profile.name);
+				dash.textContent = "—";
+				cell.append(dash);
+			}
+			row.append(cell);
+		}
+		fields.set(tool.name, { field, checks });
+		list.append(row);
 	}
 
 	function setStatus(text, error = false) {
@@ -36,72 +78,101 @@
 		status.toggleAttribute("data-error", error);
 	}
 
+	function readFields() {
+		const toolDescriptions = {};
+		const toolAvailability = Object.fromEntries(profiles.map(profile => [profile.id, {}]));
+		for (const [name, { field, checks }] of fields) {
+			toolDescriptions[name] = field.value;
+			for (const [id, check] of checks) toolAvailability[id][name] = check.checked;
+		}
+		return { toolDescriptions, toolAvailability, maxToolCalls: maxToolCalls.valueAsNumber };
+	}
+
 	function editedSettings() {
-		const descriptions = Object.fromEntries([...fields].filter(([name, field]) => field.value !== baseline[name])
-			.map(([name, field]) => [name, field.value]));
 		const changes = {};
+		if (!baseline) return changes;
+		const current = readFields();
+		const diff = (next, previous) => Object.fromEntries(Object.entries(next).filter(([name, value]) => value !== previous[name]));
+		const descriptions = diff(current.toolDescriptions, baseline.toolDescriptions);
+		const availability = Object.fromEntries(profiles.map(({ id }) =>
+			[id, diff(current.toolAvailability[id], baseline.toolAvailability[id])])
+			.filter(([, flags]) => Object.keys(flags).length));
 		if (Object.keys(descriptions).length) changes.toolDescriptions = descriptions;
-		if (maxToolCalls.valueAsNumber !== baselineLimit) changes.maxToolCalls = maxToolCalls.valueAsNumber;
+		if (Object.keys(availability).length) changes.toolAvailability = availability;
+		if (current.maxToolCalls !== baseline.maxToolCalls) changes.maxToolCalls = current.maxToolCalls;
 		return changes;
 	}
 
 	function updateControls() {
-		save.disabled = !loaded || saving || !Object.keys(editedSettings()).length;
+		const locked = demo || !baseline || saving;
+		save.disabled = locked || !Object.keys(editedSettings()).length;
 		form.setAttribute("aria-busy", String(saving));
-		for (const field of fields.values()) field.readOnly = !loaded || saving;
-		maxToolCalls.readOnly = !loaded || saving;
+		maxToolCalls.readOnly = locked;
+		for (const { field, checks } of fields.values()) {
+			field.readOnly = locked;
+			for (const check of checks.values()) check.disabled = locked;
+		}
 	}
 
 	function showSettings(settings) {
-		baseline = {};
-		for (const [name, field] of fields) {
+		for (const [name, { field, checks }] of fields) {
 			field.value = settings.toolDescriptions[name] ?? field.defaultValue;
-			baseline[name] = field.value;
+			for (const profile of profiles) {
+				const check = checks.get(profile.id);
+				if (check) check.checked = agentToolEnabled(savedProfiles[profile.id] ?? profile, name, settings);
+			}
 		}
-		baselineLimit = settings.maxToolCalls;
-		maxToolCalls.value = baselineLimit;
-		loaded = true;
+		maxToolCalls.value = settings.maxToolCalls;
+		baseline = readFields();
 		updateControls();
 	}
 
 	async function refreshSettings() {
-		if (saving || (loaded && Object.keys(editedSettings()).length)) return;
+		if (saving || Object.keys(editedSettings()).length) return;
 		const request = ++readRequest;
 		try {
-			const settings = await readAgentSettings();
+			const [settings, codingProfiles] = await Promise.all([readAgentSettings(store), readAgentProfiles(store)]);
 			if (request !== readRequest || saving) return;
+			savedProfiles = codingProfiles;
 			showSettings(settings);
-			setStatus(`${fields.size} tools available.`);
+			setStatus(fields.size + " tool definitions.");
 		} catch (error) {
-			if (request === readRequest) setStatus(`Could not load settings: ${error.message || error}`, true);
+			if (request === readRequest) setStatus("Could not load settings. " + (error.message || error), true);
 		}
 	}
 
 	form.addEventListener("input", () => {
 		readRequest += 1;
 		updateControls();
-		setStatus(Object.keys(editedSettings()).length ? "Unsaved changes." : `${fields.size} tools available.`);
+		setStatus(Object.keys(editedSettings()).length ? "Unsaved changes." : fields.size + " tool definitions.");
 	});
-	form.addEventListener("submit", async (event) => {
+	form.addEventListener("submit", async event => {
 		event.preventDefault();
-		if (!loaded || saving) return;
-		const changes = editedSettings();
-		if (!Object.keys(changes).length) return;
+		if (demo || !baseline || saving) return;
 		saving = true;
 		readRequest += 1;
 		updateControls();
 		setStatus("Saving settings…");
 		try {
-			showSettings(await writeAgentSettings(changes, { toolDescriptions: baseline, maxToolCalls: baselineLimit }));
-			setStatus("Settings saved. New chat replies will use them.");
+			const settings = await writeAgentSettings(editedSettings(), baseline, store);
+			savedProfiles = await readAgentProfiles(store);
+			showSettings(settings);
+			setStatus("Settings saved. New replies will use them.");
 		} catch (error) {
-			setStatus(`Could not save settings: ${error.message || error}`, true);
+			setStatus("Could not save settings. " + (error.message || error), true);
 		} finally {
 			saving = false;
 			updateControls();
 		}
 	});
-	window.addEventListener("focus", refreshSettings);
-	document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSettings(); });
-	refreshSettings();
-})();
+	if (demo) {
+		showSettings(agentSettings({}));
+		setStatus("Create the app to change its tool settings.");
+	} else {
+		window.addEventListener("focus", refreshSettings);
+		document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSettings(); });
+		void refreshSettings();
+	}
+}
+
+if (document.getElementById("agent-tools-form") && !document.body.dataset.toolProfile) mountToolSettings();

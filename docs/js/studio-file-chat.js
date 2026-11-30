@@ -39,17 +39,20 @@ globalThis.StudioFileChat = class StudioFileChat {
 		return base + "\n\n" + location + "\n" + part;
 	}
 
-	static async run({ client, config, path, source, instruction, template, selection, markedTemplate, maxToolCalls, signal, onStatus }) {
+	static async run({ client, config, path, source, instruction, template, selection, markedTemplate,
+		profile = resolveAgentProfile(), toolSettings, signal, onStatus }) {
 		// All rounds see their own writes. The editor alone commits the final text against the saved version.
 		let text = source;
+		const enabledTools = agentEnabledTools(profile, toolSettings, "file");
 		const registry = WorkstationToolRegistry.forFile(path, {
 			getasync: () => text,
 			put: (_, content) => { text = content; },
 			editFile: (_, edits) => { text = VirtualFileSystem.applyTextEdits(text, edits); }
-		});
+		}, enabledTools);
 		const output = [];
 		await runAgent({
-			client, registry, config, maxToolCalls, signal, allowEmptyReply: true, onStatus,
+			client, registry, config, maxToolCalls: toolSettings.maxToolCalls, signal, allowEmptyReply: true, onStatus,
+			tools: registry.listTools(toolSettings.toolDescriptions),
 			messages: [
 				{ role: "system", content: this.systemPrompt(template, path, selection, markedTemplate) },
 				{ role: "user", content: instruction }

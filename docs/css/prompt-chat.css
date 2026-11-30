@@ -36,6 +36,8 @@
 	font-weight: 650;
 }
 
+.prompt-chat-profile { color: var(--color-muted); font-weight: 500; }
+
 .prompt-chat-close {
 	padding: 0.1rem 0.45rem;
 	border: 0;

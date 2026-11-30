@@ -10,7 +10,9 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
 		<link rel="stylesheet" href="css/tools.css" />
+		<script defer src="js/context-help.js"></script>
 		<script defer src="js/quest-journal.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/workspace-config-store.js"></script>
@@ -24,28 +26,60 @@
 	<body id="tools-page">
 		<iframe id="site-menu" title="Pages" src="navigation.html#tools"></iframe>
 		<header>
-			<h1>Tools</h1>
-			<p>Edit tool descriptions and set how many tools an agent can call per reply.</p>
+			<div class="with-info">
+				<h1>Tools</h1>
+				<button class="info-button" type="button" interestfor="agent-tools-guide" aria-label="About tools and chat profiles"><span aria-hidden="true">ⓘ</span></button>
+			</div>
+			<div id="agent-tools-guide" class="info-panel" popover="hint" role="region" aria-labelledby="agent-tools-guide-title">
+				<strong id="agent-tools-guide-title">How tool settings work</strong>
+				<p>Choose which tools each chat profile can use, edit the descriptions sent to the model, and set a call limit per reply.</p>
+				<p>In Coding Agent, choose <b>Chat</b> for general questions, <b>Planner</b> to read and review project files, or <b>Builder</b> to edit files and run code.</p>
+				<p>Basic Chat uses Chat. Workbench Chat, Linux Terminal chat, Code Studio file chat, and Table Chat use Builder. Each chat offers the tools it supports.</p>
+				<p>New Chat apps copy these tool selections when you create them. You can manage the copied settings on the app’s Tools page.</p>
+			</div>
+			<p>Configure the tools available to Chat and Coding Agent.</p>
 		</header>
 		<div id="layout">
 			<main>
-				<section aria-labelledby="agent-tools-title">
-					<h2 id="agent-tools-title">Tool settings</h2>
-					<p id="agent-tools-help">Save your changes to use them in new chat replies.</p>
-					<form id="agent-tools-form" aria-describedby="agent-tools-help">
-						<div id="agent-tools-toolbar">
-							<p id="agent-tools-status" data-vfs-open-status role="status">Loading tools…</p>
-							<button id="agent-tools-save" type="submit" disabled>Save settings</button>
-						</div>
+				<!-- shared tool settings -->
+				<form id="agent-tools-form" aria-label="Tool settings">
+					<div id="agent-call-limit-heading" class="with-info">
 						<label for="agent-max-tool-calls">Maximum tool calls per reply</label>
-						<input id="agent-max-tool-calls" name="maxToolCalls" type="number" min="1" step="1"
-							max="9007199254740991" required readonly aria-describedby="agent-call-limit-help" />
-						<p id="agent-call-limit-help">Total across all tools for one reply, including calls requested
-							together. The agent can still give a final answer after reaching this limit. Default: 100.</p>
-						<h3>Tool descriptions</h3>
-						<div id="agent-tool-list"></div>
-					</form>
-				</section>
+						<button class="info-button" type="button" interestfor="agent-call-limit-guide" aria-label="How the tool call limit works"><span aria-hidden="true">ⓘ</span></button>
+					</div>
+					<div id="agent-call-limit-guide" class="info-panel" popover="hint" role="region" aria-labelledby="agent-call-limit-guide-title">
+						<strong id="agent-call-limit-guide-title">How are calls counted?</strong>
+						<p id="agent-call-limit-help">The default is 100 calls per reply. Every call counts, including calls requested together. At the limit, the model can still give a final answer.</p>
+					</div>
+					<input id="agent-max-tool-calls" name="maxToolCalls" type="number" min="1" step="1"
+						max="9007199254740991" required readonly aria-describedby="agent-call-limit-help" />
+					<div class="with-info">
+						<h2 id="agent-tool-definitions">Tool definitions</h2>
+						<button class="info-button" type="button" interestfor="agent-tool-definitions-guide" aria-label="How tool definitions are used"><span aria-hidden="true">ⓘ</span></button>
+					</div>
+					<div id="agent-tool-definitions-guide" class="info-panel" popover="hint" role="region" aria-labelledby="agent-tool-definitions-guide-title">
+						<strong id="agent-tool-definitions-guide-title">What does the model see?</strong>
+						<p>Use the checkboxes to set which tools each profile can use. A dash marks a tool outside the profile’s scope.</p>
+						<p>The model receives the enabled tools for its current profile, with their names, saved descriptions, and argument formats. Edit a description to guide when and how it uses that tool.</p>
+						<p>Some tools also need a runtime or your approval. For example, a browser click needs a shared tab and your approval in Browser Connector.</p>
+						<p>Choose <b>Save settings</b> to apply your changes to new replies.</p>
+					</div>
+					<table class="agent-tool-table" role="table" aria-labelledby="agent-tool-definitions">
+						<thead role="rowgroup">
+							<tr role="row">
+								<td id="agent-tools-actions" role="cell" colspan="2">
+									<div id="agent-tools-toolbar">
+										<p id="agent-tools-status" data-vfs-open-status role="status">Loading tools…</p>
+										<button id="agent-tools-save" type="submit" disabled>Save settings</button>
+									</div>
+								</td>
+							</tr>
+							<tr id="agent-tool-columns" role="row"><th role="columnheader" scope="col">Tool</th><th role="columnheader" scope="col">Description</th></tr>
+						</thead>
+						<tbody id="agent-tool-list" role="rowgroup"></tbody>
+					</table>
+				</form>
+				<!-- shared tool settings -->
 			</main>
 		</div>
 	</body>

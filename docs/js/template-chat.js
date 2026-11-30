@@ -4,6 +4,7 @@
 (() => {
 	const demo = document.body.hasAttribute('data-chat-demo');
 	const configPanel = document.getElementById('chat-model-settings');
+	const toolsPanel = document.getElementById('agent-tools-form');
 	const get = id => document.getElementById(id);
 	const appId = document.body.dataset.appId;
 	const client = llmClient.create();
@@ -15,13 +16,14 @@
 		const keyStore = llmClient.createSessionKeyStore(appId ?? new URL('./', document.baseURI).pathname);
 		const apiKey = bridge ? (host, value) => value === undefined
 			? bridge('readApiKey', [host]) : bridge('writeApiKey', [host, value]) : keyStore;
+		let storage, path;
 		if (projectFiles) {
 			async function readFile(path) {
 				try { return await projectFiles.readFile(path); }
 				catch (error) { if (error.code !== 'ENOENT') throw error; return null; }
 			}
 			// Adapt the preview's versioned file API to the same settings store used by standalone apps.
-			const fileStore = {
+			storage = {
 				async getasync(path) {
 					const file = await readFile(path);
 					if (!file) throw 'Key not found';
@@ -43,13 +45,26 @@
 					}
 				}
 			};
-			const { read, write } = llmClient.createConfigStore(fileStore, settingsPath);
-			return { readConfig: read, writeConfig: write, apiKey };
+			path = settingsPath;
+		} else {
+			storage = await window.vfsReady;
+			if (!/^\w[\w-]*$/.test(appId ?? '') || !storage) throw new Error('The app could not open its shared file storage.');
+			path = '/.webstation/apps/' + appId + '/' + settingsPath;
 		}
-		const vfs = await window.vfsReady;
-		if (!/^\w[\w-]*$/.test(appId ?? '') || !vfs) throw new Error('The app could not open its shared file storage.');
-		const { read, write } = llmClient.createConfigStore(vfs, '/.webstation/apps/' + appId + '/' + settingsPath);
-		return { readConfig: read, writeConfig: write, apiKey };
+		const settingsStore = new WorkspaceConfigStore(storage, path);
+		await seedChatToolSettings(settingsStore, 'chat');
+		const { read, write } = llmClient.createConfigStore(storage, path);
+		return { readConfig: read, writeConfig: write, apiKey, settingsStore };
+	}
+
+	async function configureTools() {
+		const workbench = document.body.hasAttribute('data-chat-workspace');
+		let store;
+		if (!demo) {
+			store = workbench
+				? new WorkspaceConfigStore(await susiChatApp.open(appId).ready) : (await openBasicChat()).settingsStore;
+		}
+		mountToolSettings({ store, demo, profileId: document.body.dataset.toolProfile, toolScope: workbench ? 'coding' : 'basic' });
 	}
 
 	async function configure() {
@@ -118,15 +133,25 @@
 							messages.push({ role: 'user', content: item.prompt }, ...item.messages);
 						}
 					}
-					const { message, finishReason } = await client.streamChat({
-						...inference, apiKey, signal, messages, onToken, onRestart,
+					const events = { signal, messages, onToken, onRestart,
 						onStatus: stage => report(status, stage),
 						onProgress(state) {
 							updateDownloadHelp(state);
 							if (state.message) report(status, state.message);
 							if (state.ready) report(modelStatus, [state.label, state.fallbackReason].filter(Boolean).join(' · '));
 						}
-					});
+					};
+					const config = await workspace.settingsStore.read();
+					const toolSettings = agentSettings(config);
+					const registry = new WorkstationToolRegistry({ enabledTools: agentEnabledTools(agentProfiles(config).chat, toolSettings, 'basic') });
+					const tools = registry.listTools(toolSettings.toolDescriptions);
+					if (tools.length) {
+						await runAgent({ ...events, registry, tools, config: settings,
+							client: usesKey ? llmClient.create({ readApiKey: () => apiKey }) : client,
+							maxToolCalls: toolSettings.maxToolCalls, onMessage });
+						return;
+					}
+					const { message, finishReason } = await client.streamChat({ ...inference, apiKey, ...events });
 					if (!message.content?.trim()) throw new Error('The model returned no text.');
 					await onMessage({ role: 'assistant', content: message.content }, [], finishReason);
 				} catch (error) {
@@ -210,9 +235,9 @@
 		});
 	}
 
-	(configPanel ? configure() : chat()).catch(error => {
+	(toolsPanel ? configureTools() : configPanel ? configure() : chat()).catch(error => {
 		if (error?.name === 'AbortError') return;
-		const status = configPanel ? get('chat-model-settings-status') : get('chat-model-status');
+		const status = toolsPanel ? get('agent-tools-status') : configPanel ? get('chat-model-settings-status') : get('chat-model-status');
 		report(status, 'Could not load settings. ' + (error.message || error), true);
 	});
 })();

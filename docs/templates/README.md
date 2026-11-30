@@ -28,6 +28,8 @@ Choose the **Chat** purpose to preselect **Basic Chat**. The library can also be
 under **Bring your tools**, alongside other libraries. Basic Chat and Workbench Chat use the same session and renderer
 as Coding Agent. Both support streamed Markdown, highlighted code, SVG and Mermaid previews, and source copy.
 Basic Chat keeps the conversation in the open page and has a separate **Configuration** page.
+Basic Chat uses the **Chat** profile for date and time, calculations, and web fetches. Set their availability in **Tool Definitions**.
+Each generated app starts with the tool selections from Builder at creation time and saves its own edits.
 Choose a WebGPU model and WASM fallback, or enter an OpenAI-compatible API host and select or type a model ID.
 Configuration uses the same chat model panel as SUSI Builder, including Ollama setup, a test prompt, a system prompt,
 thinking controls, and the request idle timeout. The Create App preview uses sample replies.
@@ -49,6 +51,7 @@ Edit the selected design stylesheet under `css/` to theme both the starter and t
 
 The workbench initially opens the empty `/Projects/` folder. Start right there or create a subfolder for a separate
 project and conversation. Folders can hold any files, including scripts or notes.
+The workbench uses the fixed **Builder** profile. Open **Tool Definitions** from the profile information to adjust its tools.
 
 To reuse it in another app, copy the scripts and local assets referenced by the generated Chat page. Keep their order
 and load `js/susi-chat.js` with `data-vfs-standalone`. Call `susiChatApp.mount({ appId, modelHref, container })`

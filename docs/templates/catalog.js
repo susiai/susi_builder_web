@@ -46,7 +46,7 @@ globalThis.templateCatalog = {
       { "source": "docs/js/vendor/onnxruntime-ThirdPartyNotices.txt", "path": "js/vendor/onnxruntime-ThirdPartyNotices.txt" }
     ],
     "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/llm-local.js"],
-    "bytes": 1218286
+    "bytes": 1219563
   },
   "chatCoreAssets": {
     "files": [
@@ -65,6 +65,20 @@ globalThis.templateCatalog = {
       "js/conversation-store.js", "js/chat-session.js", "js/chat-renderer.js"],
     "styles": ["css/chat-renderer.css"],
     "bytes": 6028080
+  },
+  "chatToolAssets": {
+    "files": [
+      {"source": "docs/js/tool-registry.js", "path": "js/tool-registry.js", "rawScript": true},
+      {"source": "docs/js/workstation-tools.js", "path": "js/workstation-tools.js", "rawScript": true},
+      {"source": "docs/js/agent-settings.js", "path": "js/agent-settings.js", "rawScript": true},
+      {"source": "docs/js/agent-runtime.js", "path": "js/agent-runtime.js", "rawScript": true},
+      {"source": "docs/js/webfetch.js", "path": "js/webfetch.js", "rawScript": true},
+      {"source": "docs/js/tool-settings.js", "path": "js/tool-settings.js", "rawScript": true},
+      {"source": "docs/css/tools.css", "path": "css/tools.css"}
+    ],
+    "scripts": ["js/tool-registry.js", "js/workstation-tools.js", "js/agent-settings.js", "js/agent-runtime.js",
+      "js/webfetch.js", "js/chat-tool-defaults.js"],
+    "bytes": 75277
   },
   "designs": [
     {
@@ -602,14 +616,9 @@ globalThis.templateCatalog = {
         {"source": "docs/js/python-runner.js", "path": "js/chat-workbench/python-runner.js", "rawScript": true},
         {"source": "docs/js/javascript-runner.js", "path": "js/chat-workbench/javascript-runner.js", "rawScript": true},
         {"source": "docs/js/browser-client.js", "path": "js/chat-workbench/browser-client.js", "rawScript": true},
-        {"source": "docs/js/tool-registry.js", "path": "js/chat-workbench/tool-registry.js", "rawScript": true},
-        {"source": "docs/js/workstation-tools.js", "path": "js/chat-workbench/workstation-tools.js", "rawScript": true},
-        {"source": "docs/js/agent-settings.js", "path": "js/chat-workbench/agent-settings.js", "rawScript": true},
-        {"source": "docs/js/agent-runtime.js", "path": "js/chat-workbench/agent-runtime.js", "rawScript": true},
         {"source": "docs/js/workstation-state.js", "path": "js/chat-workbench/workstation-state.js", "rawScript": true},
         {"source": "docs/js/skills.js", "path": "js/chat-workbench/skills.js", "rawScript": true},
         {"source": "docs/js/file-search.js", "path": "js/chat-workbench/file-search.js", "rawScript": true},
-        {"source": "docs/js/webfetch.js", "path": "js/chat-workbench/webfetch.js", "rawScript": true},
         {"source": "docs/js/llm.js", "path": "js/chat-workbench/llm.js", "rawScript": true},
         {"source": "docs/js/page-settings.js", "path": "js/chat-workbench/page-settings.js", "rawScript": true},
         {"source": "docs/js/mcp.js", "path": "js/chat-workbench/mcp.js", "rawScript": true},
@@ -658,15 +667,10 @@ globalThis.templateCatalog = {
         "js/chat-workbench/python-runner.js",
         "js/chat-workbench/javascript-runner.js",
         "js/chat-workbench/browser-client.js",
-        "js/chat-workbench/tool-registry.js",
-        "js/chat-workbench/workstation-tools.js",
-        "js/chat-workbench/agent-settings.js",
-        "js/chat-workbench/agent-runtime.js",
         "js/chat-workbench/workstation-state.js",
         "js/chat-workbench/skills.js",
         "js/chat-workbench/re2js-1.3.3.min.js",
         "js/chat-workbench/file-search.js",
-        "js/chat-workbench/webfetch.js",
         "js/chat-workbench/llm.js",
         "js/chat-workbench/page-settings.js",
         "js/chat-workbench/mcp.js",
@@ -683,7 +687,7 @@ globalThis.templateCatalog = {
       ],
       "scripts": [],
       "styles": [],
-      "bytes": 9963708
+      "bytes": 9907878
     }
   ],
   "purposes": [

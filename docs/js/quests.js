@@ -36,7 +36,7 @@
 		operator: { title: "Give the Agent the Controls", medal: "Mission Control", steps: [
 			step("browser", "practice", "#browser-practice-start", "Choose Open practice tab. Keep Browser Connector open for approvals."),
 			step("browser-lab", "shared", "#lab-permission", "In the practice tab, choose Read and request actions, then Share with SUSI Builder."),
-			step("chat", "requested", "#chat-input", "In the connected Chat, select a project and the Browser operator profile. Ask it to mark the mobile navigation check as complete.", { profile: "browser", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
+			step("chat", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask Builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
 			step("browser", "approved", "#browser-pending", "Return to the original Browser Connector tab. Review the Mark complete request and choose Approve once. The practice tab will mark the item complete. If the request expires or you deny it, ask Chat to try again.")
 		]},
 		ship: { title: "Ship It", medal: "Launch Captain", steps: [
@@ -50,7 +50,7 @@
 		crew: { title: "Teach the Crew", medal: "Guild Mentor", steps: [
 			step("skill_library", "skill-preview", "#skill-list", "Select accessibility-review.md and read its preview. If it is missing, choose Add default skills."),
 			step("skill_library", "skill-enabled", 'input[data-skill="accessibility-review.md"]', "Check the box beside accessibility-review.md so Chat can find this skill."),
-			step("chat", "reviewed", "#chat-input", "Select a project and the Reviewer profile. Ask Chat to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "reviewer", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
+			step("chat", "reviewed", "#chat-input", "Select a project and the Planner profile. Ask Planner to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "planner", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
 		]},
 		undo: { title: "The Undo Button", medal: "Time Tinkerer", steps: [
 			chooseApp, step("code-studio", "selected", "#studio-editor", "Select a passage of text in the saved index.html, then open File chat. Look for Selection included."),

@@ -248,7 +248,7 @@
 			if (request !== previewRequest) return;
 			if (project.settings.libraries.some(id => id === 'chat' || id === 'chat-workbench')) {
 				for (const entry of project.entries) {
-					if (['index.html', 'config.html', 'agent-chat.html', 'agent-chat-config.html'].includes(entry.path)) {
+					if (['index.html', 'config.html', 'tools.html', 'agent-chat.html', 'agent-chat-config.html', 'agent-tools.html'].includes(entry.path)) {
 						entry.value = entry.value.replace('<body ', '<body data-chat-demo ');
 					}
 				}

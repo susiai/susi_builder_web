@@ -11,6 +11,8 @@
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/prompt-chat.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/table.css" />
 		<script defer src="js/quest-journal.js"></script>
 		<script defer src="js/script-loader.js"></script>
@@ -113,8 +115,14 @@
 				</div>
 				<section id="sheet-charts" aria-label="Worksheet charts" hidden></section>
 				<form id="table-chat" class="prompt-chat" aria-label="Table chat" hidden>
-					<label for="table-chat-prompt"><span aria-hidden="true">✦</span> Table chat <small id="table-chat-scope"></small></label>
+					<div class="with-info">
+						<label for="table-chat-prompt"><span aria-hidden="true">✦</span> Table chat <small class="prompt-chat-profile">Builder</small> <small id="table-chat-scope"></small></label>
+						<button type="button" class="info-button" interestfor="table-chat-profile" aria-label="About the Builder profile"><span aria-hidden="true">ⓘ</span></button>
+					</div>
 					<button id="table-chat-close" class="prompt-chat-close" type="button" aria-label="Close table chat">×</button>
+					<div id="table-chat-profile" class="info-panel" popover="hint" role="region" aria-label="Builder profile">
+						<p>Table Chat uses the <b>Builder</b> profile’s table tools. Change their availability in <a href="tools.html">Tool Definitions</a>. You review proposed changes before applying them.</p>
+					</div>
 					<textarea id="table-chat-prompt" class="prompt-chat-input" rows="2" aria-describedby="table-chat-scope"
 						placeholder="Ask a question or describe a cell edit…" required></textarea>
 					<div class="prompt-chat-actions">

@@ -12,9 +12,13 @@ const susiChatApp = (() => {
 		}
 		const bridge = window.susi?.workspace;
 		const original = window.vfsReady;
-		const ready = bridge ? Promise.resolve(createChatWorkspace(bridge)) : Promise.resolve(original).then(vfs => {
+		const scoped = bridge ? Promise.resolve(createChatWorkspace(bridge)) : Promise.resolve(original).then(vfs => {
 			if (!vfs) throw new Error("The app's workspace storage is unavailable.");
 			return createChatWorkspace(createChatWorkspaceAccess(vfs, "/.webstation/apps/" + appId + "/chat/"));
+		});
+		const ready = scoped.then(async vfs => {
+			await seedChatToolSettings(new WorkspaceConfigStore(vfs), "builder");
+			return vfs;
 		});
 		window.vfsReady = ready;
 		const apiKey = bridge ? (host, value) => value === undefined
@@ -23,16 +27,16 @@ const susiChatApp = (() => {
 		return workspace = { appId, ready, apiKey, readConfig: readLLMConfig, writeConfig: writeLLMConfig };
 	}
 
-	async function mount({ appId, modelHref = "agent-chat-config.html", container = document.body } = {}) {
+	async function mount({ appId, modelHref = "agent-chat-config.html", toolsHref = "agent-tools.html", container = document.body } = {}) {
 		const projectsRoot = "/Projects/";
 		if (document.body.hasAttribute("data-chat-demo")) {
-			mountCodingAgent({ demo: true, modelHref, container, projectsRoot });
+			mountCodingAgent({ demo: true, modelHref, toolsHref, fixedBuilder: true, container, projectsRoot });
 			return;
 		}
 		const { ready, apiKey } = open(appId);
 		const vfs = await ready;
 		await vfs.mkdir(projectsRoot);
-		mountCodingAgent({ conversationStore: ConversationStore.forProject(vfs), modelHref, container, projectsRoot, readApiKey: apiKey,
+		mountCodingAgent({ conversationStore: ConversationStore.forProject(vfs), modelHref, toolsHref, fixedBuilder: true, container, projectsRoot, readApiKey: apiKey,
 			allowBrowser: !window.susi?.workspace, showProjectPreview: false });
 	}
 

@@ -45,7 +45,8 @@ function assertChatPage(files, page, entry) {
 }
 
 test("Basic and Workbench Chat share one copy of the renderer and session in an export", async () => {
-	const options = { name: "Shared Chat", purpose: "chat", libraries: ["chat", "chat-workbench"] };
+	const options = { name: "Shared Chat", purpose: "chat", libraries: ["chat", "chat-workbench"],
+		toolAvailability: { chat: { calculator: true }, builder: { run_python: false } } };
 	const [local, hosted] = await Promise.all([build("file:", options), build("https:", options)]);
 	assert.equal(local.size, hosted.size);
 	for (const [name, value] of local) {
@@ -56,6 +57,18 @@ test("Basic and Workbench Chat share one copy of the renderer and session in an 
 	assert.doesNotMatch(local.get("index.html"), /src="js\/susi-chat.js"/);
 	assert.doesNotMatch(local.get("js/susi-chat.js"), /class ChatSession|const ChatRenderer =/);
 	assert.match(local.get("js/susi-chat.js"), /function mountCodingAgent\(/);
+	assert.match(local.get("index.html"), /Profile · Chat/);
+	assert.match(local.get("tools.html"), /data-tool-profile="chat"/);
+	assert.match(local.get("agent-tools.html"), /data-tool-profile="builder"/);
+	for (const page of ["tools.html", "agent-tools.html"]) {
+		const html = local.get(page);
+		assert.match(html, /href="css\/context-help.css"/);
+		assert.match(html, /src="js\/context-help.js"/);
+		for (const guide of ["agent-call-limit-guide", "agent-tool-definitions-guide"]) {
+			assert.ok(html.includes(`interestfor="${guide}"`) && html.includes(`id="${guide}"`), page + " " + guide);
+		}
+	}
+	assert.match(local.get("js/chat-tool-defaults.js"), /"chat":\{"calculator":true\},"builder":\{"run_python":false\}/);
 	for (const page of ["config.html", "agent-chat-config.html"]) {
 		assert.match(local.get(page), /src="js\/chat-model-settings.js"/);
 		assert.doesNotMatch(local.get(page), /src="js\/chat-renderer.js"/);

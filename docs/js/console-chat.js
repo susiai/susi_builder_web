@@ -9,24 +9,29 @@ class ConsoleChat {
     this.#markdown = markdown;
   }
 
-  async suggest(config, instruction, { signal, onStatus, runLinux }) {
+  async suggest(config, instruction, { signal, onStatus, runBash }) {
     const directory = "The user is in an interactive Debian Bash session. The SUSI workspace is mounted at /home/user/susi and SUSI /bin at /home/user/.local/bin.";
     const formatting = "Always put code and shell commands in Markdown code blocks fenced with triple backticks, " +
       "including single-line commands. Put the opening and closing fences on their own lines. " +
       "For Bash commands omit the shell prompt.";
-    const execution = runLinux && "Use run_linux when the user asks you to execute a task. Each command starts in ~/susi on the running terminal's Debian system. Its workspace files and Linux system changes persist.";
+    let settings, registry, tools;
+    if (runBash) {
+      await loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js");
+      const workspace = await new WorkspaceConfigStore(await window.vfsReady).read();
+      settings = agentSettings(workspace);
+      const { builder } = agentProfiles(workspace);
+      registry = new WorkstationToolRegistry({ runBash, enabledTools: agentEnabledTools(builder, settings, "terminal") });
+      tools = registry.listTools(settings.toolDescriptions);
+    }
+    const execution = tools?.length && "Use run_bash when the user asks you to execute a task.";
     const messages = [
       { role: "system", content: [config.systemprompt, directory, execution, formatting].filter(Boolean).join("\n\n") },
       { role: "user", content: instruction }
     ];
     let message;
-    if (runLinux) {
-      await loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js");
-      const settings = await readAgentSettings();
-      const registry = new WorkstationToolRegistry({ runLinux });
-      const tools = registry.listTools(settings.toolDescriptions).filter(tool => tool.function.name === "run_linux");
+    if (tools?.length) {
       message = await runAgent({ client: this.#client, registry, config, messages, tools, signal,
-        maxToolCalls: settings.maxToolCalls, onStatus, onToolStart: () => onStatus?.("Running Linux command…") });
+        maxToolCalls: settings.maxToolCalls, onStatus, onToolStart: () => onStatus?.("Running Bash command…") });
     } else {
       const { options } = this.#client.selectModel(config);
       ({ message } = await this.#client.completeChat({ ...options, signal, onStatus, messages }));
@@ -48,12 +53,12 @@ class ConsoleChat {
   }
 }
 
-function mountConsoleChat({ terminal, output, runLinux }) {
+function mountConsoleChat({ terminal, output, runBash }) {
   const form = document.getElementById("console-chat");
   const toggle = document.getElementById("console-chat-toggle");
   const prompt = document.getElementById("console-chat-prompt");
   const submit = form.querySelector('[type="submit"]');
-  const close = form.querySelector('[type="button"]');
+  const close = form.querySelector(".prompt-chat-close");
   const status = form.querySelector('[role="status"]');
   const result = document.getElementById("console-chat-result");
   const resultOutput = result.querySelector(".prompt-chat-output");
@@ -136,7 +141,7 @@ function mountConsoleChat({ terminal, output, runLinux }) {
     event.preventDefault();
     const instruction = prompt.value.trim();
     if (!ready || request || form.hidden || !instruction) return;
-    const runner = execute?.checked ? runLinux : undefined;
+    const runner = execute?.checked ? runBash : undefined;
     const controller = request = new AbortController();
     const { signal } = controller;
     update();
@@ -148,7 +153,7 @@ function mountConsoleChat({ terminal, output, runLinux }) {
       markdown ??= window.markdownit({ html: false }).disable("image");
       const chat = new ConsoleChat(llmClient.create({ readApiKey: readLLMApiKey }), markdown);
       const reply = await chat.suggest(config, instruction, {
-        signal, runLinux: runner,
+        signal, runBash: runner,
         onStatus: text => { if (!signal.aborted) setStatus(text); }
       });
       signal.throwIfAborted();

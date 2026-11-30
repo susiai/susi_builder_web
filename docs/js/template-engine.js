@@ -2,7 +2,7 @@
 
 const templateEngine = (() => {
 	const siteRoot = new URL('../', document.currentScript.src);
-	const { chatModelAssets, chatCoreAssets } = templateCatalog;
+	const { chatModelAssets, chatCoreAssets, chatToolAssets } = templateCatalog;
 	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.notebookAssets, templateCatalog.kanbanAssets];
 	const byId = (items, id, label) => {
 		const item = items.find(item => item.id === id);
@@ -29,7 +29,7 @@ const templateEngine = (() => {
 		const chat = selected.has('chat') || selected.has('chat-workbench');
 		if (chat) selected.add('zip'); // Ship the VFS codec for offline use. The VFS loads it on demand.
 		const libraries = templateCatalog.libraries.filter(item => selected.has(item.id));
-		return chat ? [chatModelAssets, chatCoreAssets, ...libraries] : libraries;
+		return chat ? [chatModelAssets, chatCoreAssets, chatToolAssets, ...libraries] : libraries;
 	}
 
 	function projectPackages(settings) {
@@ -182,19 +182,27 @@ const templateEngine = (() => {
 		const withChat = settings.libraries.includes('chat');
 		const workbench = libraries.find(library => library.id === 'chat-workbench');
 		const workbenchHome = Boolean(workbench && libraries.length === 1 && !settings.blocks.length && purpose.id === 'chat');
-		let modelSettings, chatIntro;
+		let modelSettings, chatIntro, toolSettings;
 		if (withChat || workbench) {
-			[modelSettings, chatIntro] = await Promise.all([
-				loadChatModelSettings(reader), loadSharedHTML('coding_agent.html', 'chat intro', reader)
+			[modelSettings, chatIntro, toolSettings] = await Promise.all([
+				loadChatModelSettings(reader), loadSharedHTML('coding_agent.html', 'chat intro', reader),
+				loadSharedHTML('tools.html', 'tool settings', reader)
 			]);
 			settings.appId = newVfsGeneration();
+			const profiles = [...(withChat ? ['chat'] : []), ...(workbench ? ['builder'] : [])];
+			const defaults = Object.fromEntries(profiles.map(id => [id, Object.fromEntries(
+				Object.entries(options.toolAvailability?.[id] ?? {}).filter(([, value]) => typeof value === 'boolean'))]));
+			files.set('js/chat-tool-defaults.js', 'const chatToolDefaults = ' + JSON.stringify(defaults) + ';\n');
 		}
 		const basicIntro = withChat && chatIntro.split('<!-- workbench-only help -->', 1)[0].trimEnd()
 			.replace('href="models.html"', 'href="config.html"');
 		const workbenchIntro = workbench && chatIntro.replace('href="models.html"', 'href="agent-chat-config.html"');
 		const pageAssets = packages.filter(item => item.blocks);
 		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, basicIntro || workbenchIntro, files.get('kanban.json')));
-		if (withChat) files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
+		if (withChat) {
+			files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
+			files.set('tools.html', makeTemplateTools(settings, design, toolSettings, 'chat', 'index.html'));
+		}
 		if (workbench) {
 			const destination = withChat ? 'agent-chat.html' : 'index.html';
 			const bundle = workbench.bundle.map(path => {
@@ -210,6 +218,7 @@ const templateEngine = (() => {
 			if (workbenchHome || withChat) files.set(destination, makeTemplateWorkbench(settings, design, withChat, workbenchIntro));
 			const returnTo = workbenchHome || withChat ? destination : 'index.html#workbench-panel';
 			files.set('agent-chat-config.html', makeTemplateChatConfig(settings, design, modelSettings, returnTo));
+			files.set('agent-tools.html', makeTemplateTools(settings, design, toolSettings, 'builder', returnTo));
 			files.set('Projects/', '');
 		}
 		const ace = libraries.find(library => library.id === 'ace');
@@ -260,6 +269,20 @@ const templateEngine = (() => {
 	}
 
 	async function create(vfs, options, reader) {
+		const libraries = options.libraries ?? byId(templateCatalog.purposes, options.purpose || 'dashboard', 'purpose').libraries;
+		if (Array.isArray(libraries) && libraries.some(id => id === 'chat' || id === 'chat-workbench')) {
+			const config = await new WorkspaceConfigStore(vfs).read().catch(() => ({}));
+			if (config.agents) {
+				await loadBuilderScripts('tool-registry.js', 'workstation-tools.js', 'agent-runtime.js', 'agent-settings.js');
+				const settings = agentSettings(config);
+				const { builder, chat } = agentProfiles(config);
+				const names = WorkstationToolRegistry.configurableTools().map(tool => tool.function.name);
+				const toolAvailability = Object.fromEntries([[builder, 'coding'], [chat, 'basic']].map(([profile, scope]) =>
+					[profile.id, Object.fromEntries(names.filter(name => agentToolSupported(profile, name, scope))
+						.map(name => [name, agentToolEnabled(profile, name, settings, scope)]))]));
+				options = { ...options, toolAvailability };
+			}
+		}
 		const project = await build(options, reader);
 		const path = await new ProjectCatalog(vfs).create(project.settings.name, { entries: project.entries });
 		return { ...project, path };
@@ -300,6 +323,13 @@ const templateEngine = (() => {
 		const chatPurpose = purpose.id === 'chat' && chat;
 		if (chat) add('project-chat', 'Conversation', `
 		${chatIntro}
+		<div class="with-info">
+			<span>Profile · Chat</span>
+			<button type="button" class="info-button" interestfor="basic-chat-profile" aria-label="About the Chat profile"><span aria-hidden="true">ⓘ</span></button>
+		</div>
+		<div id="basic-chat-profile" class="info-panel" popover="hint" role="region" aria-label="Chat profile">
+			<p>Basic Chat uses the <b>Chat</b> profile for date and time, calculations, and web fetches. Change its available tools in <a href="tools.html">Tool Definitions</a>.</p>
+		</div>
 		<p id="chat-model-status" role="status"></p>
 		<div id="chat-transcript">
 			<div id="chat-log" role="log" aria-label="Conversation messages" aria-live="off" tabindex="0"></div>
@@ -467,8 +497,8 @@ const templateEngine = (() => {
 		const styles = ['css/base.css', ...designStyles(design), 'css/app.css', ...pagePackages.flatMap(item => item.styles), ...libraries.flatMap(lib => lib.styles),
 			...(chat || embeddedWorkbench ? ['css/context-help.css', ...chatCoreAssets.styles] : []),
 			...(embeddedWorkbench ? ['css/chat-workbench.css', 'css/speech-dictation.css'] : [])];
-		const scripts = [...(design.scripts || []), ...(chat || workbench ? chatModelAssets.scripts : []),
-			...(chat || embeddedWorkbench ? chatCoreAssets.scripts : []),
+		const scripts = [...(design.scripts || []), ...(chat || embeddedWorkbench
+			? [...chatModelAssets.scripts, ...chatToolAssets.scripts, ...chatCoreAssets.scripts] : []),
 			...libraries.flatMap(lib => lib.scripts), ...pagePackages.flatMap(item => item.scripts),
 			...(has('matter') ? ['js/physics.js'] : []), 'js/app.js',
 			...(embeddedWorkbench ? ['js/susi-chat.js', 'js/workbench-start.js'] : [])];
@@ -518,7 +548,7 @@ const templateEngine = (() => {
 	${styleTags(chatCoreAssets.styles)}
 	<link rel="stylesheet" href="css/context-help.css" />
 	<link rel="stylesheet" href="css/speech-dictation.css" />
-	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatCoreAssets.scripts, 'js/susi-chat.js', 'js/workbench-start.js'])}
+	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, ...chatCoreAssets.scripts, 'js/susi-chat.js', 'js/workbench-start.js'])}
 </head>
 <body id="chat-page" data-app-id="${appId}">
 	${showAppLink ? '<nav class="workbench-nav" aria-label="App"><a href="index.html">App home</a></nav>' : ''}
@@ -545,7 +575,7 @@ const templateEngine = (() => {
 	<link rel="stylesheet" href="css/chat.css" />
 	<link rel="stylesheet" href="css/chat-model-settings.css" />
 	<link rel="stylesheet" href="css/context-help.css" />
-	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, workbenchPage ? 'js/susi-chat.js' : 'js/vfs.js',
+	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, workbenchPage ? 'js/susi-chat.js' : 'js/vfs.js',
 		'js/chat-model-settings.js', 'js/chat.js'])}
 </head>
 <body data-purpose="chat" data-app-id="${appId}"${workbenchPage ? ' data-chat-workspace' : ''}>
@@ -559,6 +589,28 @@ const templateEngine = (() => {
 			</section>
 		</main>
 	</div>
+</body>
+</html>
+`;
+	}
+
+	function makeTemplateTools({ name, appId }, design, toolSettings, profileId, returnTo) {
+		const workbench = profileId === 'builder';
+		return `<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="robots" content="noindex" />
+	<title>Tools · ${escapeHTML(name)}</title>
+	${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/context-help.css', 'css/tools.css'])}
+	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts,
+		workbench ? 'js/susi-chat.js' : 'js/vfs.js', 'js/tool-settings.js', 'js/chat.js'])}
+</head>
+<body data-app-id="${appId}" data-tool-profile="${profileId}"${workbench ? ' data-chat-workspace' : ''}>
+	<nav class="project-nav" aria-label="App"><strong>${escapeHTML(name)}</strong><a href="${returnTo}">Back to chat</a></nav>
+	<header class="project-header"><h1>Tools</h1></header>
+	<div id="layout"><main>${toolSettings}</main></div>
 </body>
 </html>
 `;

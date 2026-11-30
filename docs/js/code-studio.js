@@ -534,7 +534,7 @@
 			const { text, reply } = await StudioFileChat.run({
 				client: llmClient.create({ readApiKey: readLLMApiKey }), config, path: file.path, source: before, instruction,
 				template: StudioFileChat.prompt(workspace), selection, markedTemplate: workspace.studioMarkedPrompt,
-				maxToolCalls: agentSettings(workspace).maxToolCalls, signal,
+				profile: agentProfiles(workspace).builder, toolSettings: agentSettings(workspace), signal,
 				onStatus: status => { chatStatus.textContent = status; }
 			});
 			if (before !== text) await loadBuilderScript("vendor/diff-8.0.4.min.js");

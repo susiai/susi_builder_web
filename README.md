@@ -36,7 +36,7 @@ Speech-to-text and speech output are off until you configure them there.
 - **Linux Terminal** opens Debian Bash in `~/susi`. The complete workspace is mounted there and SUSI’s `/bin` is
   also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
   (about 88 MiB) over HTTPS. Opening `linux.html` from disk uses the same downloads from `susi.ai`.
-  Debian boots on the first shell or Builder Chat `run_linux` request. Each boot checks for an update and can use the cached release offline.
+  Debian boots on the first shell or Builder Chat `run_bash` request. Each boot checks for an update and can use the cached release offline.
   Type `exit` and choose **Open Bash** to open a fresh shell on the running system. Hosted Builder tabs can share it
   through a SharedWorker. Browsers that block this worker, including for local files, keep Linux in the requesting page.
   Builder Chat mounts only the selected project. Commands in one agent run reuse its kernel. Switching between the

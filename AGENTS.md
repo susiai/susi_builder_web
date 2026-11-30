@@ -12,7 +12,7 @@ Keep each public page's Open Graph URL, title, and description aligned with its 
 
 ## Shared Chat resources
 
-Edit the shared Chat intro in `docs/coding_agent.html` and the shared model settings in `docs/models.html`. After changing either marked HTML fragment or a bundled Chat script or stylesheet listed in `tools/sync-chat-assets.py`, run `python3 tools/sync-chat-assets.py` to refresh the bundle used when Builder is opened from disk. Use `--check` to verify the bundle.
+Edit the shared Chat intro in `docs/coding_agent.html`, model settings in `docs/models.html`, and tool settings in `docs/tools.html`. After changing a marked HTML fragment or a bundled Chat script or stylesheet listed in `tools/sync-chat-assets.py`, run `python3 tools/sync-chat-assets.py` to refresh the bundle used when Builder is opened from disk. Use `--check` to verify the bundle.
 
 ## Template catalog
 

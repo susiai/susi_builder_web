@@ -12,7 +12,7 @@
         historyStatus.hidden = !message;
     }
     const status = message => { document.getElementById("console-status").textContent = message; };
-    const chat = mountConsoleChat({ terminal, output, runLinux: (command, { signal }) => {
+    const chat = mountConsoleChat({ terminal, output, runBash: (command, { signal }) => {
         if (!session?.send || session.controller.signal.aborted) throw new Error("Debian is no longer running.");
         return susiLinuxClient.execute(workspace, command, { signal: AbortSignal.any([signal, session.controller.signal]) });
     } });

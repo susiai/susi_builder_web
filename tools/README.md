@@ -4,7 +4,7 @@ These scripts keep generated files in sync with their sources. Run them from the
 
 ## Shared Chat resources
 
-Run `python3 tools/sync-chat-assets.py` after editing the shared Chat intro in `docs/coding_agent.html`, the model settings in `docs/models.html`, or a Chat script or stylesheet listed in the Python script. It updates `docs/js/template-static.js` so Builder can generate apps with the current Chat resources when opened from disk.
+Run `python3 tools/sync-chat-assets.py` after editing the shared Chat intro in `docs/coding_agent.html`, model settings in `docs/models.html`, tool settings in `docs/tools.html`, or a Chat script or stylesheet listed in the Python script. It updates `docs/js/template-static.js` so Builder can generate apps with the current Chat resources when opened from disk.
 
 Open [the plain Chat fixture](fixtures/plain-chat.html) in a browser to try the shared session, renderer, and store with a simulated streaming reply. Append `?check` to its URL to run the browser checks. They cover Stop, retry, history reload, Markdown, code, SVG, Mermaid, and source copy using a separate test history.
 
@@ -31,7 +31,7 @@ A push to `master` or a manual run builds the latest stable [Unkernel release](h
 
 [build-unkernel-sdk.py](build-unkernel-sdk.py) takes an upstream checkout, the matching GitHub release JSON and a staging directory containing `<tag>/unkernel.wasm` and `<tag>/debian.erofs`. It writes the bundled SDK, license notices and `release.json` into staging. The workflow shows the full build command, including the esbuild version. [test-linux-release.cjs](test-linux-release.cjs) exercises both hosted and file launches against the staged artifact.
 
-The first shell or `run_linux` request starts Debian. At each kernel boot, Builder checks `https://susi.ai/linux-runtime/release.json`, reads the SDK and images for that version, verifies their sizes and SHA-256 digests, and caches the complete release. Further shells on that kernel skip the release lookup. A previously downloaded release can boot offline. The persistent Debian data disk and the SUSI workspace have their own storage.
+The first shell or `run_bash` request starts Debian. At each kernel boot, Builder checks `https://susi.ai/linux-runtime/release.json`, reads the SDK and images for that version, verifies their sizes and SHA-256 digests, and caches the complete release. Further shells on that kernel skip the release lookup. A previously downloaded release can boot offline. The persistent Debian data disk and the SUSI workspace have their own storage.
 
 | SDK patch | Purpose |
 | --- | --- |
