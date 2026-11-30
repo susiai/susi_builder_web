@@ -64,7 +64,7 @@
 
 	async function encodeWorkspace(snapshot, local) {
 		await loadBuilderScript("transformer-model-assets.js");
-		await Promise.all(["llm-local.js", "stt.js", "tts.js"].map(path => loadBuilderScript(path)));
+		await Promise.all(["lfm3-webgl2.js", "llm-local.js", "stt.js", "tts.js"].map(path => loadBuilderScript(path)));
 		const modelPaths = new Set([...llmLocal.modelPaths, ...stt.modelPaths, ...tts.modelPaths]);
 		// Pinned model downloads can be restored from their sources and exceed the archive limit.
 		const entries = snapshot.entries.filter(({ path }) =>

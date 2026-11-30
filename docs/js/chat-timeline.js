@@ -185,7 +185,7 @@ function createChatTimeline(vfs) {
 			const { chatTitle } = systemPromptSettings.resolve(await new WorkspaceConfigStore(vfs).read());
 			const client = llmClient.create({ readApiKey: readLLMApiKey });
 			return client.completeChat({ ...llmClient.requestOptions(config),
-				...(config.chatProvider === "browser" && { maxTokens: 48, thinking: false }),
+				...(config.chatProvider === "browser" && { maxTokens: 48, thinking: false, cacheConversation: false }),
 				messages: [{ role: "system", content: chatTitle },
 					{ role: "user", content: `Question: ${question}\n\nAnswer: ${answer}` }] });
 		})();

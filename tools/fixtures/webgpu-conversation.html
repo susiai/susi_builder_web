@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Browser conversation cache regression test</title>
+<h1>Browser conversation cache regression test</h1>
+<p>Compare a cached reply with a fresh prefill on the same WebGPU or WASM backend.
+The first run downloads the selected model and runtime. Vision models also run an image follow-up and a changed-image check.</p>
+<label>Browser model <select id="model"></select></label>
+<button id="run">Run test</button>
+<pre id="result" role="status"></pre>
+<script src="../../docs/js/vfs.js"></script>
+<script src="../../docs/js/transformer-model-assets.js"></script>
+<script src="../../docs/js/llm-local.js"></script>
+<script>
+"use strict";
+const output = document.getElementById("result");
+const picker = document.getElementById("model");
+for (const model of llmLocal.models.filter(model => ["webgpu", "wasm"].includes(model.device))) {
+	const runtime = model.cpuRuntime ? transformerModelAssets.cpuRuntime : [transformerModelAssets.runtime];
+	const bytes = runtime.reduce((sum, file) => sum + file.size, 0) + model.files.reduce((sum, file) => sum + file[1], 0);
+	picker.add(new Option(`${llmLocal.modelLabel(model)} (${(bytes / 1e9).toFixed(2)} GB)`, model.id));
+}
+let database;
+document.getElementById("run").onclick = async function () {
+	this.disabled = picker.disabled = true;
+	try {
+		const { id, device } = llmLocal.models.find(model => model.id === picker.value);
+		if (device === "webgpu") {
+			const adapter = await navigator.gpu?.requestAdapter();
+			if (!adapter || adapter.info?.isFallbackAdapter) throw new Error("A hardware WebGPU adapter is required.");
+		}
+		const config = { model: id, device, maxTokens: 12, temperature: 0 };
+		database ??= VirtualFileSystem.open({ databaseName: "susi-webgpu-regression" });
+		globalThis.vfsReady = database;
+		await llmLocal.download(await vfsReady, config.model, config.device, (name, loaded, total) => {
+			output.textContent = `Loading ${name} (${Math.floor(100 * loaded / total)}%)`;
+		});
+		async function ask(messages, reuseExpected, options) {
+			const reply = await llmLocal.generate({ ...config, messages, ...options, onStatus(message) {
+				output.textContent = message;
+			} });
+			if ((reply.cachedPromptTokens > 0) !== reuseExpected) throw new Error("Unexpected cache reuse for " + JSON.stringify(messages.at(-1).content).slice(-80));
+			return reply;
+		}
+		const repeats = device === "wasm" ? 144 : 512;
+		const first = { role: "user", content: "blue water ".repeat(repeats) + "\nCount from 1 to 5." };
+		const reply = await ask([first], false);
+		compare(reply, await ask([first], true));
+		await ask([{ role: "user", content: "Give this chat a title." }], false, { cacheConversation: false });
+		const conversation = [first, reply.message, { role: "user", content: "What is 2 + 2? Answer with the number." }];
+		const warm = await ask(conversation, true);
+		if (warm.cachedPromptTokens < reply.promptTokens * 0.9) throw new Error("The long user prompt was read again.");
+		await ask([{ ...first, content: "red" + first.content.slice(4) }, ...conversation.slice(1)], false);
+		await ask([first], false);
+		const fresh = await ask(conversation, false, { cacheConversation: false });
+		function compare(warm, fresh) {
+			if (warm.message.content !== fresh.message.content || warm.promptTokens !== fresh.promptTokens ||
+				warm.completionTokens !== fresh.completionTokens || warm.finishReason !== fresh.finishReason) {
+				throw new Error("The cached and fresh replies or their token counts differ.");
+			}
+		}
+		compare(warm, fresh);
+		if (llmLocal.supportsImages(config)) {
+			function picture(color) {
+				const canvas = document.createElement("canvas");
+				canvas.width = canvas.height = 96;
+				const ctx = canvas.getContext("2d");
+				ctx.fillStyle = color;
+				ctx.fillRect(0, 0, canvas.width, canvas.height);
+				return { role: "user", content: [{ type: "text", text: "Name the color in one word." },
+					{ type: "image_url", image_url: { url: canvas.toDataURL() } }] };
+			}
+			const red = picture("red"), blue = picture("blue");
+			const answer = await ask([red], false);
+			const followup = [red, answer.message, { role: "user", content: "What color is the image? Answer with one word." }];
+			const cachedImage = await ask(followup, true);
+			await ask([blue, ...followup.slice(1)], false);
+			compare(cachedImage, await ask(followup, false));
+		}
+		output.textContent = `PASS · ${config.model} reused ${warm.cachedPromptTokens} text tokens. All cached replies matched fresh generation.`;
+	} catch (error) {
+		output.textContent = "FAIL · " + error.message;
+	} finally {
+		llmLocal.close();
+		this.disabled = picker.disabled = false;
+	}
+};
+</script>
+</html>

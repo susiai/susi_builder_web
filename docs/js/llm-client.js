@@ -82,6 +82,7 @@ globalThis.llmClient = (() => {
             ...(typeof config?.chatLocalPrimary === 'string' ? { chatLocalPrimary: config.chatLocalPrimary } : {}),
             ...(typeof config?.chatLocalPrimaryDesktop === 'string' ? { chatLocalPrimaryDesktop: config.chatLocalPrimaryDesktop } : {}),
             ...(typeof config?.chatLocalPrimaryMobile === 'string' ? { chatLocalPrimaryMobile: config.chatLocalPrimaryMobile } : {}),
+            ...(typeof config?.chatLocalWebGL2 === 'string' ? { chatLocalWebGL2: config.chatLocalWebGL2 } : {}),
             ...(typeof config?.chatLocalFallback === 'string' ? { chatLocalFallback: config.chatLocalFallback } : {})
         };
     }
@@ -133,8 +134,8 @@ globalThis.llmClient = (() => {
         }
 
         function defaultModelTarget(config) {
-            const { provider, baseUrl, model } = requestOptions(config);
-            return JSON.stringify([provider, baseUrl, model]);
+            const { provider, baseUrl, model, webgl2Model, fallbackModel } = requestOptions(config);
+            return JSON.stringify([provider, baseUrl, model, webgl2Model, fallbackModel]);
         }
 
         function update(changes, validate) {
@@ -143,7 +144,7 @@ globalThis.llmClient = (() => {
                 if (validate) {
                     const config = resolveConfig(next);
                     if (globalThis.llmLocal && config.chatProvider === "browser") {
-                        llmLocal.modelPair(config.chatLocalPrimary, config.chatLocalFallback);
+                        llmLocal.modelPair(config.chatLocalPrimary, config.chatLocalFallback, config.chatLocalWebGL2);
                     }
                     let previousTarget;
                     try { previousTarget = defaultModelTarget(resolveConfig(normalizeWorkspaceLLMConfig(current))); }
@@ -198,7 +199,7 @@ globalThis.llmClient = (() => {
     function requestOptions(config) {
         const settings = { thinking: config.thinking, timeoutMs: config.requestTimeoutMs };
         return config.chatProvider === 'browser'
-            ? { ...settings, provider: 'browser', model: config.chatLocalPrimary, fallbackModel: config.chatLocalFallback }
+            ? { ...settings, provider: 'browser', model: config.chatLocalPrimary, webgl2Model: config.chatLocalWebGL2, fallbackModel: config.chatLocalFallback }
             : { ...settings, baseUrl: config.apihost, model: config.model };
     }
 
@@ -343,14 +344,14 @@ globalThis.llmClient = (() => {
             const canPrepareOnDemand = Boolean(browserBackend && options.provider === 'browser');
             let selection = selectedBrowserModels.get(browserBackend);
             if (selection && (!canPrepareOnDemand || selection.model !== options.model ||
-                selection.fallbackModel !== options.fallbackModel)) {
+                selection.webgl2Model !== options.webgl2Model || selection.fallbackModel !== options.fallbackModel)) {
                 selection.controller.abort();
                 browserBackend.close?.();
                 selectedBrowserModels.delete(browserBackend);
                 selection = undefined;
             }
             if (canPrepareOnDemand && !selection) {
-                selection = { model: options.model, fallbackModel: options.fallbackModel, controller: new AbortController() };
+                selection = { model: options.model, webgl2Model: options.webgl2Model, fallbackModel: options.fallbackModel, controller: new AbortController() };
                 selectedBrowserModels.set(browserBackend, selection);
             }
             const status = async (preparation = {}) => {
@@ -389,9 +390,9 @@ globalThis.llmClient = (() => {
             options.signal?.throwIfAborted();
             const messages = this.#normalizeMessages(options.messages || this.#getMessages());
             const { model, message, finishReason, promptTokens, completionTokens } = await browserBackend.generate({
-                model: options.model, fallbackModel: options.fallbackModel, device: options.device, thinking: options.thinking,
+                model: options.model, webgl2Model: options.webgl2Model, fallbackModel: options.fallbackModel, device: options.device, thinking: options.thinking,
                 stream: options.stream, maxTokens: options.maxTokens, temperature: options.temperature, stopTokens: options.stopTokens,
-                tools: options.tools, toolChoice: options.toolChoice, timeoutMs: options.timeoutMs,
+                tools: options.tools, toolChoice: options.toolChoice, timeoutMs: options.timeoutMs, cacheConversation: options.cacheConversation,
                 messages: this.supportsImages(options) ? await inlineBrowserImages(messages, options) : messages,
                 signal: options.signal, onStatus: options.onStatus, onProgress: options.onProgress,
                 onRestart: options.onRestart, onToken: options.onToken

@@ -1,15 +1,11 @@
 name: Publish Builder
 
-# A copy of the unkernel kernel and Debian image, plus Base64 copies
-# so linux.html are required for local file:// hosted SUSI Builder version
-# would add over 100 MiB to Git history.
-# A page opened from disk can still fetch over HTTPS. GitHub Pages serves the
-# images with the cross-origin headers that the upstream release downloads lack.
+# A page opened from disk fetches the runtime over HTTPS. GitHub Pages supplies
+# the cross-origin headers and keeps the large release images out of Git.
 #
 # The daily check picks up new stable releases even between Builder commits.
-# Each Pages artifact contains one matching SDK, kernel and Debian image. A
-# successful checksum check and Chromium boot let it replace the previous
-# deployment, keeping the large release files out of Git.
+# Each artifact contains a matching SDK, native and Asyncify kernels, and a
+# Debian image. Check the release digests and boot both kernels before publishing.
 
 on:
   push:
@@ -77,8 +73,8 @@ jobs:
           mkdir -p "$out"
           gh api "repos/pithings/unkernel/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
           gh release download "$TAG" --repo pithings/unkernel --pattern unkernel.wasm --pattern debian.erofs --dir "$out"
-          npm install --prefix "$RUNNER_TEMP/sdk-build" --no-audit --no-fund esbuild@0.21.5
-          python3 tools/build-unkernel-sdk.py upstream "$RUNNER_TEMP/release.json" "$runtime" --esbuild "$RUNNER_TEMP/sdk-build/node_modules/.bin/esbuild"
+          npm install --prefix "$RUNNER_TEMP/sdk-build" --no-audit --no-fund esbuild@0.21.5 binaryen@125.0.0
+          python3 tools/build-unkernel-sdk.py upstream "$RUNNER_TEMP/release.json" "$runtime" --esbuild "$RUNNER_TEMP/sdk-build/node_modules/.bin/esbuild" --binaryen "$RUNNER_TEMP/sdk-build/node_modules/binaryen/index.js"
       - name: Boot the release in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/boot-test" --no-audit --no-fund puppeteer-core@24.37.2

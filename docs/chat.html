@@ -64,7 +64,7 @@
 				<p>Choose the trash icon and confirm to permanently delete a conversation and its messages.</p>
 				<p>Search chat titles, questions, and answers from the timeline or press <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd>. Every word must occur in the same chat, in any order. Use the clear button to see all chats again.</p>
 				<p>Choose a model in the chat header to use it for this conversation. Select <b>Workspace default</b> to follow the model configured in <a href="models.html">Models</a>.</p>
-				<p>Choosing a new default in Models switches chats back to <b>Workspace default</b>.</p>
+				<p>Choosing a new default in Models switches chats back to <b>Workspace default</b>. For browser inference, Chat tries your saved WebGPU model first, then your WebGL2 model, then your WASM model. The chat header shows which model is running.</p>
 				<p>Choose <b>Export JSON</b> below a conversation to download it. Use <b>Import JSON</b> in the timeline to open the file as a separate chat and continue it.</p>
 				<p>Open the <b>/Chat/</b> folder in <a href="explorer.html">File Explorer</a> to see the saved messages. The filename keeps its original timestamp. The first message stores the timeline name in its <code>title</code> field.</p>
 			</div>
@@ -83,6 +83,7 @@
 		<script defer src="js/conversation-store.js"></script>
 		<script defer src="js/document-attachments.js"></script>
 		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/lfm3-webgl2.js"></script>
 		<script defer src="js/llm-local.js"></script>
 		<script defer src="js/stt.js"></script>
 		<script defer src="js/tts.js"></script>

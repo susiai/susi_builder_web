@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Browser model WebGL2 regression test</title>
+<h1>Browser model WebGL2 regression test</h1>
+<p>The test downloads the selected checkpoint, checks its greedy continuations against ONNX Runtime, and counts GPU readbacks.
+To use a local copy, set <code>?model=</code> to its HTTP directory.</p>
+<label>Model
+<select id="checkpoint">
+	<option value="LFM2.5-350M-ONNX/resolve/7dd4999565b0342c381ba90a3d8fc467d6df19c4">LFM2.5 350M (255 MB)</option>
+	<option value="Qwen3.5-0.8B-ONNX-OPT/resolve/38921de669a7e3195a843212a6f8fa3f78d1f550">Qwen3.5 0.8B (436 MB)</option>
+	<option value="Llama-3.2-1B-Instruct-ONNX/resolve/14007543b6dc92de88daf96a9aa85d2f95ace6ef">Llama 3.2 1B Instruct (1.1 GB)</option>
+	<option value="LFM3-1.7B-ONNX/resolve/ab9fec4c681a25bec3b48b0b97a62fc2660a2985">LFM3 1.7B (1.1 GB)</option>
+</select></label>
+<button id="run">Run on this GPU</button>
+<pre id="result" role="status"></pre>
+<script src="../../docs/js/lfm3-webgl2.js"></script>
+<script>
+"use strict";
+async function verify({ data: base }) {
+	try {
+		async function file(name) {
+			const response = await fetch(base + name);
+			if (!response.ok) throw new Error(name + " returned HTTP " + response.status);
+			return new Blob([await response.arrayBuffer()]);
+		}
+		const config = await file("config.json");
+		const { model_type: type } = JSON.parse(await config.text());
+		const graph = type === "qwen3_5" ? "onnx/decoder_model_merged_q4f16.onnx" : "onnx/model_q4f16.onnx";
+		const names = ["generation_config.json", graph, graph + "_data"];
+		const files = Object.fromEntries(await Promise.all(names.map(async name => [name, await file(name)])));
+		files["config.json"] = config;
+		const generate = await createWebGLTextModel(files, 8192);
+		const prototype = WebGL2RenderingContext.prototype;
+		const read = prototype.readPixels;
+		let reads = 0;
+		prototype.readPixels = function (...args) {
+			reads++;
+			return read.apply(this, args);
+		};
+		// Greedy continuations from ONNX Runtime's CPU provider on the same checkpoint.
+		// Repeat the seed to straddle a 64-token batch. Reuse the worker across requests.
+		const examples = {
+			lfm2: {
+				seed: [1, 6, 6423, 708, 3621, 779, 1509, 11583, 4948, 46162, 797, 3953, 521, 1235, 1094, 2717, 523, 7, 708, 6, 64015, 708],
+				cases: [[63, [708, 3493, 856]], [64, [509, 526, 523]], [65, [797, 3953, 535]],
+					[191, [2717, 523, 509]], [260, [708, 509, 568]]]
+			},
+			qwen3_5: {
+				seed: [760, 7736, 314, 279, 46026, 11, 303, 1906, 494, 279, 21354, 310, 279, 37847, 43796, 314, 9155, 3000, 11, 513],
+				cases: [[20, [25, 271, 32, 8, 3605]], [65, [11, 303, 1906]], [129, [279, 21354, 310]]]
+			},
+			llama: {
+				seed: [791, 8146, 315, 279, 48713, 11, 304, 2015, 505, 279, 22807, 311, 279, 40243, 46406, 315, 9621, 3177, 11, 527],
+				cases: [[20, [2579, 11]], [65, [11, 304, 2015]], [129, [279, 22807, 311]], [2049, [279]]]
+			},
+			lfm3: {
+				seed: [597, 10776, 302, 278, 52514, 20, 296, 2064, 487, 278, 26215, 310, 278, 51352, 32358, 302, 9566, 2292, 20, 437],
+				cases: [[20, [2959, 20]], [65, [20, 296, 2064]], [129, [278, 26215, 310]], [321, [10776, 302, 278]], [385, [20]]]
+			}
+		};
+		const { seed, cases } = examples[type];
+		// Start a shorter request on the same worker after filling the attention caches.
+		for (const [length, expected] of [...cases, cases[0]]) {
+			const prompt = Array.from({ length }, (_, i) => seed[i % seed.length]);
+			const tokens = [];
+			let isPrompt = true;
+			reads = 0;
+			await generate({ data: prompt }, expected.length, 0, {
+				put([ids]) {
+					if (isPrompt) isPrompt = false;
+					else tokens.push(...ids.map(Number));
+				},
+				end() {}
+			}, () => false);
+			if (tokens.join() !== expected.join() || reads !== expected.length) {
+				throw new Error(length + " input tokens produced [" + tokens + "] with " + reads +
+					" readbacks. Expected [" + expected + "] with " + expected.length + " readbacks.");
+			}
+		}
+		postMessage({ result: "PASS · All continuations matched, with one GPU readback per generated token." });
+	} catch (error) {
+		postMessage({ result: "FAIL · " + error.message });
+	}
+}
+document.getElementById("run").onclick = async function () {
+	this.disabled = true;
+	const result = document.getElementById("result");
+	const base = new URLSearchParams(location.search).get("model") ||
+		"https://huggingface.co/onnx-community/" + document.getElementById("checkpoint").value + "/";
+	const source = [modelWebGLContext.toString(), "\n", createWebGLTextModel.toString(), "\nonmessage = ", verify.toString()];
+	const url = URL.createObjectURL(new Blob(source, { type: "text/javascript" }));
+	const worker = new Worker(url);
+	result.textContent = "Loading model…";
+	try {
+		result.textContent = await new Promise((resolve, reject) => {
+			worker.onmessage = ({ data }) => {
+				if (data.result) resolve(data.result);
+				else if (data.status) result.textContent = data.status;
+			};
+			worker.onerror = event => reject(new Error(event.message));
+			worker.postMessage(new URL(base.replace(/\/?$/, "/"), location.href).href);
+		});
+	} catch (error) {
+		result.textContent = "FAIL · " + error.message;
+	} finally {
+		worker.terminate();
+		URL.revokeObjectURL(url);
+		this.disabled = false;
+	}
+};
+</script>
+</html>

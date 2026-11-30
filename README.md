@@ -6,13 +6,13 @@ preview share a virtual file system (VFS) stored in the browser's IndexedDB.
 ## Get started
 
 1. Open `docs/index.html` directly in your browser.
-2. Open **Chat** and send a message. The default WebGPU model is LFM2.5 350M on phones and LFM3 1.7B on other devices.
-   Both fall back to LFM2.5 350M on WASM. Chat downloads models as needed. You can send a message while the model
+2. Open **Chat** and send a message. Chat defaults to LFM3 1.7B on both WebGPU and WebGL2.
+   If both GPU backends are unavailable, it uses LFM2.5 350M on WASM by default. Chat downloads models as needed. You can send a message while the model
    loads, and each model works offline once its files have downloaded.
 3. Use **Apps → New App** or **Create App** to start another app. Describe what it should do in **Chat**, then
    open the result with **View**.
 
-In **Configuration → Models**, choose a primary WebGPU model and a separate WASM fallback, or select a model from an
+In **Configuration → Models**, choose a primary WebGPU model and a WASM fallback (text chat tries your selected WebGL2 model second), or select a model from an
 OpenAI-compatible API endpoint such as Ollama. Use **Test model** to try your selection before saving it for Chat.
 The primary model is saved for the current device category in `/config.json` under `chatLocalPrimaryDesktop` or
 `chatLocalPrimaryMobile`.
@@ -33,12 +33,13 @@ Speech-to-text and speech output are off until you configure them there.
   Vision-capable API models also accept images.
   Attach text, PDF, XLSX, DOCX, PPTX, or audio files. Audio attachments use the selected speech-to-text model.
   Browser chat models run offline once downloaded to `/Models/Chat/`. Qwen3.5 0.8B and LFM2.5 350M support WebGPU
-  and WASM. LFM2.5 1.2B Instruct and LFM3 1.7B use WebGPU.
-  Llama 3.2 1B Instruct provides browser text chat on WebGPU under the [Llama 3.2 Community License](https://dev.meta.ai/llama/llama3_2/license).
+  and WebGL2 for text chat, and can also run on WASM. LFM2.5 1.2B Instruct uses WebGPU. LFM3 1.7B supports WebGPU and WebGL2.
+  Llama 3.2 1B Instruct provides browser text chat on WebGPU and WebGL2 under the [Llama 3.2 Community License](https://dev.meta.ai/llama/llama3_2/license).
   Gemma 4 12B Instruct provides WebGPU text chat. The [AMINOXDEV Q4F16 build](https://huggingface.co/AMINOXDEV/gemma-4-12B-it-ONNX) downloads about 7.5 GB and calls for about 10 GB of free GPU memory.
 - **Linux Terminal** opens Debian Bash in `~/susi`. The complete workspace is mounted there and SUSI’s `/bin` is
   also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
-  (about 88 MiB) over HTTPS. Opening `linux.html` from disk uses the same downloads from `susi.ai`.
+  over HTTPS. Browsers with JSPI use the native kernel. Browsers without JSPI can use the Asyncify kernel
+  with WebAssembly multi-memory. Opening `linux.html` from disk uses the same downloads from `susi.ai`.
   Debian boots on the first shell or Builder Chat `run_bash` request. Each boot checks for an update and can use the cached release offline.
   Type `exit` and choose **Open Bash** to open a fresh shell on the running system. Hosted Builder tabs can share it
   through a SharedWorker. Browsers that block this worker, including for local files, keep Linux in the requesting page.

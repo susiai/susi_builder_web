@@ -52,7 +52,8 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	const isBrowser = () => method.value === "browser";
 	const browserGroups = [
 		{ name: "chatLocalPrimary", title: "Primary · WebGPU", models: llmLocal.models.filter(model => model.device === "webgpu") },
-		{ name: "chatLocalFallback", title: "Fallback · WASM", models: llmLocal.models.filter(model => model.device === "wasm") }
+		{ name: "chatLocalWebGL2", title: "Second · WebGL2", models: llmLocal.models.filter(model => model.device === "webgl2") },
+		{ name: "chatLocalFallback", title: "Third · WASM", models: llmLocal.models.filter(model => model.device === "wasm") }
 	];
 	let config, operation, modelRequest, modelTimer, localCheck, localStatus;
 	let localSelection, apiCatalog = { models: [] };
@@ -89,7 +90,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 
 	function matchesSavedPair(selection, saved = config) {
 		return saved?.chatProvider === "browser" && selection.chatLocalPrimary === saved.chatLocalPrimary &&
-			selection.chatLocalFallback === saved.chatLocalFallback;
+			selection.chatLocalWebGL2 === saved.chatLocalWebGL2 && selection.chatLocalFallback === saved.chatLocalFallback;
 	}
 
 	function readDraft({ modelOnly = false } = {}) {
@@ -363,7 +364,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			config = await writeConfig(changes);
 			if (isBrowser()) {
 				cancelLocalCheck();
-				llmLocal.requestPrimaryRetry(config.chatLocalPrimary, config.chatLocalFallback, { share: true });
+				llmLocal.requestPrimaryRetry(config.chatLocalPrimary, config.chatLocalFallback, { webgl2Model: config.chatLocalWebGL2, share: true });
 			} else {
 				setEndpointFields(config.apihost);
 				modelID.value = config.model;
@@ -405,8 +406,8 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		render();
 		try {
 			const { settings, apiKey } = readDraft();
-			const { chatLocalPrimary, chatLocalFallback } = settings;
-			if (local) llmLocal.requestPrimaryRetry(chatLocalPrimary, chatLocalFallback);
+			const { chatLocalPrimary, chatLocalWebGL2, chatLocalFallback } = settings;
+			if (local) llmLocal.requestPrimaryRetry(chatLocalPrimary, chatLocalFallback, { webgl2Model: chatLocalWebGL2 });
 			const { model, message, finishReason } = await client.streamChat({
 				...llmClient.requestOptions(settings), apiKey,
 				maxTokens: 512,
@@ -434,7 +435,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			if (local && model === chatLocalPrimary && matchesSavedPair(settings)) {
 				const saved = await readConfig().catch(() => null);
 				if (!controller.signal.aborted && matchesSavedPair(settings, saved)) {
-					llmLocal.requestPrimaryRetry(chatLocalPrimary, chatLocalFallback, { share: true });
+					llmLocal.requestPrimaryRetry(chatLocalPrimary, chatLocalFallback, { webgl2Model: chatLocalWebGL2, share: true });
 				}
 			}
 		} catch (error) {

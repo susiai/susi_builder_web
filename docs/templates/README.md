@@ -31,6 +31,7 @@ Basic Chat keeps the conversation in the open page and has a separate **Configur
 Basic Chat uses the **Chat** profile for date and time, calculations, and web fetches. Set their availability in **Tool Definitions**.
 Each generated app starts with the tool selections from Builder at creation time and saves its own edits.
 Choose a WebGPU model and WASM fallback, or enter an OpenAI-compatible API host and select or type a model ID.
+For browser text models, Chat tries your WebGL2 selection (LFM3 1.7B by default) before switching to WASM.
 Configuration uses the same chat model panel as SUSI Builder, including Ollama setup, a test prompt, a system prompt,
 thinking controls, and the request idle timeout. The Create App preview uses sample replies.
 
@@ -64,12 +65,13 @@ The generated app has its own model settings. Browser tools and speech settings 
 ### Browser inference in a standalone app
 
 For an OpenAI-compatible endpoint, load `llm-client.js` and use `new LlmClient()`.
-For the bundled browser backend, also load `transformer-model-assets.js` and `llm-local.js` in that order,
+For the bundled browser backend, also load `transformer-model-assets.js`, `lfm3-webgl2.js`, and `llm-local.js` in that order,
 include the Transformers.js bundle in `js/vendor/`, and use `new LlmClient({ browserBackend: llmLocal })`.
 Generated Chat apps include these files. Their existing `llmClient.create()` factory selects the page's backend.
 If you also use `llmClient.createConfigStore(storage, path)` in your own app, load
 `workspace-config-store.js` before creating the settings store.
-Pass `provider: "browser"`, `model: "qwen3.5-0.8b-webgpu"`, and `fallbackModel: "lfm2.5-350m-wasm"` to
+Pass `provider: "browser"`, `model: "qwen3.5-0.8b-webgpu"`, `webgl2Model: "llama-3.2-1b-instruct-webgl2"`,
+and `fallbackModel: "lfm2.5-350m-wasm"` to
 `streamChat()` or `completeChat()`. The worker prepares the selected builds as needed. See `llmLocal.models`
 for available combination IDs. To use a single device, install it with `llmLocal.download(vfs, model, device)`
 and pass `model` and `device` to the client.

@@ -57,7 +57,7 @@ def main():
         "docs/js/tool-registry.js", "docs/js/agent-runtime.js", "docs/js/webfetch.js", "docs/js/tool-settings.js", "docs/css/tools.css",
         "docs/js/vendor/highlight-LICENSE.txt", "docs/js/vendor/mermaid-LICENSE.txt",
         "docs/js/workspace-runner.js", "docs/js/python-runner.js",
-        "docs/js/llm-local.js",
+        "docs/js/transformer-model-assets.js", "docs/js/lfm3-webgl2.js", "docs/js/llm-local.js",
     ):
         resources[path] = (root / path).read_text(encoding="utf-8")
 

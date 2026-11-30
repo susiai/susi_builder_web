@@ -1341,12 +1341,10 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		if (config.model) apiIds.add(config.model);
 		if (selected?.provider === "api") apiIds.add(selected.id);
 		const groups = [
-			["Browser models", workspace.browserChatModels(selected?.provider === "browser" ? selected.id : undefined)],
+			["WebGPU models", workspace.browserChatModels(selected?.provider === "browser" ? selected.id : undefined)],
 			["API models", [...apiIds].sort().map(id => ({ label: id, choice: { provider: "api", host: config.apihost, id } }))]
 		];
-		const defaultLabel = config.chatProvider === "browser"
-			? globalThis.llmLocal?.models.find(model => model.id === config.chatLocalPrimary)?.label
-			: config.model;
+		const defaultLabel = config.chatProvider !== "browser" && config.model;
 		const options = [new Option(defaultLabel ? `Workspace default · ${defaultLabel}` : "Workspace default", "")];
 		for (const [label, models] of groups) {
 			if (!models.length) continue;
@@ -1393,7 +1391,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		}
 	});
 
-	async function loadChatConfig() {
+	async function loadChatConfig({ onlyIfChanged = false } = {}) {
 		const request = ++configRequest;
 		const key = activeProject;
 		const stale = () => request !== configRequest || key !== activeProject;
@@ -1411,6 +1409,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		try {
 			const saved = await workspace.readModelConfig();
 			if (stale() || session.running || dictation.busy) return;
+			if (onlyIfChanged && hasModel() && JSON.stringify(saved) === JSON.stringify(defaultModelConfig)) return true;
 			const config = workspace.resolveChatModel(saved, key);
 			const nextKey = timeline ? key : ConversationStore.key(config, key);
 			const scopeChanged = !timeline && ConversationStore.scope(currentConfig) !== ConversationStore.scope(config);
@@ -1447,6 +1446,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 				currentConfig = config;
 			}
 			selectedModel = workspace.selectModel(config);
+			chat.toggleAttribute("data-browser-model", config.chatProvider === "browser");
 			modelProject = key;
 			defaultModelConfig = saved;
 			refreshChatModels(saved);
@@ -1458,22 +1458,36 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 				updateControls();
 			} else showModelPreparation();
 			const check = selectedModel.status({ prepare: false }).then(model => {
-				if (stale()) return;
+				if (stale() || session.running) return;
 				modelReady = model.ready;
 				showModelPreparation();
-				const label = model.label ? `Model · ${model.label}` : "No model selected";
+				const label = model.pending ? model.label : model.label ? `Model · ${model.label}` : "No model selected";
 				if (chatModel.textContent !== label) chatModel.textContent = label;
-				chatModel.title = model.pending ? "The model loads when you send a message." : model.fallbackReason || "";
+				chatModel.title = model.modelOrder || model.fallbackReason || "";
 				chatModelWarning.hidden = modelReady || Boolean(model.pending) || Boolean(session.running);
 				chatModelWarning.querySelector("strong").textContent = model.message || "No model active.";
 				if (!session.running) showReadyStatus();
 				updateControls();
 			}).catch(unavailable);
 			if (!selectedModel.canPrepareOnDemand) await check;
+			return !stale() && hasModel();
 		} catch (error) {
 			unavailable(error);
 		}
-		updateControls();
+	}
+
+	// Settings can be saved in another tab without a focus or broadcast event here.
+	async function refreshBeforeSend() {
+		if (replyBusy() || !canSendPrompt()) return false;
+		const key = historyKey();
+		changingModel = true;
+		try {
+			if (!await loadChatConfig({ onlyIfChanged: true })) return false;
+		} finally {
+			changingModel = false;
+			updateControls();
+		}
+		return key === historyKey() && canSendPrompt() && !replyBusy() && !loadingAttachments && !dictation.busy;
 	}
 
 	async function startReply(turn, view) {
@@ -1583,7 +1597,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 	retryDialog.querySelector('button[value="cancel"]').addEventListener("click", () => retryDialog.close());
 	retryDialog.addEventListener("close", () => { if (!retryDialog.open) retryTarget = undefined; });
 	copyDialog.addEventListener("close", () => { if (!copyDialog.open) copyInput.value = ""; });
-	retryDialog.querySelector("form").addEventListener("submit", event => {
+	retryDialog.querySelector("form").addEventListener("submit", async event => {
 		event.preventDefault();
 		const text = retryInput.value.trim();
 		if (!retryTarget || !text) {
@@ -1592,7 +1606,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 			return;
 		}
 		const { turn, view } = retryTarget;
-		if (!session.turns.includes(turn) || replyBusy() || loadingAttachments || dictation.busy || !canSendPrompt()) {
+		if (!await refreshBeforeSend() || !retryDialog.open || !session.turns.includes(turn)) {
 			retryError.textContent = "This conversation cannot be retried right now.";
 			retryError.hidden = false;
 			return;
@@ -1636,9 +1650,9 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		return startReply(turn, appendTurn(turn));
 	}
 
-	function sendNextPrompt() {
-		if (replyBusy() || !canSendPrompt() || !projectPaths.includes(activeProject)) return;
+	async function sendNextPrompt() {
 		const key = historyKey();
+		if (!promptQueues.has(key) || !projectPaths.includes(activeProject) || !await refreshBeforeSend()) return;
 		const queue = promptQueues.get(key);
 		if (!queue?.length) return;
 		if (hasImageAttachments(queue[0].attachments) && !supportsImages(currentConfig)) {
@@ -1652,8 +1666,10 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 	}
 	queueResume.addEventListener("click", sendNextPrompt);
 
-	chatForm.addEventListener("submit", (event) => {
+	chatForm.addEventListener("submit", async (event) => {
 		event.preventDefault();
+		if (chatSend.disabled) return;
+		if (!replyBusy() && !promptQueues.get(historyKey())?.length && !await refreshBeforeSend()) return;
 		const text = chatInput.value.trim();
 		if (chatSend.disabled || !canSendPrompt() || (!text && !attachments.length) || loadingAttachments || dictation.busy) return;
 		const entry = { prompt: text || "Read the attached files.", profile: agentChoice.value,
@@ -1855,9 +1871,10 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 
 	async function refreshChat() {
 		if (session.running) refreshModelAfterReply = true;
-		if (!workspace.ready || workspace.wasReset || replyBusy() || creatingProject || loadingAttachments ||
+		if (!workspace.ready || workspace.wasReset || replyBusy() || creatingProject || changingModel || loadingAttachments ||
 			dictation.busy || chatDeleteDialog?.open) return;
 		await refreshProjects();
+		if (changingModel) return;
 		const request = ++speechOutputRequest;
 		await Promise.all([loadChatConfig(), loadSpeechConfig(), (async () => {
 			const settings = await workspace.readVoiceSettings().catch(() => undefined);

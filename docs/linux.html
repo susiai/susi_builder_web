@@ -88,9 +88,10 @@
 				This mount hides native files in <code>~/.local/bin</code> during the session.</p>
 			<p>Shared files belong to Linux user 1000. Use a native Linux directory for links, ownership changes, cross-mount locking, or tools that keep files open across renames.
 				Reopen a shared file if Linux reports a stale file handle.</p>
-			<p>Linux needs WebAssembly JSPI, browser storage and HTTPS, localhost or a compatible local-file browser.
+			<p>Debian uses native WebAssembly stack switching (JSPI) when available. In browsers such as Firefox that support WebAssembly multi-memory, Builder can automatically load a compatibility kernel. Both open the same Bash shell and workspace.
+				Linux needs browser storage and HTTPS, localhost or a compatible local-file browser.
 				Even when you open this page from disk, it downloads the current Builder Linux release over HTTPS.
-				Allow about 88 MiB for the first start. Builder verifies the files and caches them for later sessions. Type <code>exit</code> to finish your Bash session. Choose <b>Open Bash</b> to start another shell on the running system.</p>
+				The first download includes the Debian image and the kernel for your browser. Builder verifies the files and caches them for later sessions. Type <code>exit</code> to finish your Bash session. Choose <b>Open Bash</b> to start another shell on the running system.</p>
 			<p>To install Debian packages, run <code>sudo apt-get update</code>, then <code>sudo apt-get install binutils</code>.
 				Builder downloads packages over HTTPS from the Debian mirror at Shandong University. APT verifies them against Debian’s signed package indexes.</p>
 			<p>In this terminal’s Chat, select “Allow chat to run commands in this Debian session” to run tasks on the live system.

@@ -3,13 +3,15 @@
 const susiLinux = (() => {
     // A disk installation uses the same public HTTPS artifacts as the hosted terminal.
     const releaseURL = "https://susi.ai/linux-runtime/release.json";
-    const assets = ["terminal-sdk.js", "unkernel.wasm", "debian.erofs"];
+    const compatKernel = "unkernel-asyncify.wasm";
+    const assets = ["terminal-sdk.js", "unkernel.wasm", compatKernel, "debian.erofs"];
     const workspace = "/home/user/susi";
     const disk = "susi-unkernel-debian";
     const diskName = vfs => vfs.databaseName === "vfs" ? disk : disk + "-" + vfs.databaseName;
     const imageCachePrefix = "susi-linux-images-";
     const cacheName = imageCachePrefix + "releases-v1";
     let loadedSDK;
+    class BrowserSupportError extends Error {}
 
     // Workspace has invalidated the VFS. Wait for the terminal worker's final writes
     // under the same lock it holds for its session, then remove the databases themselves.
@@ -53,6 +55,7 @@ const susiLinux = (() => {
     function checkRelease(release) {
         if (!/^v[\w.-]+$/.test(release?.tag) || !assets.every(name => {
             const spec = release.files?.[name];
+            if (name === compatKernel && spec === undefined) return true; // Releases cached before Asyncify.
             return Number.isSafeInteger(spec?.size) && spec.size > 0 && /^[a-f0-9]{64}$/.test(spec.sha256);
         })) throw new Error("Invalid Linux release information.");
         return release;
@@ -79,10 +82,31 @@ const susiLinux = (() => {
             if (await verified(blob, spec)) return blob;
             await cache.delete(key);
         }
-        const blob = await (await fetchReleaseFile(key, signal)).blob();
+        const local = globalThis.susiLinuxFileRelease;
+        let blob;
+        if (local?.release.files[name]?.sha256 === spec.sha256 && local.gzip[name]) {
+            const raw = atob(local.gzip[name]);
+            const packed = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) packed[i] = raw.charCodeAt(i);
+            blob = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).blob();
+        } else {
+            blob = await (await fetchReleaseFile(key, signal)).blob();
+        }
         if (!await verified(blob, spec)) throw new Error(name + " failed verification for " + release.tag + ".");
         await cache.put(key, new Response(blob));
         return blob;
+    }
+
+    async function fileCompatibilityRelease() {
+        // A local build can run before its matching Pages release is published.
+        if (location.protocol !== "file:") return;
+        const path = "../linux-runtime/compatibility.js";
+        try {
+            if (typeof document === "undefined") importScripts(path);
+            else await loadBuilderScript(path);
+        } catch { return; } // Plain checkouts normally use the published release.
+        const release = globalThis.susiLinuxFileRelease?.release;
+        if (release?.files[compatKernel]) return checkRelease(release);
     }
 
     async function prepare(signal, status) {
@@ -98,8 +122,25 @@ const susiLinux = (() => {
             const script = await asset(cache, release, "terminal-sdk.js", signal);
             const kernel = await sdk(script, release.files["terminal-sdk.js"].sha256);
             const support = await kernel.checkSupport();
-            if (!support.ok) throw new Error("This browser cannot start Unkernel. " + support.problems.join(". "));
-            const images = await Promise.allSettled(["unkernel.wasm", "debian.erofs"].map(name => asset(cache, release, name, signal)));
+            let name = "unkernel.wasm";
+            if (!support.ok) {
+                // A module with two memories. The compatibility kernel keeps its task stacks outside guest RAM.
+                const multiMemory = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 5, 2, 0, 0, 0, 0]);
+                if (!support.wasm || !support.bigint || support.jspi) {
+                    throw new BrowserSupportError("This browser cannot start Debian. " + support.problems.join(". "));
+                }
+                if (!WebAssembly.validate(multiMemory)) {
+                    throw new BrowserSupportError("Debian needs a browser with WebAssembly JSPI or multi-memory.");
+                }
+                if (!release.files[compatKernel]) {
+                    const alternate = previous?.files[compatKernel] ? previous : await fileCompatibilityRelease();
+                    if (alternate) return load(alternate);
+                    throw new BrowserSupportError("This Debian release has no compatibility kernel for browsers without JSPI.");
+                }
+                name = compatKernel;
+                status("Loading the Debian compatibility kernel for this browser…");
+            }
+            const images = await Promise.allSettled([name, "debian.erofs"].map(name => asset(cache, release, name, signal)));
             signal?.throwIfAborted();
             const failure = images.find(result => result.status === "rejected");
             if (failure) throw failure.reason;
@@ -111,17 +152,19 @@ const susiLinux = (() => {
             const lookup = signal ? AbortSignal.any([signal, timeout]) : timeout;
             release = checkRelease(await (await fetchReleaseFile(releaseURL, lookup)).json());
             const ready = await load(release);
-            // Switch the offline release only after all three files pass verification.
+            release = ready.release;
+            // Keep either kernel if it has already been verified for this release.
             await cache.put(releaseURL, Response.json(release));
-            const keep = new Set([releaseURL, ...assets.map(name => assetKey(release, name))]);
+            const keep = new Set([releaseURL, ...assets.filter(name => release.files[name]).map(name => assetKey(release, name))]);
             for (const request of await cache.keys()) {
                 if (!keep.has(request.url)) await cache.delete(request);
             }
             return ready;
         } catch (error) {
             signal?.throwIfAborted();
-            if (previous && (!release || assets.some(name => previous.files[name].sha256 !== release.files[name].sha256)
+            if (previous && (!release || assets.some(name => previous.files[name]?.sha256 !== release.files[name]?.sha256)
                 || previous.tag !== release.tag)) return load(previous);
+            if (error instanceof BrowserSupportError) throw error;
             throw new Error("Could not load Debian. Check the connection and try again. " + error.message, { cause: error });
         }
     }

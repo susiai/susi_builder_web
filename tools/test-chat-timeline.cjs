@@ -407,7 +407,8 @@ test("selecting a browser model keeps the configured WASM fallback", async () =>
 test("the shared browser worker finishes the title before generating a queued reply", async () => {
 	const pending = Promise.withResolvers(), calls = [];
 	const browserBackend = {
-		async generate({ stream, messages }) {
+		async generate({ stream, messages, cacheConversation }) {
+			assert.equal(cacheConversation, stream ? undefined : false);
 			calls.push(messages.at(-1).content);
 			const content = stream ? "Reply" : await pending.promise;
 			return { message: { role: "assistant", content }, finishReason: "stop" };

@@ -29,7 +29,7 @@ async function loadBuilderScripts(...paths) {
 
 async function loadBuilderBrowserModel() {
 	if (typeof transformerModelAssets === "undefined") await loadBuilderScript("transformer-model-assets.js");
-	await loadBuilderScript("llm-local.js");
+	await loadBuilderScripts("lfm3-webgl2.js", "llm-local.js");
 }
 
 async function readBuilderModelConfig() {

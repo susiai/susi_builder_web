@@ -4,7 +4,8 @@
   "model": "",
   "chatProvider": "browser",
   "chatLocalPrimaryDesktop": "lfm3-1.7b-webgpu",
-  "chatLocalPrimaryMobile": "lfm2.5-350m-webgpu",
+  "chatLocalPrimaryMobile": "lfm3-1.7b-webgpu",
+  "chatLocalWebGL2": "lfm3-1.7b-webgl2",
   "chatLocalFallback": "lfm2.5-350m-wasm",
   "thinking": false,
   "pages": {

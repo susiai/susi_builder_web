@@ -570,7 +570,8 @@ html:has(#chat-page) {
 	opacity: 1;
 }
 
-.chat-retry[aria-busy="true"] svg {
+/* An animated SVG competes with local WebGL inference in Chromium's GPU process. */
+:where(#chat:not([data-browser-model])) .chat-retry[aria-busy="true"] svg {
 	animation: chat-retry-spin 1s linear infinite;
 }
 

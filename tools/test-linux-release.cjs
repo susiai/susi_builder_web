@@ -32,7 +32,11 @@ async function serve(site) {
         if (state.offline) { res.writeHead(503).end(); return; }
         const file = path.join(site, url.pathname === "/" ? "index.html" : url.pathname);
         try {
-            const body = await fs.readFile(file);
+            let body = await fs.readFile(file);
+            if (state.noJspi && url.pathname === "/js/linux-runtime.js") {
+                // Also exercise the capability probe when the host runs inside a SharedWorker.
+                body = Buffer.concat([Buffer.from("delete WebAssembly.Suspending; delete WebAssembly.promising;\n"), body]);
+            }
             const type = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
                 ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm" }[path.extname(file)];
             res.writeHead(200, { "Content-Type": type || "application/octet-stream", "Cache-Control": "no-store" }).end(body);
@@ -78,15 +82,20 @@ async function typeCommand(page, command) {
     await page.keyboard.press("Enter");
 }
 
-async function exercise(browser, site, host, fromDisk) {
+async function exercise(browser, site, host, fromDisk, noJspi = false) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     const url = name => fromDisk ? pathToFileURL(path.join(site, name)).href : "https://susi.ai/" + name;
     const boots = () => host.requests.filter(url => url.endsWith("/release.json")).length;
     host.requests.length = 0;
     host.state.offline = false;
+    host.state.noJspi = noJspi;
     page.setDefaultTimeout(90000);
     try {
+        if (fromDisk && noJspi) await page.evaluateOnNewDocument(() => {
+            delete WebAssembly.Suspending;
+            delete WebAssembly.promising;
+        });
         await page.goto(url("coding_agent.html"), { waitUntil: "load" });
         await page.evaluate(() => window.vfsReady.then(() => true));
         assert.equal(host.requests.some(p => p.startsWith("/linux-runtime/")), false);
@@ -120,15 +129,18 @@ async function exercise(browser, site, host, fromDisk) {
             assert.equal(await bootID(other), id, "Closing the first tab leaves the second shell running");
         }
         assert.equal(boots(), 2, "Opening another shell must reuse Debian");
-        for (const asset of ["terminal-sdk.js", "debian.erofs", "unkernel.wasm"]) {
+        const kernel = noJspi ? "unkernel-asyncify.wasm" : "unkernel.wasm";
+        const unused = noJspi ? "unkernel.wasm" : "unkernel-asyncify.wasm";
+        for (const asset of ["terminal-sdk.js", "debian.erofs", kernel]) {
             assert.ok(host.requests.some(url => url.endsWith("/" + asset)), "Missing release asset " + asset);
         }
+        assert.equal(host.requests.some(url => url.endsWith("/" + unused)), false);
         if (fromDisk) {
             host.state.offline = true;
             await page.reload({ waitUntil: "domcontentloaded" });
             await ready(page);
         }
-        console.log((fromDisk ? "File" : "Hosted") + " lazy tool boot, guarded project writes, concurrent commands and kernel reuse passed");
+        console.log((fromDisk ? "File" : "Hosted") + " " + kernel + " lazy tool boot, guarded project writes, concurrent commands and kernel reuse passed");
     } catch (error) {
         if (!page.isClosed()) console.error(await page.$eval("#console-status", el => el.textContent).catch(() => ""));
         throw error;
@@ -145,7 +157,9 @@ async function main() {
         browser = await puppeteer.launch({ executablePath: process.argv[3], pipe: true, args: ["--no-sandbox", "--no-proxy-server",
             "--ignore-certificate-errors-spki-list=" + host.pin,
             "--host-resolver-rules=MAP susi.ai 127.0.0.1:" + host.server.address().port + ", MAP * ~NOTFOUND"] });
-        for (const fromDisk of [true, false]) await exercise(browser, site, host, fromDisk);
+        for (const noJspi of [false, true]) {
+            for (const fromDisk of [true, false]) await exercise(browser, site, host, fromDisk, noJspi);
+        }
     } finally {
         await browser?.close();
         host.server.closeAllConnections();

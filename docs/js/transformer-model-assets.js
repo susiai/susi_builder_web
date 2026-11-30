@@ -58,11 +58,13 @@ const transformerModelAssets = (() => {
 				}
 			}));
 			const type = asset.name?.endsWith(".json") ? "application/json" : "application/octet-stream";
-			const file = await new Response(body, { headers: { "Content-Type": type } }).blob();
+			// Chromium can fail to spool a gigabyte-sized response directly into a Blob.
+			// Verify the bytes first, then create the Blob for IndexedDB.
+			const bytes = await new Response(body).arrayBuffer();
 			signal.throwIfAborted();
 			if (size !== asset.size) throw new Error(`Incomplete download for ${name}.`);
 			if (asset.digest) {
-				const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+				const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 				const digest = Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
 				if (digest !== asset.digest) throw new Error(`Integrity check failed for ${name}.`);
 			}
@@ -70,7 +72,7 @@ const transformerModelAssets = (() => {
 			await vfs.fileSystem.mkdir(asset.path.slice(0, asset.path.lastIndexOf("/")), { recursive: true });
 			signal.throwIfAborted();
 			if (!storeBytes) {
-				try { await vfs.put(asset.path, file); }
+				try { await vfs.put(asset.path, new Blob([bytes], { type })); }
 				catch (error) {
 					// Some WebKit contexts cannot persist Blob data in IndexedDB.
 					if (error?.name !== "UnknownError") throw error;
@@ -78,9 +80,8 @@ const transformerModelAssets = (() => {
 				}
 			}
 			if (storeBytes) {
-				const bytes = new Uint8Array(await file.arrayBuffer());
 				signal.throwIfAborted();
-				await vfs.put(asset.path, bytes);
+				await vfs.put(asset.path, new Uint8Array(bytes));
 			}
 			completed += size;
 		}

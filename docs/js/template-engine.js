@@ -224,7 +224,7 @@ const templateEngine = (() => {
 			'Edit index.html, css/app.css and js/app.js. The selected design and other styles are in css/.\n' +
 			'All resources use relative paths and are included locally.\n' +
 			(withChat ?
-				'Open Configuration to select a browser model with a WebGPU primary and WASM fallback, or an OpenAI-compatible API endpoint.\n' +
+				'Open Configuration to select a browser model with WebGPU, WebGL2, and WASM model choices, or an OpenAI-compatible API endpoint.\n' +
 				'Model settings include a test prompt and Ollama setup help. The endpoint must allow the browser origin via CORS.\n' +
 				'Preview saves chat-settings.json in the app folder. Standalone copies use the shared vfs database for this origin.\n' +
 				'API keys stay in the current browser tab.\n\n' :

@@ -11,11 +11,11 @@ globalThis.llmLocal = (() => {
 		return browser?.userAgentData?.mobile === true || /\biPhone\b|\bAndroid\b.*\bMobile\b/i.test(userAgent);
 	}
 
-	const mobilePhone = isMobilePhone();
-	const primaryConfigKey = mobilePhone ? "chatLocalPrimaryMobile" : "chatLocalPrimaryDesktop";
+	const primaryConfigKey = isMobilePhone() ? "chatLocalPrimaryMobile" : "chatLocalPrimaryDesktop";
 	const defaultConfig = {
 		chatProvider: "browser",
-		chatLocalPrimary: mobilePhone ? "lfm2.5-350m-webgpu" : "lfm3-1.7b-webgpu",
+		chatLocalPrimary: "lfm3-1.7b-webgpu",
+		chatLocalWebGL2: "lfm3-1.7b-webgl2",
 		chatLocalFallback: "lfm2.5-350m-wasm",
 		thinking: false
 	};
@@ -37,10 +37,10 @@ globalThis.llmLocal = (() => {
 		repo: "onnx-community/Qwen3.5-0.8B-ONNX-OPT", revision: "38921de669a7e3195a843212a6f8fa3f78d1f550"
 	};
 	const qwen35SmallMetadata = [
-		["config.json", 2850, "a62160a8080c5ac0fda5a48262c831dedd7af051df59d64e7377408f541db335"],
+		["config.json", 2849, "36fed6a902ccd06ef19a452bd5a0750bd88fe347d06ab75ef515615bac5b296d"],
 		["generation_config.json", 248, "dc0cbe66543f310896469b7b1448af792f403293a1080baaf04d586c57b23e48"],
 		["tokenizer.json", 19226111, "89da80cc6689bef4d90cc1028249436975ffb0814618f1d93c65310e05801a9b"],
-		["tokenizer_config.json", 9160, "37a5d40e14f393186447d753a39f84d64c6758622111ff40a9c26f43f57d69f0"],
+		["tokenizer_config.json", 9161, "fccbff64ebe09343aa2171028657f5b038db96fb4f657609bc76743eddfa3b9d"],
 		["chat_template.jinja", 7755, "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"]
 	];
 	const lfm350 = {
@@ -317,6 +317,13 @@ globalThis.llmLocal = (() => {
 			}
 		}
 	];
+	// Both GPU implementations consume the same pinned model files and cache keys.
+	for (const modelId of ["lfm2.5-350m", "qwen3.5-0.8b", "llama-3.2-1b-instruct", "lfm3-1.7b"]) {
+		const primary = models.find(model => model.id === modelId + "-webgpu");
+		// The Qwen decoder's tied LM head also supplies its input embeddings.
+		const files = primary.files.filter(([name]) => !name.startsWith("onnx/embed_tokens_"));
+		models.push({ ...primary, files, id: modelId + "-webgl2", device: "webgl2", shaderF16: false });
+	}
 	let engine;
 	let operation;
 	let preparation;
@@ -328,7 +335,7 @@ globalThis.llmLocal = (() => {
 		const { repo, revision, files } = build;
 		const modelPath = `${root}${model.modelId ?? model.id}/${revision}/`;
 		// The CPU-only build includes quantized embedding kernels omitted from the WebGPU build.
-		const runtime = build.cpuRuntime ? transformerModelAssets.cpuRuntime : [transformerModelAssets.runtime];
+		const runtime = model.device === "webgl2" ? [] : build.cpuRuntime ? transformerModelAssets.cpuRuntime : [transformerModelAssets.runtime];
 		return [...runtime, ...files
 			.map(([name, size, digest]) => ({
 				name, size, digest, path: modelPath + name,
@@ -357,11 +364,13 @@ globalThis.llmLocal = (() => {
 		for (const name of files) modelPaths.add(root.slice(1) + path + "/" + name);
 	}
 
-	function modelPair(primaryId, fallbackId) {
+	function modelPair(primaryId, fallbackId, webgl2Id = defaultConfig.chatLocalWebGL2) {
+		const webgl2 = models.find(model => model.id === webgl2Id && model.device === "webgl2");
 		const primary = models.find(model => model.id === primaryId && model.device === "webgpu");
 		const fallback = models.find(model => model.id === fallbackId && model.device === "wasm");
-		if (!primary || !fallback) throw new Error("Select a primary WebGPU model and a WASM fallback in Models.");
-		return { primary, fallback, key: JSON.stringify([primary.id, primary.revision, fallback.id, fallback.revision]) };
+		if (!primary || !webgl2 || !fallback) throw new Error("Select a WebGPU, WebGL2, and WASM model in Models.");
+		const candidates = [primary, webgl2, fallback];
+		return { primary, fallback, candidates, key: JSON.stringify(candidates.map(model => [model.id, model.revision])) };
 	}
 
 	function modelForDevice(id, device) {
@@ -374,17 +383,18 @@ globalThis.llmLocal = (() => {
 		return {
 			chatLocalPrimary: config[primaryConfigKey] ?? chatLocalPrimary ??
 				modelForDevice(chatLocalModel, "webgpu")?.id ?? defaultConfig.chatLocalPrimary,
+			chatLocalWebGL2: config.chatLocalWebGL2 ?? defaultConfig.chatLocalWebGL2,
 			chatLocalFallback: chatLocalFallback ?? modelForDevice(chatLocalModel, "wasm")?.id ?? defaultConfig.chatLocalFallback
 		};
 	}
 
-	function requestSelection(id, fallbackId, device) {
-		if (device === undefined || fallbackId !== undefined) return modelPair(id, fallbackId);
+	function requestSelection(id, fallbackId, device, webgl2Id) {
+		if (device === undefined || fallbackId !== undefined) return modelPair(id, fallbackId, webgl2Id);
 		// Standalone callers can still pass a model ID and an explicit device.
-		if (device === "auto") return modelPair(modelForDevice(id, "webgpu")?.id, modelForDevice(id, "wasm")?.id);
+		if (device === "auto") return modelPair(modelForDevice(id, "webgpu")?.id, modelForDevice(id, "wasm")?.id, webgl2Id);
 		const primary = modelForDevice(id, device);
 		if (!primary) throw new Error("Select a supported browser model and device.");
-		return { primary, key: primary.id };
+		return { primary, candidates: [primary], key: primary.id };
 	}
 
 	function supportsImages({ model, device, fallbackModel }) {
@@ -392,7 +402,8 @@ globalThis.llmLocal = (() => {
 		return modelForDevice(model, primaryDevice)?.vision === true;
 	}
 
-	const modelLabel = model => `${model.label} · ${model.device === "webgpu" ? "WebGPU" : "WASM"}`;
+	const deviceLabels = { webgpu: "WebGPU", webgl2: "WebGL2", wasm: "WASM" };
+	const modelLabel = model => `${model.label} · ${deviceLabels[model.device]}`;
 
 	function readyState({ model, fallbackReason }) {
 		return {
@@ -401,7 +412,11 @@ globalThis.llmLocal = (() => {
 		};
 	}
 
-	async function webgpuBufferBytes(model, signal) {
+	async function checkDevice(model, signal) {
+		if (model.device === "webgl2") {
+			modelWebGLContext().getExtension("WEBGL_lose_context")?.loseContext();
+			return;
+		}
 		if (model.device !== "webgpu") return;
 		const adapter = await untilAborted(Promise.resolve(navigator.gpu?.requestAdapter()).catch(() => undefined), signal);
 		if (!adapter) throw new Error("WebGPU is unavailable in this browser.");
@@ -411,12 +426,17 @@ globalThis.llmLocal = (() => {
 		return Math.min(adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize);
 	}
 
-	async function status({ model, fallbackModel, device, timeoutMs }, { onProgress, signal, prepare = true } = {}) {
+	async function status({ model, webgl2Model, fallbackModel, device, timeoutMs }, { onProgress, signal, prepare = true } = {}) {
 		try {
 			signal?.throwIfAborted();
-			const pair = requestSelection(model, fallbackModel, device);
+			const pair = requestSelection(model, fallbackModel, device, webgl2Model);
 			usePair(pair);
-			if (!prepare) return engine?.ready ? readyState(engine) : { ready: false, pending: true, label: modelLabel(pair.primary) };
+			if (!prepare) {
+				if (engine?.ready) return readyState(engine);
+				return { ready: false, pending: true,
+					label: pair.fallback ? "Browser model · loads on send" : modelLabel(pair.primary),
+					modelOrder: pair.candidates.map(modelLabel).join(" → ") };
+			}
 			const session = await preparePair(pair, { onProgress, signal, timeoutMs, allowRetry: !operation });
 			return readyState(session);
 		} catch (error) {
@@ -428,7 +448,7 @@ globalThis.llmLocal = (() => {
 	async function download(vfs, id, device, report = () => {}, signal) {
 		const model = modelForDevice(id, device);
 		if (!model) throw new Error("Select a supported browser model and device.");
-		await webgpuBufferBytes(model, signal);
+		await checkDevice(model, signal);
 		await prepareAssets(vfs, model, report, signal);
 	}
 
@@ -751,10 +771,55 @@ globalThis.llmLocal = (() => {
 	// Run in a Blob worker so the same bundle also starts from file://.
 	function runWorker(createReply, lfmToolFormat, xmlToolFormat) {
 		let tokenizer, model, processor, RawImage, TextStreamer, InterruptableStoppingCriteria, toolFormat;
-		let chunkSize = 256;
+		let chunkSize = 256, generateWebGL;
+		let canCacheConversation = false, promptCache, replyCache;
 		let supportsTools = true, modelStopTokens = [];
-		self.onmessage = async ({ data }) => {
+		// Generation updates a DynamicCache in place and disposes superseded tensors.
+		// The checkpoint owns its tensors. The decoder borrows them for its first
+		// forward pass, then owns the new tensors produced by subsequent passes.
+		let BorrowedTensor;
+		function checkpoint(cache, ids, length, images) {
+			if (!cache || length < 1 || Object.values(cache).some(tensor => tensor instanceof BorrowedTensor)) return;
+			try {
+				if (cache.get_seq_length() === length) return { cache, ids: ids.slice(0, length), images };
+			} catch { /* A decoder must report the sequence length to accept an external cache. */ }
+		}
+		function keepPrompt(cache, ids, length, images) {
+			const saved = checkpoint(cache, ids, length, images);
+			if (!saved) throw new Error("The decoder did not return a complete prompt cache.");
+			const borrowed = new cache.constructor(Object.fromEntries(Object.entries(cache).map(([name, tensor]) =>
+				[name, new BorrowedTensor(tensor.ort_tensor)])));
+			promptCache = saved;
+			return borrowed;
+		}
+		function matches(saved, ids, images) {
+			return saved && saved.images.length === images.length && saved.images.every((url, i) => url === images[i])
+				&& saved.ids.length < ids.length && saved.ids.every((id, i) => id === ids[i]);
+		}
+		async function clearCheckpoints(keep) {
+			for (const saved of [promptCache, replyCache]) {
+				if (saved && saved !== keep) await saved.cache.dispose();
+			}
+			promptCache = replyCache = undefined;
+		}
+		// Compare actual token IDs at the boundary, including tokenizer merges.
+		// Vision processors expand image placeholders earlier in the prompt.
+		function promptBoundary(conversation, options, ids, images) {
+			const formatter = processor ?? tokenizer;
+			const tokenize = add_generation_prompt => tokenizer(formatter.apply_chat_template(conversation,
+				{ ...options, add_generation_prompt, tokenize: false }), { add_special_tokens: false }).input_ids.data;
+			const history = tokenize(false);
+			const raw = images.length ? tokenize(true) : ids;
+			let end = 0;
+			while (end < history.length && end < raw.length - 1 && history[end] === raw[end]) end++;
+			const tail = raw.subarray(end);
+			const boundary = ids.length - tail.length;
+			return boundary > 0 && tail.every((id, i) => id === ids[boundary + i]) ? boundary : 0;
+		}
+		self.onmessage = ({ data }) => respond(data);
+		async function respond(data) {
 			const { setup, messages, tools, thinking, temperature, stopTokens, maxTokens, stream, contextLimit } = data;
+			let cache, retryWithoutCache = false, publishedText = false;
 			try {
 				if (setup) {
 					const { modules, wasm, files, id, root, device, dtype, vision, bufferBytes, prefillChunkSize = 768 } = setup;
@@ -784,8 +849,8 @@ globalThis.llmLocal = (() => {
 									: new Response(null, { status: 404 });
 							}
 						});
-						Object.assign(env.backends.onnx.wasm, {
-							numThreads: 1, proxy: false, wasmPaths: { mjs: factoryURL }, wasmBinary: await wasm.arrayBuffer()
+						if (wasm) Object.assign(env.backends.onnx.wasm, {
+							numThreads: setup.wasmThreads, proxy: false, wasmPaths: { mjs: factoryURL }, wasmBinary: await wasm.arrayBuffer()
 						});
 						if (vision) {
 							// AutoProcessor can pick Gemma QAT Mobile's standalone audio preprocessor.
@@ -795,18 +860,26 @@ globalThis.llmLocal = (() => {
 						} else tokenizer = await AutoTokenizer.from_pretrained(id, { local_files_only: true });
 						const textModelClass = setup.toolFormat === "gemma" ? Gemma4ForCausalLM : AutoModelForCausalLM;
 						const modelClass = vision ? AutoModelForImageTextToText : textModelClass;
-						model = await modelClass.from_pretrained(id, {
+						if (device === "webgl2") generateWebGL = await createWebGLTextModel(files, setup.contextLimit);
+						else model = await modelClass.from_pretrained(id, {
 							device, dtype, local_files_only: true,
 							// WebGPU sessions routinely assign some operations to the CPU. Log errors and fatal messages.
 							...(device === "webgpu" ? { session_options: { logSeverityLevel: 3 } } : {})
 						});
-						if (model.config.model_type === "qwen3_5" && !model.sessions.vision_encoder) {
-							// A null pixel_values placeholder is otherwise sent to the vision encoder during cached prefill.
+						if (model?.config.model_type === "qwen3_5") {
+							// Keep the full image grid for rotary positions. A cached text
+							// suffix has no pixels to send to the vision encoder.
 							const prepare = model.prepare_inputs_for_generation.bind(model);
 							model.prepare_inputs_for_generation = (...args) => {
 								const prepared = prepare(...args);
-								delete prepared.pixel_values;
+								if (prepared.pixel_values == null) delete prepared.pixel_values;
 								return prepared;
+							};
+						}
+						if (device === "webgpu" || device === "wasm") {
+							canCacheConversation = !model.config.is_encoder_decoder;
+							BorrowedTensor = class extends transformers.Tensor {
+								dispose() { /* The saved checkpoint owns the underlying ONNX tensor. */ }
 							};
 						}
 						if (device === "webgpu") {
@@ -831,10 +904,10 @@ globalThis.llmLocal = (() => {
 				const templateOptions = {
 					tools: definitions, add_generation_prompt: true, enable_thinking: thinking
 				};
-				let inputs;
+				let inputs, conversation = inputMessages;
+				const imageURLs = [];
 				if (processor) {
-					const imageURLs = [];
-					const conversation = inputMessages.map(message => {
+					conversation = inputMessages.map(message => {
 						if (!Array.isArray(message.content)) return message;
 						return { ...message, content: message.content.map(part => {
 							if (part.type !== "image_url") return part;
@@ -864,13 +937,57 @@ globalThis.llmLocal = (() => {
 						{ code: "context-limit" }
 					);
 				}
-				// Bound the size of the logits and report activity as the key/value cache fills.
-				let cache;
-				// The vision decoder keeps only the last logits and needs all image tokens during prefill.
-				if (!processor && promptTokens > chunkSize) {
+				const remember = canCacheConversation && data.cacheConversation !== false;
+				let cachedTokens = 0;
+				const ids = inputs.input_ids.data;
+				if (remember) {
+					retryWithoutCache = true;
+					const saved = [replyCache, promptCache].find(entry => matches(entry, ids, imageURLs));
+					await clearCheckpoints(saved);
+					if (saved) {
+						cache = saved.cache;
+						cachedTokens = saved.ids.length;
+						self.postMessage({ status: `Reusing ${cachedTokens} conversation tokens locally…` });
+					}
+				} else {
+					// Leave room for an independent request such as the background title.
+					const available = contextLimit - promptTokens - limit;
+					if (replyCache && replyCache.ids.length + (promptCache?.ids.length ?? 0) > available) {
+						await replyCache.cache.dispose();
+						replyCache = undefined;
+					}
+					if (promptCache && promptCache.ids.length > available) await clearCheckpoints();
+				}
+				let boundary = 0;
+				if (cachedTokens && promptTokens - cachedTokens <= Math.min(chunkSize, cachedTokens)) {
+					// For a short follow-up the existing checkpoint covers most of the
+					// history. Read the entire suffix in one pass and keep that checkpoint.
+					cache = keepPrompt(cache, ids, cachedTokens, imageURLs);
+				} else if (remember) {
+					boundary = promptBoundary(conversation, templateOptions, ids, imageURLs);
+					if (imageURLs.length) {
+						const imageToken = model.config.image_token_id ?? model.config.image_token_index;
+						// A checkpoint for these images must include every expanded image token.
+						const lastImage = imageToken == null ? -1 : ids.lastIndexOf(BigInt(imageToken));
+						if (lastImage < 0 || lastImage >= boundary) boundary = 0;
+					}
+				}
+				// Images must be encoded together. Once the cached prefix includes them,
+				// keep only the grid metadata needed to position the remaining text.
+				function dropCachedPixels() {
+					delete inputs.pixel_values;
+					delete inputs.image_position_ids;
+				}
+				if (cachedTokens) dropCachedPixels();
+				const step = processor ? promptTokens : chunkSize;
+				let end = cachedTokens;
+				if (!generateWebGL && (promptTokens - end > step || boundary > end)) {
 					self.postMessage({ status: "Reading the prompt locally…" });
-					for (let end = chunkSize; end < promptTokens; end += chunkSize) {
+					while (end < promptTokens) {
+						end = Math.min(end + step, boundary > end ? boundary : promptTokens);
+						if (end === promptTokens) break;
 						const prefix = await model.generate({
+							...inputs,
 							input_ids: inputs.input_ids.slice(null, [0, end]),
 							attention_mask: inputs.attention_mask.slice(null, [0, end]),
 							...(cache ? { past_key_values: cache } : {}),
@@ -878,15 +995,23 @@ globalThis.llmLocal = (() => {
 						});
 						// The cache contains the input tokens only. The sampled token is discarded.
 						cache = prefix.past_key_values;
+						if (end === boundary) {
+							cache = keepPrompt(cache, ids, end, imageURLs);
+							dropCachedPixels();
+						}
 						self.postMessage({ status: `Reading the prompt locally… ${Math.floor(end / promptTokens * 100)}%` });
 					}
 				}
-				self.postMessage({ status: "Generating locally…" });
+				if (!generateWebGL) self.postMessage({ status: "Generating locally…" });
 				let lastActivity = performance.now();
 				let completionTokens = 0;
 				const stopping = new InterruptableStoppingCriteria();
-				const reply = createReply(text => { if (stream) self.postMessage({ text }); },
-					supportsTools && tools.length > 0, [...modelStopTokens, ...stopTokens], toolFormat, tools, thinking);
+				const reply = createReply(text => {
+					if (stream) {
+						publishedText = true;
+						self.postMessage({ text });
+					}
+				}, supportsTools && tools.length > 0, [...modelStopTokens, ...stopTokens], toolFormat, tools, thinking);
 				const streamer = new TextStreamer(tokenizer, {
 					skip_prompt: true, skip_special_tokens: false, clean_up_tokenization_spaces: false,
 					callback_function(text) {
@@ -902,11 +1027,20 @@ globalThis.llmLocal = (() => {
 						}
 					}
 				});
-				await model.generate({ ...inputs, ...(cache ? { past_key_values: cache } : {}),
-					max_new_tokens: limit, streamer, stopping_criteria: stopping,
-					do_sample: temperature > 0, ...(temperature > 0 ? { temperature } : {}) });
-				// generate updates an existing cache in place and leaves its disposal to the caller.
-				await cache?.dispose();
+				let sequences;
+				if (generateWebGL) await generateWebGL(inputs.input_ids, limit, temperature, streamer, () => reply.stopped);
+				else {
+					retryWithoutCache = remember;
+					const result = await model.generate({ ...inputs, ...(cache ? { past_key_values: cache } : {}),
+						max_new_tokens: limit, streamer, stopping_criteria: stopping,
+						do_sample: temperature > 0, ...(temperature > 0 ? { temperature } : {}),
+						...(remember ? { return_dict_in_generate: true } : {}) });
+					retryWithoutCache = false;
+					if (remember) {
+						cache = result.past_key_values;
+						sequences = result.sequences;
+					}
+				}
 				const message = reply.finish();
 				const finishReason = message.tool_calls?.length ? "tool_calls" :
 					!reply.stopped && completionTokens >= limit ? "length" : "stop";
@@ -914,11 +1048,24 @@ globalThis.llmLocal = (() => {
 					throw new Error("The browser model reached its output limit before answering. " +
 						(thinking ? "Try turning off Allow thinking." : "Try a shorter prompt or start a new chat."));
 				}
-				self.postMessage({ result: { message, finishReason, promptTokens, completionTokens } });
+				if (sequences && sequences.data.length - 1 + (promptCache?.ids.length ?? 0) <= contextLimit) {
+					// The last sampled token has not been fed into the decoder.
+					replyCache = checkpoint(cache, sequences.data, sequences.data.length - 1, imageURLs);
+					if (replyCache) cache = undefined;
+				}
+				await cache?.dispose();
+				cache = undefined;
+				self.postMessage({ result: { message, finishReason, promptTokens, completionTokens, cachedPromptTokens: cachedTokens } });
 			} catch (error) {
+				await cache?.dispose().catch(() => {});
+				if (retryWithoutCache && !publishedText) {
+					// Retry a rejected checkpoint on the same backend with a fresh prefill.
+					await clearCheckpoints();
+					return respond({ ...data, cacheConversation: false });
+				}
 				self.postMessage({ error: error?.message || String(error), code: error?.code });
 			}
-		};
+		}
 	}
 
 	function release() {
@@ -948,7 +1095,7 @@ globalThis.llmLocal = (() => {
 	// A fallback belongs to a page's worker. A settings change or successful primary test can ask
 	// another page to retry at its next preparation without interrupting an active inference request.
 	function queuePrimaryRetry(key) {
-		if (key === activePairKey && (engine?.fallbackReason || preparation?.model?.device === "wasm")) retryPending = true;
+		if (key === activePairKey && (engine?.fallbackReason || (preparation?.model && preparation.model.device !== "webgpu"))) retryPending = true;
 	}
 
 	function onModelStatusChange(listener) {
@@ -970,8 +1117,8 @@ globalThis.llmLocal = (() => {
 		return modelChannel;
 	}
 
-	function requestPrimaryRetry(primaryId, fallbackId, { share = false } = {}) {
-		const { key } = modelPair(primaryId, fallbackId);
+	function requestPrimaryRetry(primaryId, fallbackId, { share = false, webgl2Model } = {}) {
+		const { key } = modelPair(primaryId, fallbackId, webgl2Model);
 		queuePrimaryRetry(key);
 		if (share) {
 			try { getModelChannel()?.postMessage({ retryPrimary: key }); }
@@ -1049,31 +1196,41 @@ globalThis.llmLocal = (() => {
 		]), signal);
 		signal.throwIfAborted();
 		if (blobs.some(blob => !blob)) throw new Error("Model files are missing. Download the model again in Models.");
-		const [wasm, ...files] = blobs;
+		const files = blobs;
+		const webgl = model.device === "webgl2";
+		const wasm = webgl ? null : files.shift();
 		const cpuOnly = build.cpuRuntime;
 		const factory = cpuOnly ? new Blob([files.shift()], { type: "text/javascript" }) : modules.factory;
-		const setup = { modules: { ...modules, factory }, wasm, id: model.modelId ?? model.id, root,
+		const setup = { modules: { ...modules, factory }, wasm, contextLimit, id: model.modelId ?? model.id, root,
 			device: model.device, bufferBytes, dtype: build.dtype, vision: model.vision,
 			toolFormat: model.toolFormat, prefillChunkSize: model.prefillChunkSize, supportsTools: model.supportsTools,
 			stopTokens: model.stopTokens,
-			files: Object.fromEntries(manifest.slice(cpuOnly ? 2 : 1).map(({ name }, index) => [name, files[index]])) };
-		const url = URL.createObjectURL(new Blob([`(${runWorker})(${createReply}, ${lfmToolFormat}, ${xmlToolFormat});`],
-			{ type: "text/javascript" }));
-		let session;
-		try {
-			session = engine = { model, url, worker: new Worker(url) };
-			await exchange(session.worker, { setup }, { signal, onActivity: touch });
-			signal.throwIfAborted();
-			session.ready = true;
-			return session;
-		} catch (error) {
-			if (!session) URL.revokeObjectURL(url);
-			else if (engine === session) release();
-			throw error;
+			files: Object.fromEntries(manifest.slice(manifest.length - files.length).map(({ name }, index) => [name, files[index]])) };
+		const source = new Blob([webgl ? modelWebGLContext.toString() + "\n" + createWebGLTextModel.toString() + "\n" : "", `(${runWorker})(${createReply}, ${lfmToolFormat}, ${xmlToolFormat});`],
+			{ type: "text/javascript" });
+		const useWasmThreads = model.device === "wasm" && globalThis.crossOriginIsolated &&
+			typeof SharedArrayBuffer === "function" && navigator.hardwareConcurrency > 2;
+		// Zero lets ONNX Runtime size its CPU thread pool. If the pool cannot
+		// initialize, retry the same cached build in a fresh single-thread worker.
+		for (const wasmThreads of useWasmThreads ? [0, 1] : [1]) {
+			const url = URL.createObjectURL(source);
+			let session;
+			try {
+				session = engine = { model, url, worker: new Worker(url) };
+				await exchange(session.worker, { setup: { ...setup, wasmThreads } }, { signal, onActivity: touch });
+				signal.throwIfAborted();
+				session.ready = true;
+				return session;
+			} catch (error) {
+				if (!session) URL.revokeObjectURL(url);
+				else if (engine === session) release();
+				signal.throwIfAborted();
+				if (wasmThreads === 1) throw error;
+			}
 		}
 	}
 
-	async function preparePair(pair, { onProgress, signal, timeoutMs, primaryError, allowRetry = true, requiresVision = false } = {}) {
+	async function preparePair(pair, { onProgress, signal, timeoutMs, failedSession, failureMessage, allowRetry = true, requiresVision = false } = {}) {
 		signal?.throwIfAborted();
 		const { primary, fallback } = pair;
 		if (requiresVision) {
@@ -1084,17 +1241,17 @@ globalThis.llmLocal = (() => {
 			if (preparation) preparation.requiresVision = true;
 			if (engine && !engine.model.vision) release();
 		}
-		if (allowRetry && retryPending && fallback && !primaryError) {
+		if (allowRetry && retryPending && fallback && !failedSession) {
 			retryPending = false;
-			if (preparation?.model === fallback) {
+			if (preparation?.model && preparation.model !== primary) {
 				preparation.controller.abort(new DOMException("Retrying the primary browser model.", "AbortError"));
 				preparation = undefined;
 			}
-			if (engine?.model === fallback) release();
+			if (engine && engine.model !== primary) release();
 		}
 		let task = preparation;
 		if (!task) {
-			if (engine?.ready && !primaryError) {
+			if (engine?.ready && !failedSession) {
 				const session = engine;
 				onProgress?.(readyState(session));
 				return session;
@@ -1110,11 +1267,11 @@ globalThis.llmLocal = (() => {
 				const signal = preparing.controller.signal;
 				const label = modelLabel(model);
 				publish({ label, message: failure
-					? `${modelLabel(primary)} failed. Switching to ${label}…` : `Checking ${label}…` });
+					? `${failure} Switching to ${label}…` : `Checking ${label}…` });
 				const { vfs, bufferBytes } = await withIdleDeadline(signal, timeoutMs, async request => {
 					const vfs = await untilAborted(Promise.resolve(globalThis.vfsReady), request);
 					if (!vfs) throw new Error("The browser model needs access to the virtual file system.");
-					return { vfs, bufferBytes: await webgpuBufferBytes(model, request) };
+					return { vfs, bufferBytes: await checkDevice(model, request) };
 				});
 				const report = (fallback || model.vision) && ((_name, loaded, total) =>
 					publish({ label, message: `Downloading ${label}…`, loaded, total }));
@@ -1122,27 +1279,22 @@ globalThis.llmLocal = (() => {
 				publish({ label, message: `Loading ${label}…` });
 				const session = await withIdleDeadline(signal, timeoutMs, (request, touch) =>
 					loadEngine(vfs, model, build, bufferBytes, request, touch));
-				if (failure) session.fallbackReason = `${modelLabel(primary)} failed: ${failure.message || failure}`;
+				if (failure) session.fallbackReason = failure;
 				publish(readyState(session));
 				return session;
 			};
 			task.promise = (async () => {
-				let failure = primaryError;
-				if (!failure) {
-					try { return await install(primary); }
+				const failures = failureMessage ? [failureMessage] : [];
+				const start = failedSession ? pair.candidates.indexOf(failedSession.model) + 1 : 0;
+				for (const candidate of pair.candidates.slice(start)) {
+					if (preparing.requiresVision && !candidate.vision) continue;
+					try { return await install(candidate, failures.join(" ")); }
 					catch (error) {
 						preparing.controller.signal.throwIfAborted();
-						if (!fallback || (preparing.requiresVision && !fallback.vision)) throw error;
-						failure = error;
+						failures.push(`${modelLabel(candidate)} failed: ${error.message || error}`);
 					}
 				}
-				try { return await install(fallback, failure); }
-				catch (error) {
-					preparing.controller.signal.throwIfAborted();
-					if (!failure) throw error;
-					throw new Error(`${modelLabel(primary)} failed: ${failure.message || failure}. ` +
-						`${modelLabel(fallback)} failed: ${error.message || error}`, { cause: error });
-				}
+				throw new Error(failures.join(" "));
 			})().finally(() => {
 				if (preparation === preparing) preparation = undefined;
 			});
@@ -1184,9 +1336,9 @@ globalThis.llmLocal = (() => {
 		return { normalized, requiresVision };
 	}
 
-	async function generate({ model, fallbackModel, device, messages, tools, thinking, maxTokens, temperature, stopTokens,
-		toolChoice, stream, signal, timeoutMs, onToken, onStatus, onProgress, onRestart }) {
-		const pair = requestSelection(model, fallbackModel, device);
+	async function generate({ model, webgl2Model, fallbackModel, device, messages, tools, thinking, maxTokens, temperature, stopTokens,
+		toolChoice, stream, signal, timeoutMs, onToken, onStatus, onProgress, onRestart, cacheConversation }) {
+		const pair = requestSelection(model, fallbackModel, device, webgl2Model);
 		if (toolChoice && !["auto", "none"].includes(toolChoice)) {
 			throw new Error("Browser chat models support automatic tool selection.");
 		}
@@ -1199,7 +1351,7 @@ globalThis.llmLocal = (() => {
 		usePair(pair);
 		const controller = operation = new AbortController();
 		const request = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-		const payload = { stream, contextLimit, thinking: thinking === true,
+		const payload = { stream, contextLimit, cacheConversation, thinking: thinking === true,
 			messages: normalized,
 			tools: toolChoice === "none" || !Array.isArray(tools) ? [] : tools,
 			maxTokens: Number.isSafeInteger(maxTokens) && maxTokens > 0 ? Math.min(maxTokens, 4096) : 1024,
@@ -1222,14 +1374,16 @@ globalThis.llmLocal = (() => {
 			const options = { signal: request, timeoutMs, onProgress: report, requiresVision };
 			let session = await preparePair(pair, options);
 			let reply;
-			try { reply = await attempt(session); }
-			catch (error) {
-				request.throwIfAborted();
-				if (!pair.fallback || session.model !== pair.primary || error.code === "context-limit") throw error;
-				if (requiresVision && !pair.fallback.vision) throw error;
-				onRestart?.();
-				session = await preparePair(pair, { ...options, primaryError: error });
-				reply = await attempt(session);
+			for (;;) {
+				try { reply = await attempt(session); break; }
+				catch (error) {
+					request.throwIfAborted();
+					if (session.model === pair.candidates.at(-1) || requiresVision || error.code === "context-limit") throw error;
+					onRestart?.();
+					const failureMessage = [session.fallbackReason, `${modelLabel(session.model)} failed: ${error.message || error}`]
+						.filter(Boolean).join(" ");
+					session = await preparePair(pair, { ...options, failedSession: session, failureMessage });
+				}
 			}
 			if (pair.fallback && !onRestart && stream && reply.message.content) onToken?.(reply.message.content);
 			return { ...reply, model: device !== undefined && fallbackModel === undefined ? model : session.model.id };
@@ -1253,7 +1407,7 @@ globalThis.llmLocal = (() => {
 				return preview("generate", [options, Boolean(onRestart)], signal, (name, value) => handlers[name]?.(value));
 			},
 			close: closePreview,
-			requestPrimaryRetry: (primary, fallback) => { void preview("retry", [primary, fallback]).catch(() => {}); }
+			requestPrimaryRetry: (primary, fallback, { webgl2Model } = {}) => { void preview("retry", [primary, fallback, webgl2Model]).catch(() => {}); }
 		};
 	}
 
@@ -1277,7 +1431,7 @@ globalThis.llmLocal = (() => {
 					onRestart: args[1] ? () => emit("restart") : undefined
 				});
 			case "retry":
-				return requestPrimaryRetry(args[0], args[1]);
+				return requestPrimaryRetry(args[0], args[1], { webgl2Model: args[2] });
 			case "close":
 				return close();
 			default:

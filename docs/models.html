@@ -5,13 +5,13 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
 		<title>Local AI Models and Ollama Setup · SUSI Builder</title>
-		<meta name="description" content="Choose and test a browser model with WebGPU and a WASM fallback. Follow the Ollama setup steps to connect a model running on your computer." />
+		<meta name="description" content="Choose and test a browser model with WebGPU, WebGL2, or WASM. Follow the Ollama setup steps to connect a model running on your computer." />
 		<link rel="canonical" href="https://susi.ai/models.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/models.html" />
 		<meta property="og:title" content="Local AI Models and Ollama Setup · SUSI Builder" />
-		<meta property="og:description" content="Choose and test a browser model with WebGPU and a WASM fallback. Follow the Ollama setup steps to connect a model running on your computer." />
+		<meta property="og:description" content="Choose and test a browser model with WebGPU, WebGL2, or WASM. Follow the Ollama setup steps to connect a model running on your computer." />
 		<meta property="og:image" content="https://susi.ai/assets/share/models.jpg" />
 		<meta property="og:image:type" content="image/jpeg" />
 		<meta property="og:image:width" content="1200" />
@@ -254,10 +254,11 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 										</header>
 										<div class="info-panel" id="browser-model-guide" popover="hint" role="region" aria-labelledby="browser-model-guide-title">
 											<strong id="browser-model-guide-title">Choose a browser model</strong>
-											<p>Start with the defaults for your device. <b>Primary · WebGPU</b> uses your graphics processor. If that model can’t run, Chat tries <b>Fallback · WASM</b> on your CPU. Both run in this browser.</p>
-											<p>Choosing either model saves it for Chat. Use <b>Run test</b> to check that it replies.</p>
+											<p>Chat tries <b>Primary · WebGPU</b> first, then <b>Second · WebGL2</b>. Both default to <b>LFM3 1.7B</b> on phones and desktops. If WebGL2 replies are slow, try <b>LFM2.5 350M</b>, the smallest model. You can also choose <b>Qwen3.5 0.8B</b> or <b>Llama 3.2 1B Instruct</b>. All four WebGL2 models process prompts and generate replies on your GPU. WebGL2 reuses files downloaded for WebGPU. If both GPU options fail, Chat uses your selected <b>WASM</b> model on the CPU.</p>
+											<p>For faster follow-ups with WebGPU or WASM, keep the chat tab open. Chat can reuse the part of your prompt it has already processed, including images on vision models. Editing earlier text or replacing an image can make Chat read the prompt again. WASM also uses multiple CPU threads when the browser allows shared memory on this page.</p>
+											<p>Selecting a model saves your choice for that backend. Use <b>Run test</b> to check that it replies.</p>
 										</div>
-										<p id="browser-model-help">Run local AI models in your browser with WebGPU and a WASM fallback.
+										<p id="browser-model-help">Run local AI models in your browser with WebGPU, WebGL2, or WASM.
 											Models download as needed and work offline once downloaded. You can also connect to Ollama
 											or another OpenAI-compatible API endpoint.</p>
 										<p id="model-status" role="status"></p>
@@ -452,6 +453,7 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/page-settings.js"></script>
 		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/lfm3-webgl2.js"></script>
 		<script defer src="js/llm-local.js"></script>
 		<script defer src="js/stt.js"></script>
 		<script defer src="js/tts.js"></script>

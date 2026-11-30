@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build the matching Unkernel SDK and release manifest for the static site."""
 import argparse
+import base64
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -14,6 +16,8 @@ parser.add_argument("checkout", type=Path)
 parser.add_argument("release", type=Path, help="GitHub release JSON for the checked-out tag")
 parser.add_argument("output", type=Path, help="Published linux-runtime directory containing <tag>/ and the two images")
 parser.add_argument("--esbuild", default="esbuild")
+parser.add_argument("--binaryen", required=True, type=Path, help="Installed Binaryen JS module (index.js)")
+parser.add_argument("--file-bundle", type=Path, help="Also write docs/linux-runtime/compatibility.js for local file testing before deployment")
 args = parser.parse_args()
 release = json.loads(args.release.read_text())
 tag = release["tag_name"]
@@ -40,7 +44,8 @@ banner = f"/*! Unkernel {tag} | Copyright 2026 Pooya Parsa | MIT, see LICENSE-MI
 with tempfile.TemporaryDirectory() as temp:
     js = Path(temp) / "js"
     shutil.copytree(args.checkout / "js", js, symlinks=True)
-    for name in ["unkernel-create-append.patch", "unkernel-blob-disk.patch", "unkernel-apt-fetch.patch"]:
+    shutil.copyfile(Path(__file__).with_name("unkernel-stacks.js"), js / "core" / "susi-stacks.js")
+    for name in ["unkernel-create-append.patch", "unkernel-blob-disk.patch", "unkernel-apt-fetch.patch", "unkernel-asyncify.patch"]:
         patch = Path(__file__).with_name(name).resolve()
         subprocess.run(["patch", "-s", "-p1", "-i", str(patch)], cwd=js, check=True)
     build = [args.esbuild, "--bundle", "--platform=browser", "--format=iife", "--minify",
@@ -63,4 +68,14 @@ with tempfile.TemporaryDirectory() as temp:
         shutil.copyfile(args.checkout / notice, dest / notice)
 
 files["terminal-sdk.js"] = describe(dest / "terminal-sdk.js")
-(args.output / "release.json").write_text(json.dumps({"tag": tag, "files": files}, indent=2) + "\n")
+compat = dest / "unkernel-asyncify.wasm"
+subprocess.run(["node", Path(__file__).with_name("build-unkernel-asyncify.mjs"), args.binaryen,
+                dest / "unkernel.wasm", compat], check=True)
+files[compat.name] = describe(compat)
+manifest = {"tag": tag, "files": files}
+(args.output / "release.json").write_text(json.dumps(manifest, indent=2) + "\n")
+if args.file_bundle:
+    packed = {name: base64.b64encode(gzip.compress((dest / name).read_bytes(), mtime=0)).decode("ascii")
+              for name in ("terminal-sdk.js", compat.name)}
+    args.file_bundle.parent.mkdir(parents=True, exist_ok=True)
+    args.file_bundle.write_text("globalThis.susiLinuxFileRelease = " + json.dumps({"release": manifest, "gzip": packed}) + ";\n")
