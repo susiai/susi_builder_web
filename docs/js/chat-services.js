@@ -1,7 +1,58 @@
 "use strict";
 
-function createChatServices(getVfs) {
+function createChatServices(getVfs, { modelPreferences, readApiKey = readLLMApiKey, followDefaultChanges = false }) {
 	const inferenceClient = llmClient.create();
+	let chatModels = {};
+
+	function chatModelChoice(config, key) {
+		const saved = chatModels[key];
+		const choice = followDefaultChanges
+			? (saved?.defaultVersion === (config.chatDefaultModelVersion ?? 0) ? saved.choice : undefined)
+			: saved;
+		if (choice?.provider === "api" && choice.host === config.apihost && typeof choice.id === "string" && choice.id.trim()) {
+			return choice;
+		}
+		if (choice?.provider === "browser" && globalThis.llmLocal?.models.some(model => model.device === "webgpu" && model.id === choice.id)) {
+			return choice;
+		}
+		return null;
+	}
+
+	function resolveChatModel(config, key) {
+		const choice = chatModelChoice(config, key);
+		if (choice?.provider === "api") return { ...config, chatProvider: "api", model: choice.id };
+		if (choice?.provider === "browser") {
+			return { ...config, ...llmLocal.localConfig(config), chatProvider: "browser", chatLocalPrimary: choice.id };
+		}
+		return config;
+	}
+
+	async function saveChatModel(key, choice, config) {
+		if (!choice && !Object.hasOwn(chatModels, key)) return;
+		const saved = choice && followDefaultChanges ? { choice, defaultVersion: config?.chatDefaultModelVersion ?? 0 } : choice;
+		if (!await pageSettings.save(modelPreferences, { [key]: saved ?? undefined })) throw new Error("Could not save the model selection.");
+		if (saved) chatModels[key] = saved;
+		else delete chatModels[key];
+	}
+
+	function browserChatModels(selectedId) {
+		const browser = globalThis.llmLocal?.models.filter(model => model.device === "webgpu" &&
+			(model.selectable !== false || model.id === selectedId)) ?? [];
+		return browser.map(model => ({ label: model.label, choice: { provider: "browser", id: model.id } }));
+	}
+
+	async function listChatApiModels(config, signal) {
+		if (config.chatProvider !== "api" && !config.model) return [];
+		const apiKey = await readApiKey(config.apihost);
+		const response = await inferenceClient.listModels({
+			baseUrl: config.apihost, apiKey, signal, timeoutMs: config.requestTimeoutMs
+		});
+		const items = response?.data ?? response?.models ?? response;
+		if (!Array.isArray(items)) throw new Error("The endpoint did not return a model list.");
+		return [...new Set(items.map(item => item?.id || item?.name)
+			.filter(id => typeof id === "string" && id.trim()))].sort();
+	}
+
 	function supportsImages(config) {
 		return Boolean(config && inferenceClient.supportsImages(llmClient.requestOptions(config)));
 	}
@@ -17,7 +68,8 @@ function createChatServices(getVfs) {
 	}
 
 	return {
-		supportsImages, watchWorkspace,
+		supportsImages, watchWorkspace, chatModelChoice, resolveChatModel, saveChatModel, browserChatModels, listChatApiModels,
+		async loadChatModels() { chatModels = await pageSettings.read(modelPreferences); },
 		get ready() { return Boolean(getVfs()); },
 		get wasReset() { return Boolean(getVfs()?.wasReset); },
 		recovering: isWorkspaceRecovering,

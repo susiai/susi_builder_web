@@ -32,6 +32,17 @@ globalThis.llmLocal = (() => {
 		["tokenizer_config.json", 10369, "7c5194eecfd95a4dcbd6b4b502af785d2541fd65a388d1cae7ad43693c67b802"],
 		...metadata
 	];
+	const qwen35Small = {
+		modelId: "qwen3.5-0.8b", label: "Qwen3.5 0.8B", toolFormat: "xml",
+		repo: "onnx-community/Qwen3.5-0.8B-ONNX-OPT", revision: "38921de669a7e3195a843212a6f8fa3f78d1f550"
+	};
+	const qwen35SmallMetadata = [
+		["config.json", 2850, "a62160a8080c5ac0fda5a48262c831dedd7af051df59d64e7377408f541db335"],
+		["generation_config.json", 248, "dc0cbe66543f310896469b7b1448af792f403293a1080baaf04d586c57b23e48"],
+		["tokenizer.json", 19226111, "89da80cc6689bef4d90cc1028249436975ffb0814618f1d93c65310e05801a9b"],
+		["tokenizer_config.json", 9160, "37a5d40e14f393186447d753a39f84d64c6758622111ff40a9c26f43f57d69f0"],
+		["chat_template.jinja", 7755, "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"]
+	];
 	const lfm350 = {
 		modelId: "lfm2.5-350m", label: "LFM2.5 350M", toolFormat: "lfm2",
 		repo: "onnx-community/LFM2.5-350M-ONNX", revision: "7dd4999565b0342c381ba90a3d8fc467d6df19c4"
@@ -43,10 +54,57 @@ globalThis.llmLocal = (() => {
 		["tokenizer_config.json", 3825, "e70cd070c2696bf1b0f1ad303c34502753670cca6f844637821cb1c37e6bea8d"],
 		["chat_template.jinja", 2553, "013eed60546434b6967e3483153d8c5c37abcb1d667f8b1f914683f2a9411531"]
 	];
+	const gemma4WebGPU = {
+		device: "webgpu", shaderF16: true, toolFormat: "gemma", supportsTools: false,
+		stopTokens: ["<turn|>", "<|turn>", "<eos>"]
+	};
+	const gemma4VisionWebGPU = { ...gemma4WebGPU, vision: true, dtype: "q4f16" };
+	const gemma4VisionMetadata = [
+		["generation_config.json", 238, "e6a0b50de21a511f15ac4857b7f227f68ee60ecb1f11255d07b75e0bdc60e155"],
+		["processor_config.json", 1689, "32bdf45d2ad4cc29a0822ddd157a182de76644f0419a6228d151495256e9813c"],
+		["preprocessor_config.json", 43, "4457c6e8a09070d7d5d1cd983fbfb67ebafe602bd98120c3543a024f5d07056b"],
+		["chat_template.jinja", 16317, "781d10940fbc44be40064b5d43a056fc486c84ceaa55538226368b57314132bf"],
+		["tokenizer.json", 19439251, "47bd35616c7c782aaca6ccf48c75f3461d5877170984b8836b375107d0a9f566"],
+		["tokenizer_config.json", 18590, "175c298b7bedbe83b3f2d6eecdc1fc9058cb4ff6d9f115c5990bc82d96336b9e"]
+	];
 	const models = [
 		{
+			...lfm350, id: "lfm2.5-350m-webgpu", device: "webgpu", dtype: "q4f16", shaderF16: true,
+			files: [
+				...lfm350Metadata,
+				["onnx/model_q4f16.onnx", 182827, "3012c28a119828561c90196331435d91c43c1a6ab4898ac79715585fff1dff85"],
+				["onnx/model_q4f16.onnx_data", 254965760, "9256ecd417b801b441d926ebe5ead4ebf50ac1a5a0f8f7914cf60d9d6452ef69"]
+			]
+		},
+		{
+			...qwen35Small, id: "qwen3.5-0.8b-webgpu", device: "webgpu", dtype: "q4f16", shaderF16: true,
+			files: [
+				...qwen35SmallMetadata,
+				["onnx/embed_tokens_q4f16.onnx", 1064, "8218531ac44ae9978d50647f1d907c53c308f758514b992504238c77843c254d"],
+				["onnx/embed_tokens_q4f16.onnx_data", 147005440, "ec4a1f13ff942653b52000a7a0ec40504110d8be9a0ecab2da4d3063588ed563"],
+				["onnx/decoder_model_merged_q4f16.onnx", 697833, "bd556c6ba812cb7c46328d0caf05e9c3a7e3b8b644add85ae21ad7054524d387"],
+				["onnx/decoder_model_merged_q4f16.onnx_data", 435777536, "e3459410bf09b756150fb590778f09a52dda85ca1426f65ecac18192fac18b91"]
+			]
+		},
+		{
+			id: "llama-3.2-1b-instruct-webgpu", modelId: "llama-3.2-1b-instruct", label: "Llama 3.2 1B Instruct",
+			detail: "Text chat · Built with Llama", device: "webgpu", dtype: "q4f16", shaderF16: true,
+			supportsTools: false, stopTokens: ["<|eot_id|>", "<|eom_id|>", "<|end_of_text|>"],
+			repo: "onnx-community/Llama-3.2-1B-Instruct-ONNX", revision: "14007543b6dc92de88daf96a9aa85d2f95ace6ef",
+			files: [
+				["LICENSE.txt", 7712, "0b4284c1f87029e67654c7953afa16279961632cf73dcfe33374c4c2f298fa35"],
+				["config.json", 1161, "7004209e8cdba9890495946c86705430d67c4d167c45df8021df9c3466341ec4"],
+				["generation_config.json", 188, "cc5b5a4024436a2188736eafbe1651f7e758f5478e0200eb0aeb3c2abf445660"],
+				["chat_template.jinja", 3827, "5816fce10444e03c2e9ee1ef8a4a1ea61ae7e69e438613f3b17b69d0426223a4"],
+				["tokenizer.json", 11574638, "3a223ade375cc1d13b04e897ce1d36a04f50140e1ba3d107021ea68d4b5e614c"],
+				["tokenizer_config.json", 54557, "fb8e113b6240ab997fe87464b8b58697cc769a8df40699356e8524d0dfc60c0e"],
+				["onnx/model_q4f16.onnx", 149790, "fccc573530dbefac92a36797262e4228dc6fb474734d80f6781e37744550333c"],
+				["onnx/model_q4f16.onnx_data", 1089605632, "3f11fd184cd0b34f359cc2696c898026dfc0e169e56c3a2505ae964948a873f1"]
+			]
+		},
+		{
 			...qwenSmallOriginal,
-			id: "qwen3-0.6b-webgpu", modelId: "qwen3-0.6b", label: "Qwen3 0.6B",
+			id: "qwen3-0.6b-webgpu", modelId: "qwen3-0.6b", label: "Qwen3 0.6B", selectable: false,
 			device: "webgpu", dtype: "q4f16", shaderF16: true,
 			files: [
 				...qwenSmallMetadata,
@@ -54,7 +112,8 @@ globalThis.llmLocal = (() => {
 			]
 		},
 		{
-			id: "qwen3-1.7b-webgpu", modelId: "qwen3-1.7b", label: "Qwen3 1.7B",
+			// Keep this model available to saved configurations and cached downloads.
+			id: "qwen3-1.7b-webgpu", modelId: "qwen3-1.7b", label: "Qwen3 1.7B", selectable: false,
 			device: "webgpu", dtype: "q4f16", shaderF16: true,
 			repo: "sunxanadu/Qwen3-1.7B-ONNX-web", revision: "faf6f7aafaf8b0e80954ae165d83059cf865854e",
 			files: [
@@ -63,14 +122,6 @@ globalThis.llmLocal = (() => {
 				...metadata,
 				["onnx/model_q4f16.onnx", 329917, "5699d47a0a75502c628f9bfa624d61e1fa046b06f46544a8a1405c5d24fbcd1f"],
 				["onnx/model_q4f16.onnx_data", 1138917376, "b1b2617c6929842acfa83f71632ac573ac13a0898132a0c57d310b60a2cbde8a"]
-			]
-		},
-		{
-			...lfm350, id: "lfm2.5-350m-webgpu", device: "webgpu", dtype: "q4f16", shaderF16: true,
-			files: [
-				...lfm350Metadata,
-				["onnx/model_q4f16.onnx", 182827, "3012c28a119828561c90196331435d91c43c1a6ab4898ac79715585fff1dff85"],
-				["onnx/model_q4f16.onnx_data", 254965760, "9256ecd417b801b441d926ebe5ead4ebf50ac1a5a0f8f7914cf60d9d6452ef69"]
 			]
 		},
 		{
@@ -88,7 +139,43 @@ globalThis.llmLocal = (() => {
 			]
 		},
 		{
-			id: "qwen3.5-2b-webgpu", modelId: "qwen3.5-2b", label: "Qwen3.5 2B",
+			id: "lfm3-1.7b-webgpu", modelId: "lfm3-1.7b", label: "LFM3 1.7B",
+			detail: "Built for Agentic Tool Use · 1.1 GB download",
+			device: "webgpu", dtype: "q4f16", shaderF16: true, toolFormat: "xml", prefillChunkSize: 256,
+			repo: "onnx-community/LFM3-1.7B-ONNX", revision: "ab9fec4c681a25bec3b48b0b97a62fc2660a2985",
+			files: [
+				["config.json", 1549, "beb7c0a3e61147e15b50151728b8dc15b994c46a3cd524264b98b1485b1acf9c"],
+				["generation_config.json", 241, "422ed8749f8849f763ffe836a709a2c58e1adcf3d32dfa4da48b3959e87ecce9"],
+				["tokenizer.json", 17908635, "7e226e34bface23ccf6e495d157bf77186c1c30a7659880e1a8994db528c3701"],
+				["tokenizer_config.json", 14262, "4e1748d03b2162c6cf5d53b13cd0cf01aae0c98d47a8b99bfb737d7fdc3d1d05"],
+				["chat_template.jinja", 12129, "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818"],
+				["onnx/model_q4f16.onnx", 296714, "ef4f1e8b5e1af2e1a64230c71a344954fa047db7f3d718437908030817a0ee73"],
+				["onnx/model_q4f16.onnx_data", 1087789056, "7a83bb217011b85cdab7f0d42806f32b86dc4365201fd5a68bffa5b41f40cce7"]
+			]
+		},
+		{
+			id: "lfm3-vl-2b-webgpu", modelId: "lfm3-vl-2b", label: "LFM3-VL-2B", selectable: false,
+			detail: "Vision · text and images", device: "webgpu", shaderF16: true, vision: true, toolFormat: "xml",
+			dtype: { vision_encoder: "fp16", embed_tokens: "fp16", decoder_model_merged: "q4f16" },
+			repo: "onnx-community/LFM3-VL-2B-ONNX", revision: "d40cacd75af603679f80574054ab763d3ebd8f3b",
+			files: [
+				["config.json", 3421, "1940d512805a564f7b6ae1b896470d11eaf6770950ac3e32d279e84621775d31"],
+				["generation_config.json", 323, "30b1115bcdc4e5671567a5b1255a2f3d2f5a912a79292051c6f1e9db81b5e8c4"],
+				["chat_template.jinja", 12129, "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818"],
+				["processor_config.json", 1535, "d3d5c3f9dc3d3f25c3177ba8bb05938b53c51799244af1ca6406cde78924b84e"],
+				["preprocessor_config.json", 577, "867a27105d065821d30fa584af2cd3178c5458d4608c995e58511e3dc74fb84c"],
+				["tokenizer.json", 17908258, "a39eed58008cbcbc09e5b629b81338a654269c64cd13348aaa6090f4db75c7e7"],
+				["tokenizer_config.json", 14476, "0003700bc4c3fad69039fe5f5ddfff17945b54c13a1f6183486e4b88c59e46df"],
+				["onnx/decoder_model_merged_q4f16.onnx", 303156, "8428c97f1c72b0dee668560f6af5030bc20ec3e57b4130f934b5eed2d0950ac8"],
+				["onnx/decoder_model_merged_q4f16.onnx_data", 1036277760, "678e64d42eb43e70bf4c948df3f8c95f01f6eb9f3ef7bfb44d4909dc94731066"],
+				["onnx/embed_tokens_fp16.onnx", 637, "e77a6d740efc0da1ac3ed0245ff586b64680f810fbbd0acc1142d96c1a8325f6"],
+				["onnx/embed_tokens_fp16.onnx_data", 524288000, "6770d1af0a4e93b06b66635bf236d1bfa53ee1f7394eadc279b56c6ed0d6fc0c"],
+				["onnx/vision_encoder_fp16.onnx", 157822, "a16079cabb4d973591205ac36f25bbf3b1867e0c5101232f649985f833e32051"],
+				["onnx/vision_encoder_fp16.onnx_data", 378761216, "7c1fb02f4453f87940a9268b69a8137053ef1317255b08690d4e45a44d6eda80"]
+			]
+		},
+		{
+			id: "qwen3.5-2b-webgpu", modelId: "qwen3.5-2b", label: "Qwen3.5 2B", selectable: false,
 			device: "webgpu", dtype: "q4f16", shaderF16: true, toolFormat: "xml",
 			repo: "onnx-community/Qwen3.5-2B-ONNX-OPT", revision: "ed446636739bf426e73c5a00714fd8e010d36c21",
 			// AutoModelForCausalLM opens only the text sessions of this multimodal export.
@@ -130,42 +217,85 @@ globalThis.llmLocal = (() => {
 			]
 		},
 		{
-			id: "lfm3-1.7b-webgpu", modelId: "lfm3-1.7b", label: "LFM3 1.7B",
-			device: "webgpu", dtype: "q4f16", shaderF16: true, toolFormat: "xml", prefillChunkSize: 256,
-			repo: "onnx-community/LFM3-1.7B-ONNX", revision: "ab9fec4c681a25bec3b48b0b97a62fc2660a2985",
+			...gemma4VisionWebGPU,
+			id: "gemma-4-e2b-instruct-webgpu", modelId: "gemma-4-e2b-instruct", label: "Gemma 4 E2B Instruct",
+			detail: "Vision · Q4F16 · 3.4 GB download",
+			repo: "onnx-community/gemma-4-E2B-it-ONNX", revision: "6f21c99d7e18237f8d2ce92aadfdbfeba877f63a",
 			files: [
-				["config.json", 1549, "beb7c0a3e61147e15b50151728b8dc15b994c46a3cd524264b98b1485b1acf9c"],
-				["generation_config.json", 241, "422ed8749f8849f763ffe836a709a2c58e1adcf3d32dfa4da48b3959e87ecce9"],
-				["tokenizer.json", 17908635, "7e226e34bface23ccf6e495d157bf77186c1c30a7659880e1a8994db528c3701"],
-				["tokenizer_config.json", 14262, "4e1748d03b2162c6cf5d53b13cd0cf01aae0c98d47a8b99bfb737d7fdc3d1d05"],
-				["chat_template.jinja", 12129, "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818"],
-				["onnx/model_q4f16.onnx", 296714, "ef4f1e8b5e1af2e1a64230c71a344954fa047db7f3d718437908030817a0ee73"],
-				["onnx/model_q4f16.onnx_data", 1087789056, "7a83bb217011b85cdab7f0d42806f32b86dc4365201fd5a68bffa5b41f40cce7"]
+				["config.json", 5549, "5494e6677d9e150ea20ba3101ae8a32b0f141004626f052725d8bf48991b9faa"],
+				...gemma4VisionMetadata,
+				["onnx/embed_tokens_q4f16.onnx", 5621, "d7ca53f6a169471b5699b2f57ee4c7aa2c73732b0152f3909e64b71384444825"],
+				["onnx/embed_tokens_q4f16.onnx_data", 1590689792, "024b199e6358ed42970f807686add5f9430d7e254ca7ce22fc9c83f015b9c517"],
+				["onnx/decoder_model_merged_q4f16.onnx", 673231, "73c0f1fe04f9a3a048fb3319c0671b6cf0346bf33a3a8624c853bcffe01c24a4"],
+				["onnx/decoder_model_merged_q4f16.onnx_data", 1519700992, "3b27245a7396cb7039a4e4118bd2a8aa35106bae381522edf7c4867b5f22bb10"],
+				["onnx/vision_encoder_q4f16.onnx", 189124, "e0a4e48e519ade4eeddbb4cdadb812a7251aea871f7fb5f50576615fd3af22a3"],
+				["onnx/vision_encoder_q4f16.onnx_data", 99189440, "0835071d2c79c105f8e1b549b7f8dd8c9af07fa95f01ead2e7add280602d3c6d"],
+				["onnx/audio_encoder_q4f16.onnx", 260446, "5e0deb22791685c792d4b8e089deef9670fa4a4cecde434213d6a742e58fc3fa"],
+				["onnx/audio_encoder_q4f16.onnx_data", 171258112, "df58e61a00bafa9449ee5fd52895ce952f158bbdd1fe38df8a68f48f36842e62"]
 			]
 		},
 		{
-			id: "lfm3-vl-2b-webgpu", modelId: "lfm3-vl-2b", label: "LFM3-VL-2B",
-			detail: "Vision · text and images", device: "webgpu", shaderF16: true, vision: true, toolFormat: "xml",
-			dtype: { vision_encoder: "fp16", embed_tokens: "fp16", decoder_model_merged: "q4f16" },
-			repo: "onnx-community/LFM3-VL-2B-ONNX", revision: "d40cacd75af603679f80574054ab763d3ebd8f3b",
+			...gemma4VisionWebGPU,
+			id: "gemma-4-e4b-instruct-webgpu", modelId: "gemma-4-e4b-instruct", label: "Gemma 4 E4B Instruct", selectable: false,
+			detail: "Vision · Q4F16 · 5.2 GB download",
+			repo: "onnx-community/gemma-4-E4B-it-ONNX", revision: "2b6d2e26a962f70a33da8f7cd81e1afdd8d9cfb2",
 			files: [
-				["config.json", 3421, "1940d512805a564f7b6ae1b896470d11eaf6770950ac3e32d279e84621775d31"],
-				["generation_config.json", 323, "30b1115bcdc4e5671567a5b1255a2f3d2f5a912a79292051c6f1e9db81b5e8c4"],
-				["chat_template.jinja", 12129, "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818"],
-				["processor_config.json", 1535, "d3d5c3f9dc3d3f25c3177ba8bb05938b53c51799244af1ca6406cde78924b84e"],
-				["preprocessor_config.json", 577, "867a27105d065821d30fa584af2cd3178c5458d4608c995e58511e3dc74fb84c"],
-				["tokenizer.json", 17908258, "a39eed58008cbcbc09e5b629b81338a654269c64cd13348aaa6090f4db75c7e7"],
-				["tokenizer_config.json", 14476, "0003700bc4c3fad69039fe5f5ddfff17945b54c13a1f6183486e4b88c59e46df"],
-				["onnx/decoder_model_merged_q4f16.onnx", 303156, "8428c97f1c72b0dee668560f6af5030bc20ec3e57b4130f934b5eed2d0950ac8"],
-				["onnx/decoder_model_merged_q4f16.onnx_data", 1036277760, "678e64d42eb43e70bf4c948df3f8c95f01f6eb9f3ef7bfb44d4909dc94731066"],
-				["onnx/embed_tokens_fp16.onnx", 637, "e77a6d740efc0da1ac3ed0245ff586b64680f810fbbd0acc1142d96c1a8325f6"],
-				["onnx/embed_tokens_fp16.onnx_data", 524288000, "6770d1af0a4e93b06b66635bf236d1bfa53ee1f7394eadc279b56c6ed0d6fc0c"],
-				["onnx/vision_encoder_fp16.onnx", 157822, "a16079cabb4d973591205ac36f25bbf3b1867e0c5101232f649985f833e32051"],
-				["onnx/vision_encoder_fp16.onnx_data", 378761216, "7c1fb02f4453f87940a9268b69a8137053ef1317255b08690d4e45a44d6eda80"]
+				["config.json", 5741, "3251c77df50bccec2037f7e06a023105aeacbc89b784d990b1d279fc83ff9b1f"],
+				...gemma4VisionMetadata,
+				["onnx/embed_tokens_q4f16.onnx", 5619, "aa48aa1806eda0ea42b79cd8eea355aebaf3b6ae3b04190bfee7ceef308603a4"],
+				["onnx/embed_tokens_q4f16.onnx_data", 2017460224, "fd0f39c08f7e20a31145c2351a76a408b6c4ab60d15cc33f40e29cf30c0b2451"],
+				["onnx/decoder_model_merged_q4f16.onnx", 850610, "43aa27452be3dd7fbb9524257dd66af957add748ddab20ea63ae71923e59aa08"],
+				["onnx/decoder_model_merged_q4f16.onnx_data", 2074847232, "b6aa13eab3ecdf4721293e93c806c279ca0516956187f7aec63ee90ec7216e73"],
+				["onnx/decoder_model_merged_q4f16.onnx_data_1", 812318720, "84e1c5f09ba88a5351959e4f73f62bce46f92dc19a7d7c82376ef36771c26a30"],
+				["onnx/vision_encoder_q4f16.onnx", 189126, "7475ce3d5d98d74003410367cc53f23ddb38891e1847cce0a4535fb6d953c540"],
+				["onnx/vision_encoder_q4f16.onnx_data", 100762304, "6cada2b035aed2284ef3a379fb6523906b95da1c1a24af7182161342d1269a52"],
+				["onnx/audio_encoder_q4f16.onnx", 260446, "abf9f3db89b336579c786704e147747085ccca23f28ecdf33f6736a93e3fbc47"],
+				["onnx/audio_encoder_q4f16.onnx_data", 172167424, "814635b03d618d2513d377e051d491d0a5448f1407864fb2535e4b8182f9eced"]
 			]
 		},
 		{
-			id: "qwen3-0.6b-wasm", modelId: "qwen3-0.6b", label: "Qwen3 0.6B",
+			...gemma4WebGPU,
+			id: "gemma-4-12b-instruct-webgpu", modelId: "gemma-4-12b-instruct", label: "Gemma 4 12B Instruct",
+			detail: "Text chat · Q4F16 · 7.5 GB download",
+			dtype: { embed_tokens: "q4f16", decoder_model_merged: "q4f16" },
+			repo: "AMINOXDEV/gemma-4-12B-it-ONNX", revision: "90e0a27bf539717b6055d7e434b9faa1f0dbd9ff",
+			files: [
+				["LICENSE", 11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"],
+				["NOTICE", 544, "cd5731ec4b3701691ab30b22cb1ed0cb27d9014c9b1a37e56cb7939bb36634b8"],
+				["config.json", 3555, "ec35955f4813fdde96408996fa6e871ffa4cc26b0245827a3745076be3563439"],
+				["generation_config.json", 260, "a8349d9bd64cc5841297fcb5002f0fdc4749c473c8f1b10ea337f9ce4ee7014e"],
+				["chat_template.jinja", 18683, "ae53464bf3be25802b3a5b37def7fd89667067d7577049b3b2d74c4d8de4c6d4"],
+				["tokenizer.json", 32157161, "9788bdb6a021b3170357cd3587b5d622b1177561ad3c5bf43d73728fd71aeacb"],
+				["tokenizer_config.json", 22222, "589767afaacec6504fef7cc584b8ec703ed7d92b19c86fc2df459d476fc78e8c"],
+				["onnx/embed_tokens_q4f16.onnx", 856, "8aa8a9d328ff4f19b8193e92f29f465071916a454846c12f869df8eb483828f9"],
+				["onnx/embed_tokens_q4f16.onnx_data", 581959680, "cf31a4a6627da052c5eab97afac938b0e55805fee8c592b9e682e549d429b47d"],
+				["onnx/decoder_model_merged_q4f16.onnx", 477584, "993baa505c25912ebb4f3f76556650319b3accf0ee85def97fd06be6e2d626f5"],
+				["onnx/decoder_model_merged_q4f16.onnx_data", 1873099776, "6436d7d19cd2233f0ba3590f5c6a1c61e0b92e1dcd347ef14b2c9678561f1935"],
+				["onnx/decoder_model_merged_q4f16.onnx_data_1", 1845312512, "2afb1a213ad66d11b1ad07e8c684f2a61fd3b58f62a3d809286b9c6905f1f3f8"],
+				["onnx/decoder_model_merged_q4f16.onnx_data_2", 1855536128, "c50324ba7e1271ab523af72936f19b981f167699f55f0558916a7978816dcfd9"],
+				["onnx/decoder_model_merged_q4f16.onnx_data_3", 1346568192, "72e7bcf56b88b4d4d43cf40d6ded356a26f200b521afa0be66d93a323895f58b"]
+			]
+		},
+		{
+			...lfm350, id: "lfm2.5-350m-wasm", device: "wasm", dtype: "q4", cpuRuntime: true,
+			files: [
+				...lfm350Metadata,
+				["onnx/model_q4.onnx", 183442, "d1a705712e93aafaba1346b32245fa59e7857a46e2272003c0e8c524977e0de8"],
+				["onnx/model_q4.onnx_data", 293629952, "71ec6ad38a4c463dcb3dba671d06a1d9861be3a23e51290d818b95c0b7d2a5db"]
+			]
+		},
+		{
+			...qwen35Small, id: "qwen3.5-0.8b-wasm", device: "wasm", dtype: "q4", cpuRuntime: true,
+			files: [
+				...qwen35SmallMetadata,
+				["onnx/embed_tokens_q4.onnx", 857, "8773dcf4858f855bfce13def4356ca17e0bc516a477154496b6ffb6dd6d084dc"],
+				["onnx/embed_tokens_q4.onnx_data", 162897920, "9210b1d26eb14136d3522584d17da14cc5f4b82b6f5607e6d80d59424a8cbe99"],
+				["onnx/decoder_model_merged_q4.onnx", 576621, "7390858c80a67275d8cb81fb70f66a24d3b86fe333057c1312de09c184a2d41b"],
+				["onnx/decoder_model_merged_q4.onnx_data", 483655680, "1a9165072dd51a9b6a917b6357a3686372b7429313022802cd4c9a730e8c9749"]
+			]
+		},
+		{
+			id: "qwen3-0.6b-wasm", modelId: "qwen3-0.6b", label: "Qwen3 0.6B", selectable: false,
 			device: "wasm", dtype: "q4", cpuRuntime: true,
 			repo: "onnx-community/Qwen3-0.6B-ONNX-OPT", revision: "4799e655597b49210adb5c1ebe5b9d3bd04005a0",
 			files: [
@@ -185,14 +315,6 @@ globalThis.llmLocal = (() => {
 					["onnx/model_quantized.onnx", 617687575, "ccf8734e59fdf7475b2dc0c117005e267a3a08342c1d951e0a79f0bce57bf62a"]
 				]
 			}
-		},
-		{
-			...lfm350, id: "lfm2.5-350m-wasm", device: "wasm", dtype: "q4", cpuRuntime: true,
-			files: [
-				...lfm350Metadata,
-				["onnx/model_q4.onnx", 183442, "d1a705712e93aafaba1346b32245fa59e7857a46e2272003c0e8c524977e0de8"],
-				["onnx/model_q4.onnx_data", 293629952, "71ec6ad38a4c463dcb3dba671d06a1d9861be3a23e51290d818b95c0b7d2a5db"]
-			]
 		}
 	];
 	let engine;
@@ -218,6 +340,22 @@ globalThis.llmLocal = (() => {
 		const builds = model.cachedBuild ? [model, model.cachedBuild] : [model];
 		return builds.flatMap(build => assets(model, build).map(asset => asset.path.slice(1)));
 	}));
+	// Keep cached QAT Mobile builds out of workspace backups after switching to Q4F16.
+	const gemma4QatMobileFiles = [
+		"config.json", "generation_config.json", "processor_config.json", "preprocessor_config.json",
+		"chat_template.jinja", "tokenizer.json", "tokenizer_config.json",
+		"onnx/embed_tokens_q2f16.onnx", "onnx/embed_tokens_q2f16.onnx_data",
+		"onnx/decoder_model_merged_q2f16.onnx", "onnx/decoder_model_merged_q2f16.onnx_data",
+		"onnx/vision_encoder_fp16.onnx", "onnx/vision_encoder_fp16.onnx_data",
+		"onnx/audio_encoder_q2f16.onnx", "onnx/audio_encoder_q2f16.onnx_data"
+	];
+	for (const [path, files] of [
+		["gemma-4-e2b-instruct/a7f19b0ab28252b77cea830f52b8290b2479c87d", gemma4QatMobileFiles],
+		["gemma-4-e4b-instruct/8bd93f348b091ba6976d502da00350b4ce133f36",
+			[...gemma4QatMobileFiles, "onnx/decoder_model_merged_q2f16.onnx_data_1"]]
+	]) {
+		for (const name of files) modelPaths.add(root.slice(1) + path + "/" + name);
+	}
 
 	function modelPair(primaryId, fallbackId) {
 		const primary = models.find(model => model.id === primaryId && model.device === "webgpu");
@@ -520,9 +658,11 @@ globalThis.llmLocal = (() => {
 		const endMarkers = ["<|im_end|>", "<|endoftext|>", "<|im_start|>", ...(toolFormat?.endMarkers ?? []), ...stopTokens];
 		const openTool = toolFormat?.open ?? "<tool_call>";
 		const closeTool = toolFormat?.close ?? "</tool_call>";
-		const parseCalls = toolFormat ? text => toolFormat.parse(text, tools) : text => [JSON.parse(text)];
-		const textMarkers = [...endMarkers, "<think>", "</think>", ...(allowTools ? [openTool] : [])];
-		const thinkingMarkers = ["</think>", ...endMarkers];
+		const parseCalls = toolFormat?.parse ? text => toolFormat.parse(text, tools) : text => [JSON.parse(text)];
+		const openThinking = toolFormat?.openThinking ?? "<think>";
+		const closeThinking = toolFormat?.closeThinking ?? "</think>";
+		const textMarkers = [...endMarkers, openThinking, closeThinking, ...(allowTools ? [openTool] : [])];
+		const thinkingMarkers = [closeThinking, ...endMarkers];
 		let buffer = "";
 		let content = "";
 		let leading = "";
@@ -592,8 +732,8 @@ globalThis.llmLocal = (() => {
 				if (mode === "text") emit(buffer.slice(0, next));
 				buffer = buffer.slice(next + marker.length);
 				if (marker === openTool) { mode = "tool"; leading = ""; }
-				else if (marker === "<think>") { mode = "thinking"; leading = ""; }
-				else if (marker === "</think>") mode = "text";
+				else if (marker === openThinking) { mode = "thinking"; leading = ""; }
+				else if (marker === closeThinking) mode = "text";
 				else { buffer = ""; stopped = true; }
 			}
 		}
@@ -612,18 +752,26 @@ globalThis.llmLocal = (() => {
 	function runWorker(createReply, lfmToolFormat, xmlToolFormat) {
 		let tokenizer, model, processor, RawImage, TextStreamer, InterruptableStoppingCriteria, toolFormat;
 		let chunkSize = 256;
+		let supportsTools = true, modelStopTokens = [];
 		self.onmessage = async ({ data }) => {
 			const { setup, messages, tools, thinking, temperature, stopTokens, maxTokens, stream, contextLimit } = data;
 			try {
 				if (setup) {
 					const { modules, wasm, files, id, root, device, dtype, vision, bufferBytes, prefillChunkSize = 768 } = setup;
+					supportsTools = setup.supportsTools !== false;
+					modelStopTokens = setup.stopTokens ?? [];
 					if (setup.toolFormat === "lfm2") toolFormat = lfmToolFormat();
 					if (setup.toolFormat === "xml") toolFormat = xmlToolFormat();
+					if (setup.toolFormat === "gemma") toolFormat = {
+						prepareMessages: xmlToolFormat().prepareMessages,
+						openThinking: "<|channel>thought\n", closeThinking: "<channel|>"
+					};
 					const moduleURL = URL.createObjectURL(modules.transformers);
 					const factoryURL = URL.createObjectURL(modules.factory);
 					try {
 						const transformers = await import(moduleURL);
-						const { env, AutoTokenizer, AutoProcessor, AutoModelForCausalLM, AutoModelForImageTextToText } = transformers;
+						const { env, AutoTokenizer, AutoProcessor, Gemma4Processor, Gemma4ForCausalLM,
+							AutoModelForCausalLM, AutoModelForImageTextToText } = transformers;
 						({ RawImage, TextStreamer, InterruptableStoppingCriteria } = transformers);
 						const path = root + id + "/";
 						Object.assign(env, { localModelPath: root, allowLocalModels: true, allowRemoteModels: false,
@@ -640,10 +788,13 @@ globalThis.llmLocal = (() => {
 							numThreads: 1, proxy: false, wasmPaths: { mjs: factoryURL }, wasmBinary: await wasm.arrayBuffer()
 						});
 						if (vision) {
-							processor = await AutoProcessor.from_pretrained(id, { local_files_only: true });
+							// AutoProcessor can pick Gemma QAT Mobile's standalone audio preprocessor.
+							const processorClass = setup.toolFormat === "gemma" ? Gemma4Processor : AutoProcessor;
+							processor = await processorClass.from_pretrained(id, { local_files_only: true });
 							tokenizer = processor.tokenizer;
 						} else tokenizer = await AutoTokenizer.from_pretrained(id, { local_files_only: true });
-						const modelClass = vision ? AutoModelForImageTextToText : AutoModelForCausalLM;
+						const textModelClass = setup.toolFormat === "gemma" ? Gemma4ForCausalLM : AutoModelForCausalLM;
+						const modelClass = vision ? AutoModelForImageTextToText : textModelClass;
 						model = await modelClass.from_pretrained(id, {
 							device, dtype, local_files_only: true,
 							// WebGPU sessions routinely assign some operations to the CPU. Log errors and fatal messages.
@@ -672,8 +823,11 @@ globalThis.llmLocal = (() => {
 					return;
 				}
 
-				const inputMessages = toolFormat ? toolFormat.prepareMessages(messages) : messages;
-				const definitions = toolFormat?.prepareTools?.(tools) ?? tools;
+				// Keep prior tool results readable even when this model cannot start new tool calls.
+				let inputMessages = messages;
+				if (toolFormat) inputMessages = toolFormat.prepareMessages(messages);
+				else if (!supportsTools) inputMessages = messages.map(({ tool_calls, ...message }) => message);
+				const definitions = supportsTools ? toolFormat?.prepareTools?.(tools) ?? tools : null;
 				const templateOptions = {
 					tools: definitions, add_generation_prompt: true, enable_thinking: thinking
 				};
@@ -696,9 +850,11 @@ globalThis.llmLocal = (() => {
 					const prompt = processor.apply_chat_template(conversation, templateOptions);
 					const imageInputs = images.length ? images : null;
 					const processorOptions = { add_special_tokens: false };
-					inputs = model.config.model_type === "qwen3_5"
-						? await processor(prompt, imageInputs, processorOptions)
-						: await processor(imageInputs, prompt, processorOptions);
+					switch (model.config.model_type) {
+						case "qwen3_5": inputs = await processor(prompt, imageInputs, processorOptions); break;
+						case "gemma4": inputs = await processor(prompt, imageInputs, null, processorOptions); break;
+						default: inputs = await processor(imageInputs, prompt, processorOptions);
+					}
 				} else inputs = tokenizer.apply_chat_template(inputMessages, templateOptions);
 				const promptTokens = inputs.input_ids.dims.at(-1);
 				const limit = Math.min(maxTokens, contextLimit - promptTokens);
@@ -730,7 +886,7 @@ globalThis.llmLocal = (() => {
 				let completionTokens = 0;
 				const stopping = new InterruptableStoppingCriteria();
 				const reply = createReply(text => { if (stream) self.postMessage({ text }); },
-					tools.length > 0, stopTokens, toolFormat, tools, thinking);
+					supportsTools && tools.length > 0, [...modelStopTokens, ...stopTokens], toolFormat, tools, thinking);
 				const streamer = new TextStreamer(tokenizer, {
 					skip_prompt: true, skip_special_tokens: false, clean_up_tokenization_spaces: false,
 					callback_function(text) {
@@ -898,7 +1054,8 @@ globalThis.llmLocal = (() => {
 		const factory = cpuOnly ? new Blob([files.shift()], { type: "text/javascript" }) : modules.factory;
 		const setup = { modules: { ...modules, factory }, wasm, id: model.modelId ?? model.id, root,
 			device: model.device, bufferBytes, dtype: build.dtype, vision: model.vision,
-			toolFormat: model.toolFormat, prefillChunkSize: model.prefillChunkSize,
+			toolFormat: model.toolFormat, prefillChunkSize: model.prefillChunkSize, supportsTools: model.supportsTools,
+			stopTokens: model.stopTokens,
 			files: Object.fromEntries(manifest.slice(cpuOnly ? 2 : 1).map(({ name }, index) => [name, files[index]])) };
 		const url = URL.createObjectURL(new Blob([`(${runWorker})(${createReply}, ${lfmToolFormat}, ${xmlToolFormat});`],
 			{ type: "text/javascript" }));

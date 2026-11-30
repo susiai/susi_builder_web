@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="robots" content="noindex" />
+		<title>System Prompts · SUSI Builder</title>
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<style>
+			#studio-prompt-form { margin-block-start: var(--panel-padding); padding-block-start: var(--panel-padding); border-top: 1px solid var(--color-line); }
+			.prompt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
+			.prompt-actions [data-error] { color: var(--color-accent-detail); }
+		</style>
+		<script defer src="js/navigation-frame.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/system-prompt-settings.js"></script>
+		<script defer src="js/system-prompt-form.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#system-prompts"></iframe>
+		<header>
+			<h1>System Prompts</h1>
+			<p>Set instructions for Chat replies, timeline titles, and Code Studio edits. These prompts apply whichever model you select.</p>
+		</header>
+		<div id="layout">
+			<main>
+				<section aria-label="Prompt settings">
+					<form id="chat-prompt-form" data-system-prompt-form aria-labelledby="chat-prompt-title">
+						<h2 id="chat-prompt-title">Chat</h2>
+						<label for="systemprompt">Chat system prompt</label>
+						<textarea id="systemprompt" data-system-prompt="chat" rows="4" disabled></textarea>
+						<label for="chat-title-prompt">Chat title system prompt</label>
+						<p id="chat-title-help">Chat uses this prompt after the first reply to name the conversation in the timeline.</p>
+						<textarea id="chat-title-prompt" data-system-prompt="chatTitle" rows="3" aria-describedby="chat-title-help" required disabled></textarea>
+						<div class="prompt-actions">
+							<button type="submit" disabled>Save prompts</button>
+							<button type="button" data-restore-prompts disabled>Restore defaults</button>
+							<span id="chat-prompt-status" role="status"></span>
+						</div>
+					</form>
+					<form id="studio-prompt-form" data-system-prompt-form aria-labelledby="studio-prompt-title">
+						<h2 id="studio-prompt-title">Code Studio</h2>
+						<label for="studio-system-prompt">File chat system prompt</label>
+						<p id="studio-prompt-help">Use <code>&lt;file&gt;</code> for the full path of the open file.</p>
+						<textarea id="studio-system-prompt" data-system-prompt="studioFile" data-placeholder-token="&lt;file&gt;" rows="4" aria-describedby="studio-prompt-help" required disabled></textarea>
+						<label for="studio-marked-prompt">Selected text instructions</label>
+						<p id="studio-marked-help">Appended when text is selected in the editor. <code>&lt;marked&gt;</code> inserts the selection as a fenced quote.</p>
+						<textarea id="studio-marked-prompt" data-system-prompt="studioMarked" data-placeholder-token="&lt;marked&gt;" rows="6" aria-describedby="studio-marked-help" required disabled></textarea>
+						<div class="prompt-actions">
+							<button type="submit" disabled>Save prompts</button>
+							<button type="button" data-restore-prompts disabled>Restore defaults</button>
+							<span id="studio-prompt-status" role="status"></span>
+						</div>
+					</form>
+				</section>
+			</main>
+		</div>
+		<script>
+			document.addEventListener("DOMContentLoaded", async () => {
+				const forms = document.querySelectorAll("[data-system-prompt-form]");
+				try {
+					const store = new WorkspaceConfigStore(await window.vfsReady);
+					for (const form of forms) void mountSystemPromptForm(form, store);
+				} catch (error) {
+					for (const form of forms) form.querySelector('[role="status"]').textContent = error.message || String(error);
+				}
+			});
+		</script>
+	</body>
+</html>

@@ -519,11 +519,12 @@
 			await Promise.allSettled([...pendingWrites]);
 			if (!await persistSession()) throw new Error("Unable to preserve open editor drafts.");
 			const [config] = await Promise.all([
-				readBuilderModelConfig(), loadBuilderScript("studio-file-chat.js"),
+				readBuilderModelConfig(), loadBuilderScripts("system-prompt-settings.js", "studio-file-chat.js"),
 				loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
 			]);
 			signal.throwIfAborted();
 			const workspace = await new WorkspaceConfigStore(vfs).read();
+			const prompts = systemPromptSettings.resolve(workspace);
 			const before = (await readSource(file.path)).text;
 			if (typeof before !== "string" ||
 				studioDraftText(file.path, before, true) !== studioDraftText(file.path, file.source, true)) {
@@ -533,7 +534,7 @@
 			chatStatus.textContent = "Editing " + file.name + "…";
 			const { text, reply } = await StudioFileChat.run({
 				client: llmClient.create({ readApiKey: readLLMApiKey }), config, path: file.path, source: before, instruction,
-				template: StudioFileChat.prompt(workspace), selection, markedTemplate: workspace.studioMarkedPrompt,
+				template: prompts.studioFile, selection, markedTemplate: prompts.studioMarked,
 				profile: agentProfiles(workspace).builder, toolSettings: agentSettings(workspace), signal,
 				onStatus: status => { chatStatus.textContent = status; }
 			});

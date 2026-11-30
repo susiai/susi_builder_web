@@ -32,8 +32,7 @@
 				border: 1px solid var(--color-border);
 				border-radius: var(--radius);
 			}
-			#studio-prompt-form { margin-block-start: var(--panel-padding); padding-block-start: var(--panel-padding); border-top: 1px solid var(--color-line); }
-			:is(#speech-status, #speech-output-status, #chat-prompt-status, #studio-prompt-status)[data-error] { color: var(--color-accent-detail); }
+			:is(#speech-status, #speech-output-status)[data-error] { color: var(--color-accent-detail); }
 			:is(#speech-progress, #speech-output-progress) { width: 100%; accent-color: var(--color-primary); }
 		</style>
 		<script defer src="js/select-picker.js"></script>
@@ -43,7 +42,7 @@
 		<iframe id="site-menu" title="Pages" src="navigation.html#models"></iframe>
 		<header>
 			<h1>Models</h1>
-			<p>Configure the chat model, system prompts, speech recognition, and spoken replies.</p>
+			<p>Configure chat inference, speech recognition, and spoken replies.</p>
 		</header>
 
 		<div id="layout">
@@ -62,24 +61,89 @@
 							<ol>
 								<li>Install the <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama desktop app</a> or use another OpenAI-compatible local engine. Pick a model that supports <em>tool calls</em> so Chat can read and edit project files.</li>
 								<li>Allow browser connections in your engine. See the <a id="open-ollama-guide" href="#ollama-setup">Ollama setup instructions</a> for installation and download commands.</li>
-								<li>Choose <b>API endpoint</b>. Enter <code>http://localhost:11434</code> for Ollama or the address of your local engine.</li>
-								<li>Choose <b>Check connection</b>, select your model, then choose <b>Run test</b> and <b>Save settings</b>.</li>
+								<li>Choose <b>API endpoint</b> and select your inference engine. Ollama uses <code>http://localhost</code> on port <code>11434</code> by default.</li>
+								<li>When the model list loads, select your default for Chat. Choose <b>Run test</b> to check that it replies.</li>
 							</ol>
 						</div>
 						<form id="llm-config-form">
 							<div id="models-layout">
 								<div id="chat-model-config">
-									<fieldset id="chat-provider-options" disabled>
-										<legend>Inference method</legend>
+									<fieldset id="chat-provider-options" aria-labelledby="chat-provider-title">
+										<h3 id="chat-provider-title">Inference method</h3>
 										<div class="model-fields">
-											<label><input type="radio" name="chat-provider" value="browser" checked /> Browser model</label>
-											<label><input type="radio" name="chat-provider" value="api" /> API endpoint</label>
+											<div class="with-info">
+												<label><input type="radio" name="chat-provider" value="browser" checked disabled /> Browser model</label>
+												<button class="info-button" type="button" interestfor="browser-provider-guide" aria-label="About Browser model"><span aria-hidden="true">ⓘ</span></button>
+											</div>
+											<div class="with-info">
+												<label><input type="radio" name="chat-provider" value="api" disabled /> API endpoint</label>
+												<button class="info-button" type="button" interestfor="api-provider-guide" aria-label="About API endpoint"><span aria-hidden="true">ⓘ</span></button>
+											</div>
+										</div>
+										<div class="info-panel" id="browser-provider-guide" popover="hint" role="region" aria-labelledby="browser-provider-title">
+											<strong id="browser-provider-title">Browser model</strong>
+											<p>The built-in model lets you start chatting straight away with no server or API key. It runs on your device and works offline once downloaded.</p>
+											<p>Use it for quick setup and simple requests. For demanding work, choose <b>API endpoint</b> and connect a more capable model.</p>
+										</div>
+										<div class="info-panel" id="api-provider-guide" popover="hint" role="region" aria-labelledby="api-provider-title">
+											<strong id="api-provider-title">API endpoint</strong>
+											<p><b>Recommended for better reasoning and coding results.</b> Connect a more capable model through an OpenAI-compatible endpoint. You can use a local engine such as Ollama or a hosted provider.</p>
+											<p>Your prompts and any attachments used by the model go to the endpoint you select.</p>
 										</div>
 									</fieldset>
-									<fieldset id="chat-api-settings" hidden disabled>
-										<legend>Model endpoint</legend>
-										<label for="apihost">API host</label>
-										<input id="apihost" name="apihost" type="url" placeholder="http://localhost:11434" required />
+									<fieldset id="chat-api-settings" aria-labelledby="chat-api-title" hidden disabled>
+										<h3 id="chat-api-title">Inference endpoint</h3>
+										<div class="with-info">
+											<label for="api-engine">Inference engine</label>
+											<button class="info-button" id="api-engine-info" type="button" interestfor="ollama-engine-guide" aria-label="About Ollama"><span aria-hidden="true">ⓘ</span></button>
+										</div>
+										<select id="api-engine" name="api-engine">
+											<option value="ollama" selected>Ollama (recommended)</option>
+											<option value="lm-studio">LM Studio</option>
+											<option value="llama-cpp">llama.cpp</option>
+											<option value="vllm">vLLM</option>
+											<option value="jan">Jan</option>
+											<option value="openai-compatible">OpenAI-compatible</option>
+										</select>
+										<div class="info-panel" id="ollama-engine-guide" popover="hint" role="region" aria-labelledby="ollama-engine-title">
+											<strong id="ollama-engine-title">Ollama (recommended)</strong>
+											<p>Install Ollama and download a model to serve locally on port <code>11434</code>.</p>
+											<a href="#ollama-setup" data-engine-setup-link>Desktop and Docker setup</a>
+										</div>
+										<div class="info-panel" id="lm-studio-engine-guide" popover="hint" role="region" aria-labelledby="lm-studio-engine-title">
+											<strong id="lm-studio-engine-title">LM Studio</strong>
+											<p>Install the desktop app, download a model, and start its local API server on port <code>1234</code>.</p>
+											<a href="#lm-studio-setup" data-engine-setup-link>Desktop and Docker setup</a>
+										</div>
+										<div class="info-panel" id="llama-cpp-engine-guide" popover="hint" role="region" aria-labelledby="llama-cpp-engine-title">
+											<strong id="llama-cpp-engine-title">llama.cpp</strong>
+											<p>Install the server binary and run it with a GGUF model on port <code>9931</code>.</p>
+											<a href="#llama-cpp-setup" data-engine-setup-link>Native and Docker setup</a>
+										</div>
+										<div class="info-panel" id="vllm-engine-guide" popover="hint" role="region" aria-labelledby="vllm-engine-title">
+											<strong id="vllm-engine-title">vLLM</strong>
+											<p>Install the package for your hardware and serve a model on port <code>8000</code>.</p>
+											<a href="#vllm-setup" data-engine-setup-link>Native and Docker setup</a>
+										</div>
+										<div class="info-panel" id="jan-engine-guide" popover="hint" role="region" aria-labelledby="jan-engine-title">
+											<strong id="jan-engine-title">Jan</strong>
+											<p>Install Jan Desktop and start its Local API Server on port <code>1337</code>.</p>
+											<a href="#jan-setup" data-engine-setup-link>Desktop and Docker setup</a>
+										</div>
+										<div class="info-panel" id="openai-compatible-engine-guide" popover="hint" role="region" aria-labelledby="compatible-engine-title">
+											<strong id="compatible-engine-title">OpenAI-compatible</strong>
+											<p>Enter the server address, its port if needed, and the API key it expects. For a Docker deployment, use the port published by the container.</p>
+										</div>
+										<div class="api-address-fields">
+											<div>
+												<label for="apihost">API host</label>
+												<input id="apihost" name="apihost" type="url" placeholder="http://localhost" required />
+											</div>
+											<div>
+												<label for="api-port">Port</label>
+												<input id="api-port" type="number" min="1" max="65535" step="1" placeholder="Default" />
+											</div>
+										</div>
 										<label for="api-key">API key (optional)</label>
 										<div class="model-key-entry">
 											<input id="api-key" type="password" autocomplete="off" spellcheck="false"
@@ -88,7 +152,6 @@
 										</div>
 										<p id="api-key-help">Your prompts and any attached content used by the model go to this endpoint. Saved keys stay in this tab. Use HTTPS for remote providers.</p>
 									</fieldset>
-									<!-- app system prompt -->
 									<div class="model-fields">
 										<div>
 											<label for="request-timeout">Idle timeout (seconds)</label>
@@ -99,26 +162,10 @@
 										</label>
 									</div>
 								</div>
-								<section id="model-list" aria-labelledby="model-list-title">
-									<header class="model-actions">
-										<div class="with-info">
-											<h3 id="model-list-title">Available models</h3>
-											<button class="info-button" id="browser-model-info" type="button" interestfor="browser-model-guide" aria-label="Choose a browser model"><span aria-hidden="true">ⓘ</span></button>
-										</div>
-										<button type="button" id="refresh-models" hidden disabled>Refresh list</button>
-									</header>
-									<div class="info-panel" id="browser-model-guide" popover="hint" role="region" aria-labelledby="browser-model-guide-title">
-										<strong id="browser-model-guide-title">Choose a browser model</strong>
-										<p>Start with the defaults for your device. <b>Primary · WebGPU</b> uses your graphics processor. If that model can’t run, Chat tries <b>Fallback · WASM</b> on your CPU. Both run in this browser.</p>
-										<p>Choose <b>Run test</b> to try the selection. If you change either model, choose <b>Save settings</b> to use it in Chat.</p>
-									</div>
-									<p id="browser-model-help">Run local AI models in your browser with WebGPU and a WASM fallback.
-										Models download as needed and work offline once downloaded. You can also connect to Ollama
-										or another OpenAI-compatible API endpoint.</p>
-									<p id="model-status" role="status"></p>
-									<details id="ollama-setup">
-										<summary>Set up Ollama</summary>
-										<p>Choose API endpoint to connect a larger model running on your own computer.</p>
+								<div id="model-panels">
+									<section id="ollama-setup" data-engine-setup="ollama" aria-labelledby="ollama-setup-title" hidden>
+										<h3 id="ollama-setup-title" tabindex="-1">Set up Ollama</h3>
+										<p>Install Ollama and download a model to run on your computer.</p>
 										<ul>
 											<li><strong>Install Ollama.</strong> Get the desktop app for your system from
 												<a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com</a>.</li>
@@ -142,20 +189,90 @@
 												</ul>
 											</li>
 											<li><strong>Connect to Ollama.</strong><br />
-												Type <code>http://localhost:11434</code> into the <strong>API host</strong> field.<br />
-												Leave the API key blank and choose <strong>Check connection</strong>. Select your model, run a test, then save your settings.</li>
+												Use <code>http://localhost</code> as the <strong>API host</strong> and <code>11434</code> as the <strong>port</strong>.<br />
+												Leave the API key blank. When the model list loads, select your model, run a test, and save your settings.</li>
 										</ul>
-									</details>
-									<div id="api-model-entry" hidden>
-										<label for="model-id">Model ID</label>
-										<input id="model-id" autocomplete="off" spellcheck="false" placeholder="Choose or enter a model ID" />
-									</div>
-									<div id="model-choices" hidden></div>
-									<div id="models-local-progress" class="model-loading" hidden>
-										<progress aria-label="Browser model preparation"></progress>
-										<span role="status"></span>
-									</div>
-								</section>
+										<details class="engine-docker">
+											<summary>Install with Docker</summary>
+											<pre><code>docker run -d --name ollama -v ollama:/root/.ollama \
+  -p 127.0.0.1:11434:11434 -e OLLAMA_ORIGINS=https://susi.ai ollama/ollama
+docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
+											<p>Set <code>OLLAMA_ORIGINS</code> to the address you use to open Builder. For GPU setup, see the <a href="https://docs.ollama.com/docker" target="_blank" rel="noopener">Ollama Docker guide</a>.</p>
+										</details>
+									</section>
+									<section id="lm-studio-setup" data-engine-setup="lm-studio" aria-labelledby="lm-studio-setup-title" hidden>
+										<h3 id="lm-studio-setup-title" tabindex="-1">Set up LM Studio</h3>
+										<p><a href="https://lmstudio.ai/download" target="_blank" rel="noopener">Install LM Studio</a>, download a model, and start the server from the Developer tab on port <code>1234</code>. Enable CORS in <a href="https://lmstudio.ai/docs/developer/core/server/settings" target="_blank" rel="noopener">Server Settings</a>. If you require authentication, paste the API token into Builder.</p>
+										<details class="engine-docker">
+											<summary>Install with Docker</summary>
+											<p>Build a Linux image using the <a href="https://lmstudio.ai/docs/developer/core/headless" target="_blank" rel="noopener">llmster Linux installation steps</a>. In the container, run <code>lms daemon up</code>, download and load a model with <code>lms get</code> and <code>lms load</code>, then start the server.</p>
+											<pre><code>lms server start --bind 0.0.0.0 --port 1234 --cors</code></pre>
+											<p>Publish the container with <code>-p 127.0.0.1:1234:1234</code> and keep the model data in a volume.</p>
+										</details>
+									</section>
+									<section id="llama-cpp-setup" data-engine-setup="llama-cpp" aria-labelledby="llama-cpp-setup-title" hidden>
+										<h3 id="llama-cpp-setup-title" tabindex="-1">Set up llama.cpp</h3>
+										<p>Get the server from the <a href="https://github.com/ggml-org/llama.cpp/releases" target="_blank" rel="noopener">llama.cpp releases</a>. Replace <code>model.gguf</code> with the path to your GGUF model.</p>
+										<pre><code>llama-server -m model.gguf --port 9931</code></pre>
+										<details class="engine-docker">
+											<summary>Install with Docker</summary>
+											<p>From the folder containing <code>model.gguf</code>, run the official server image.</p>
+											<pre><code>docker run --rm -p 127.0.0.1:9931:9931 -v "$PWD:/models:ro" \
+  ghcr.io/ggml-org/llama.cpp:server \
+  -m /models/model.gguf --host 0.0.0.0 --port 9931</code></pre>
+											<p>See the <a href="https://github.com/ggml-org/llama.cpp/blob/master/docs/docker.md" target="_blank" rel="noopener">llama.cpp Docker guide</a> for GPU images.</p>
+										</details>
+									</section>
+									<section id="vllm-setup" data-engine-setup="vllm" aria-labelledby="vllm-setup-title" hidden>
+										<h3 id="vllm-setup-title" tabindex="-1">Set up vLLM</h3>
+										<p>Follow the <a href="https://docs.vllm.ai/en/stable/getting_started/quickstart/" target="_blank" rel="noopener">vLLM installation steps</a> for your hardware. Start the server with a model ID, and allow the origin you use to open Builder.</p>
+										<pre><code>vllm serve Qwen/Qwen3-0.6B --host 127.0.0.1 --port 8000 \
+  --allowed-origins '["https://susi.ai"]'</code></pre>
+										<details class="engine-docker">
+											<summary>Install with Docker</summary>
+											<p>On Linux with NVIDIA Container Toolkit, run the official CUDA image. See the <a href="https://docs.vllm.ai/en/stable/deployment/docker/" target="_blank" rel="noopener">vLLM Docker guide</a> for other hardware.</p>
+											<pre><code>docker run --rm --gpus all --ipc=host -p 127.0.0.1:8000:8000 \
+  vllm/vllm-openai:latest --model Qwen/Qwen3-0.6B \
+  --allowed-origins '["https://susi.ai"]'</code></pre>
+										</details>
+									</section>
+									<section id="jan-setup" data-engine-setup="jan" aria-labelledby="jan-setup-title" hidden>
+										<h3 id="jan-setup-title" tabindex="-1">Set up Jan</h3>
+										<p><a href="https://docs.jan.ai/desktop/quickstart" target="_blank" rel="noopener">Install Jan Desktop</a> and download or import a local model. In <a href="https://docs.jan.ai/desktop/api-server" target="_blank" rel="noopener">Settings → Local API Server</a>, select the model, enable CORS, and start the server on port <code>1337</code>. Enter your Jan API key in Builder.</p>
+										<details class="engine-docker">
+											<summary>Install with Docker</summary>
+											<p>Use <a href="https://github.com/janhq/server/blob/main/README.md#quick-start" target="_blank" rel="noopener">Jan Server’s Docker Compose quickstart</a>. In the repository, run <code>make quickstart</code> and choose an inference provider. Use the resulting API address, published port, and credentials in Builder. Port <code>1337</code> is the Jan Desktop default.</p>
+										</details>
+									</section>
+									<section id="model-list" aria-labelledby="model-list-title">
+										<header class="model-actions">
+											<div class="with-info">
+												<h3 id="model-list-title">Available models</h3>
+												<button class="info-button" id="browser-model-info" type="button" interestfor="browser-model-guide" aria-label="Choose a browser model"><span aria-hidden="true">ⓘ</span></button>
+											</div>
+											<button type="button" id="refresh-models" hidden disabled>Refresh list</button>
+										</header>
+										<div class="info-panel" id="browser-model-guide" popover="hint" role="region" aria-labelledby="browser-model-guide-title">
+											<strong id="browser-model-guide-title">Choose a browser model</strong>
+											<p>Start with the defaults for your device. <b>Primary · WebGPU</b> uses your graphics processor. If that model can’t run, Chat tries <b>Fallback · WASM</b> on your CPU. Both run in this browser.</p>
+											<p>Choosing either model saves it for Chat. Use <b>Run test</b> to check that it replies.</p>
+										</div>
+										<p id="browser-model-help">Run local AI models in your browser with WebGPU and a WASM fallback.
+											Models download as needed and work offline once downloaded. You can also connect to Ollama
+											or another OpenAI-compatible API endpoint.</p>
+										<p id="model-status" role="status"></p>
+										<div id="api-model-entry" hidden>
+											<label for="model-id">Model ID</label>
+											<input id="model-id" autocomplete="off" spellcheck="false" placeholder="Choose or enter a model ID" />
+										</div>
+										<p>Choose a model from the list to make it the default in Chat.</p>
+										<div id="model-choices" hidden></div>
+										<div id="models-local-progress" class="model-loading" hidden>
+											<progress aria-label="Browser model preparation"></progress>
+											<span role="status"></span>
+										</div>
+									</section>
+								</div>
 							</div>
 							<div class="model-actions" id="chat-model-actions">
 								<button id="save-chat-model" type="submit" disabled>Save settings</button>
@@ -164,7 +281,7 @@
 						</form>
 						<section id="model-test" aria-labelledby="model-test-title">
 							<h3 id="model-test-title">Test model</h3>
-							<p id="model-test-help">Test the current settings here. Save settings to use them in Chat.</p>
+							<p id="model-test-help">Test the current settings here. Use <b>Save settings</b> to apply other edits, including a typed model ID.</p>
 							<form id="model-test-form">
 								<div>
 									<label for="model-test-prompt">Test prompt</label>
@@ -181,36 +298,6 @@
 						</section>
 					</div>
 					<!-- shared chat model settings -->
-				</section>
-				<section id="system-prompts" aria-labelledby="system-prompts-title">
-					<h2 id="system-prompts-title">System prompts</h2>
-					<form id="chat-prompt-form" aria-labelledby="chat-prompt-title">
-						<h3 id="chat-prompt-title">Chat</h3>
-						<label for="systemprompt">Chat system prompt</label>
-						<textarea id="systemprompt" rows="4" disabled></textarea>
-						<label for="chat-title-prompt">Chat title system prompt</label>
-						<p id="chat-title-help">After the first reply, Chat sends the opening question and answer to the selected model to name the conversation in the timeline.</p>
-						<textarea id="chat-title-prompt" rows="3" aria-describedby="chat-title-help" required disabled></textarea>
-						<div class="model-actions">
-							<button type="submit" disabled>Save prompts</button>
-							<button type="button" id="chat-prompt-default" disabled>Restore defaults</button>
-							<span id="chat-prompt-status" role="status"></span>
-						</div>
-					</form>
-					<form id="studio-prompt-form" aria-labelledby="studio-prompt-title">
-						<h3 id="studio-prompt-title"><span id="studio-prompt-settings">Code Studio</span></h3>
-						<label for="studio-system-prompt">File chat system prompt</label>
-						<p id="studio-prompt-help">Use <code>&lt;file&gt;</code> for the full path of the open file.</p>
-						<textarea id="studio-system-prompt" rows="4" aria-describedby="studio-prompt-help" required disabled></textarea>
-						<label for="studio-marked-prompt">Selected text instructions</label>
-						<p id="studio-marked-help">Appended when text is selected in the editor. <code>&lt;marked&gt;</code> inserts the selection as a fenced quote.</p>
-						<textarea id="studio-marked-prompt" rows="6" aria-describedby="studio-marked-help" required disabled></textarea>
-						<div class="model-actions">
-							<button type="submit" disabled>Save prompts</button>
-							<button type="button" id="studio-prompt-default" disabled>Restore defaults</button>
-							<span id="studio-prompt-status" role="status"></span>
-						</div>
-					</form>
 				</section>
 				<section id="speech-to-text" aria-labelledby="speech-title">
 					<h2 id="speech-title"><img src="icons/device-audio-input-microphone.svg" alt="" /> Speech to text</h2>
@@ -369,7 +456,6 @@
 		<script defer src="js/stt.js"></script>
 		<script defer src="js/tts.js"></script>
 		<script defer src="js/chat-model-settings.js"></script>
-		<script defer src="js/studio-file-chat.js"></script>
 		<script defer src="js/models.js"></script>
 		<script>
 			document.addEventListener("DOMContentLoaded", () => mountChatModelSettings(document.getElementById("chat-model-settings"), {

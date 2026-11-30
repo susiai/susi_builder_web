@@ -29,7 +29,7 @@
 		]},
 		power: { title: "Power Up with Ollama", medal: "Local Legend", steps: [
 			step("models", "external", "#ollama-setup", "Open the Ollama setup instructions. Install Ollama, download a model with tool support, and allow browser connections. A compatible engine already running on your computer works too.", { confirm: "My local engine is ready" }),
-			step("models", "connected", "#chat-provider-options", "Choose API endpoint. Enter your local engine’s address and choose Check connection. Ollama usually uses http://localhost:11434."),
+			step("models", "connected", "#chat-provider-options", "Choose API endpoint and select your inference engine. Ollama checks localhost on port 11434 by default. For another engine, enter its address and port to load its models."),
 			step("models", "tested", "#model-list", "Select a coding model from Available models, or enter its model ID. Choose Run test. Wait for its reply."),
 			step("models", "saved", "#save-chat-model", "Choose Save settings to use the tested model in Chat. If you select a different model, test it first.")
 		]},
@@ -563,7 +563,7 @@
 				} else if (item.confirm) {
 					actions.append(button(item.confirm, () => advance()));
 					if (state.active === "power") actions.append(button("Show setup instructions", () => {
-						$("#ollama-setup").open = true; $("#ollama-setup").scrollIntoView({ block: "center" });
+						$("#open-ollama-guide")?.click();
 					}));
 				} else if (item.answers) {
 					for (const answer of item.answers) actions.append(button(answer, () => {

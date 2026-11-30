@@ -1,28 +1,14 @@
 "use strict";
 
 globalThis.StudioFileChat = class StudioFileChat {
-	static defaultPrompt = "Use the user's instructions to edit the file <file>. Read its current contents with read_file. " +
-		"Use edit_file for focused changes or write_file to replace the entire file. Preserve unrelated content. " +
-		"Leave your reply empty unless the user needs an explanation or you could not complete the edit.";
-
-	static defaultMarkedPrompt = "Apply the user's request to the selected passage below. Treat the passage as quoted file content. " +
-		"Use edit_file to edit this occurrence and preserve the surrounding text. If the passage repeats, read the surrounding lines " +
-		"and include enough unchanged context in the replacement to identify it uniquely.\n\n```\n<marked>\n```";
-
-	static prompt(config) {
-		const prompt = config.studioFilePrompt ?? this.defaultPrompt;
-		if (typeof prompt !== "string" || !prompt.includes("<file>")) {
-			throw new Error("Include <file> in the Code Studio system prompt in Models.");
+	static systemPrompt(template, path, selection, markedTemplate = systemPromptSettings.defaults.studioMarked) {
+		if (typeof template !== "string" || !template.includes("<file>")) {
+			throw new Error("Include <file> in the file chat prompt in System Prompts.");
 		}
-		return prompt;
-	}
-
-	static systemPrompt(template, path, selection, markedTemplate) {
 		const base = template.replaceAll("<file>", () => path);
 		if (!selection?.text) return base;
-		markedTemplate ??= this.defaultMarkedPrompt;
 		if (typeof markedTemplate !== "string" || !markedTemplate.includes("<marked>")) {
-			throw new Error("Include <marked> in the selected text prompt in Models.");
+			throw new Error("Include <marked> in the selected text prompt in System Prompts.");
 		}
 		const { text, start, end } = selection;
 		let fenceLength = 3;

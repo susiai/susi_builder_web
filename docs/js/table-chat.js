@@ -159,7 +159,7 @@ globalThis.TableChat = class TableChat {
 		book.editCells(this.changes.map(({row,column,value}) => ({row,column,value})));
 	}
 
-	async ask({client,config,documentName,instruction,history = [],profile = resolveAgentProfile(),toolSettings,signal,onStatus}) {
+	async ask({client,config,documentName,instruction,systemPrompt,history = [],profile = resolveAgentProfile(),toolSettings,signal,onStatus}) {
 		const registry = new ToolRegistry();
 		const enabledTools = agentEnabledTools(profile, toolSettings, "table");
 		for (const definition of WorkstationToolRegistry.tableTools()) {
@@ -183,7 +183,7 @@ globalThis.TableChat = class TableChat {
 			"The user reviews changes and applies them. Keep CSV text exact, including leading zeros and '='. Use English function names in Workbook formulas. Use the formula type only for intended formulas.";
 		const reply = await runAgent({client,config,registry,maxToolCalls:toolSettings.maxToolCalls,signal,onStatus,allowEmptyReply:true,
 			tools:registry.listTools(toolSettings.toolDescriptions),messages:[
-			{role:"system",content:[config.systemprompt,prompt].filter(Boolean).join("\n\n")}, ...history,
+			{role:"system",content:[systemPrompt,prompt].filter(Boolean).join("\n\n")}, ...history,
 			{role:"user",content:"Current table context (JSON)\n"+JSON.stringify(context)+"\n\nRequest\n"+instruction}
 		]});
 		this.assertCurrent(this.#book);

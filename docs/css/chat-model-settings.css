@@ -14,6 +14,12 @@
 	gap: var(--panel-padding, 1rem);
 }
 
+#model-panels {
+	display: grid;
+	gap: var(--panel-padding, 1rem);
+	min-width: 0;
+}
+
 #llm-config-form { margin: 0; }
 #chat-model-config, #model-list { display: grid; gap: 0.85rem; min-width: 0; }
 
@@ -39,14 +45,21 @@
 
 #chat-model-config > fieldset {
 	min-inline-size: 0;
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius);
+	margin: 0;
 }
 
-#chat-model-config > fieldset { margin: 0; }
-#chat-api-settings label:not(:first-of-type) { margin-block-start: 0.85rem; }
+#chat-model-config > fieldset > h3 { margin: 0 0 0.55rem; }
+#chat-api-settings > label[for="api-key"] { margin-block-start: 0.85rem; }
+#chat-api-settings .with-info > label { margin: 0; }
 
-#model-list {
+.api-address-fields {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 6rem;
+	gap: 0.5rem;
+	margin-block-start: 0.85rem;
+}
+
+#chat-model-config > fieldset, #model-list, [data-engine-setup] {
 	padding: clamp(0.75rem, 1.7vw, 1.25rem);
 	border: 1px solid var(--color-line);
 	border-top-color: var(--color-border);
@@ -55,7 +68,7 @@
 }
 
 #model-list > header { justify-content: space-between; }
-#model-list h3, #model-list > p, #chat-model-actions > p { margin: 0; }
+#model-list h3, [data-engine-setup] > h3, #model-list > p, #chat-model-actions > p { margin: 0; }
 #api-key-help { margin: 0.4rem 0 0; }
 
 :is(#api-key-help, #browser-model-help, #model-status, #chat-model-settings-status,
@@ -164,17 +177,26 @@
 	margin: 0;
 }
 
-#ollama-setup > summary { cursor: pointer; }
-#ollama-setup > p { margin: 0.45rem 0 0; color: var(--color-muted); }
+[data-engine-setup] { margin: 0; min-width: 0; }
+[data-engine-setup] p { margin: 0.45rem 0 0; color: var(--color-muted); }
+.engine-docker {
+	margin: 0.8rem 0 0;
+	padding: 0.65rem 0 0;
+	border: 0;
+	border-block-start: 1px solid var(--color-line);
+	background: transparent;
+}
+.engine-docker > summary { cursor: pointer; }
 #ollama-setup ul { padding-inline-start: 1.2rem; }
 #ollama-setup > ul > li { margin-block: 0.75rem; }
 #ollama-setup > ul > li:last-child { margin-block-end: 0; }
-#ollama-setup pre {
+[data-engine-setup] pre {
 	margin-block: 0.6rem;
 	padding: 0.55rem 0.75rem;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 #chat-provider-options input { width: auto; }
+#chat-provider-options .with-info > label { margin: 0; }
 #models-local-progress:not([hidden]) { display: grid; gap: 0.4rem; }
 #models-local-progress progress { width: 100%; accent-color: var(--color-primary); }

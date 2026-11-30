@@ -3,6 +3,7 @@
 function mountChatWorkbench({ workspace, conversationStore, timeline = false, fixedProfile, projectsRoot, showProjectPreview,
 	modelHref = "models.html", toolsHref = "tools.html", demo = false, container = document.body }) {
 	const sidebarTitle = timeline ? "Timeline" : "Projects";
+	const modelPickerLabel = timeline ? "Model for this chat" : "Model for this project";
 	const chooseItem = timeline ? "Choose a chat" : "Choose a project";
 	const listError = timeline ? "Unable to load chats." : "Unable to load projects.";
 	const example = timeline ? "Help me plan a weekend camping trip." : "Add a camping checklist that I can tick off and reset.";
@@ -28,7 +29,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 	const conversations = conversationStore || ConversationStore.forBrowser();
 	for (const link of document.querySelectorAll('#chat a[href="models.html"]')) {
 		link.href = modelHref;
-		if (link.closest("#chat-model-warning") && modelHref !== "models.html") link.textContent = "Select and save a model in Configuration";
+		if (link.closest("#chat-model-warning") && modelHref !== "models.html") link.textContent = "Choose a model in Configuration";
 	}
 	const chatLog = document.getElementById("chat-log");
 	const chatScroll = document.getElementById("chat-scroll");
@@ -171,12 +172,12 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 
 	let currentConfig;
 	let defaultModelConfig;
-	let modelChat;
+	let modelProject;
 	let changingModel = false;
 	let modelCatalog;
 	let modelReady = false;
 	let selectedModel;
-	const hasModel = () => (!timeline || modelChat === activeProject) && (modelReady || selectedModel?.canPrepareOnDemand);
+	const hasModel = () => modelProject === activeProject && (modelReady || selectedModel?.canPrepareOnDemand);
 	let settlingReply = false;
 	let pageActive = true;
 	const session = new ChatSession({
@@ -305,10 +306,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		if (!turns.length && !searchForm.hidden) closeSearch(false);
 		updateSearch();
 		agentChoice.disabled = Boolean(fixedProfile) || !workspace.ready || replying;
-		if (chatModelPicker) {
-			chatModelPicker.disabled = !activeProject || modelChat !== activeProject || composerBusy || replying ||
-				changingModel || workspace.wasReset || workspace.recovering() || chatModelPicker.options.length < 2;
-		}
+		chatModelPicker.disabled = !activeProject || modelProject !== activeProject || composerBusy || replying ||
+			changingModel || workspace.wasReset || workspace.recovering() || chatModelPicker.options.length < 2;
 		chatEmpty.hidden = turns.length > 0;
 		chatInput.disabled = history.loading || creatingProject || changingModel || !hasModel() || !activeProject;
 		useExample.disabled = chatInput.disabled || Boolean(chatInput.value) || composerBusy || replying;
@@ -658,7 +657,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 	}
 
 	function rememberDraft() {
-		const key = historyKey();
+		const key = session.history.key;
 		if (key) session.setDraft(key, { prompt: chatInput.value, attachments });
 	}
 
@@ -1061,9 +1060,12 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 			activeTask = undefined;
 			document.getElementById("chat-task").hidden = true;
 		}
-		await session.open(historyKey());
-		if (request !== selectionRequest || path !== activeProject) return;
-		if (timeline && defaultModelConfig) {
+		updateControls();
+		if (timeline) {
+			await session.open(path);
+			if (request !== selectionRequest || path !== activeProject) return;
+		}
+		if (!timeline || defaultModelConfig) {
 			await loadChatConfig();
 			if (request !== selectionRequest || path !== activeProject) return;
 		}
@@ -1315,7 +1317,6 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 			const label = `Model · ${state.label}`;
 			if (chatModel.textContent !== label) chatModel.textContent = label;
 			chatModel.title = state.fallbackReason || "";
-			chatModel.parentElement.hidden = false;
 		}
 	}
 
@@ -1340,10 +1341,13 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		if (config.model) apiIds.add(config.model);
 		if (selected?.provider === "api") apiIds.add(selected.id);
 		const groups = [
-			["Browser models", workspace.browserChatModels()],
+			["Browser models", workspace.browserChatModels(selected?.provider === "browser" ? selected.id : undefined)],
 			["API models", [...apiIds].sort().map(id => ({ label: id, choice: { provider: "api", host: config.apihost, id } }))]
 		];
-		const options = [new Option("Workspace default", "")];
+		const defaultLabel = config.chatProvider === "browser"
+			? globalThis.llmLocal?.models.find(model => model.id === config.chatLocalPrimary)?.label
+			: config.model;
+		const options = [new Option(defaultLabel ? `Workspace default · ${defaultLabel}` : "Workspace default", "")];
 		for (const [label, models] of groups) {
 			if (!models.length) continue;
 			const group = document.createElement("optgroup");
@@ -1353,7 +1357,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		}
 		chatModelPicker.replaceChildren(...options);
 		chatModelPicker.value = modelChoiceValue(selected);
-		chatModelPicker.title = modelCatalog?.error || "Model for this chat";
+		chatModelPicker.title = modelCatalog?.error || modelPickerLabel;
 	}
 
 	function refreshChatModels(config) {
@@ -1371,14 +1375,14 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		});
 	}
 
-	chatModelPicker?.addEventListener("change", async () => {
+	chatModelPicker.addEventListener("change", async () => {
 		if (chatModelPicker.disabled) return;
 		const key = activeProject;
 		const choice = chatModelPicker.value ? JSON.parse(chatModelPicker.value) : null;
 		changingModel = true;
 		updateControls();
 		try {
-			await workspace.saveChatModel(key, choice);
+			await workspace.saveChatModel(key, choice, defaultModelConfig);
 			await loadChatConfig();
 		} catch (error) {
 			renderChatModels();
@@ -1392,12 +1396,12 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 	async function loadChatConfig() {
 		const request = ++configRequest;
 		const key = activeProject;
+		const stale = () => request !== configRequest || key !== activeProject;
 		const unavailable = error => {
-			if (request !== configRequest) return;
+			if (stale()) return;
 			modelReady = false;
-			if (timeline) selectedModel = undefined;
+			selectedModel = undefined;
 			showModelPreparation();
-			chatModel.parentElement.hidden = false;
 			chatModelWarning.hidden = true;
 			chatModel.textContent = "Model unavailable";
 			chatModel.title = "";
@@ -1406,58 +1410,60 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		};
 		try {
 			const saved = await workspace.readModelConfig();
-			if (request !== configRequest || session.running || dictation.busy || (timeline && key !== activeProject)) return;
-			let config = saved;
-			if (timeline) {
-				defaultModelConfig = saved;
-				modelChat = key;
-				config = workspace.resolveChatModel(saved, key);
-				refreshChatModels(saved);
-				renderChatModels();
-			}
-			if (!timeline && ConversationStore.scope(currentConfig) !== ConversationStore.scope(config)) {
+			if (stale() || session.running || dictation.busy) return;
+			const config = workspace.resolveChatModel(saved, key);
+			const nextKey = timeline ? key : ConversationStore.key(config, key);
+			const scopeChanged = !timeline && ConversationStore.scope(currentConfig) !== ConversationStore.scope(config);
+			if (!timeline && (scopeChanged || session.history.key !== nextKey)) {
 				await session.persist();
-				if (request !== configRequest || session.running || dictation.busy) return;
+				if (stale() || session.running || dictation.busy) return;
 				if (session.history.unsaved) throw new Error("Export this tab's unsaved conversation before changing the model endpoint.");
 				replySpeech.stop();
-				const previousKey = historyKey();
-				const waitingForVision = hasImageAttachments(attachments) && !followUpIds(attachments).length &&
+				const previousKey = session.history.key;
+				const sameProject = modelProject === key;
+				const waitingForVision = sameProject && hasImageAttachments(attachments) && !followUpIds(attachments).length &&
 					!supportsImages(currentConfig) && supportsImages(config);
-				rememberDraft();
+				if (sameProject) rememberDraft();
+				modelProject = undefined;
+				selectedModel = undefined;
+				modelReady = false;
 				currentConfig = config;
-				const nextKey = historyKey();
 				const nextDraft = session.getDraft(nextKey);
 				if (waitingForVision && previousKey && nextKey && !nextDraft?.prompt && !nextDraft?.attachments.length) {
 					session.moveDraft(previousKey, nextKey);
 				}
 				restoreDraft();
-				previousConversation = [];
-				const legacy = conversations.readLegacy(config).catch(() => []);
-				await session.open(historyKey());
-				const previous = await legacy;
-				if (previous.length) await renderer.prepare();
-				if (ConversationStore.scope(currentConfig) === ConversationStore.scope(config)) previousConversation = previous;
-				if (request !== configRequest) { updateControls(); return; }
+				if (scopeChanged) previousConversation = [];
+				const legacy = scopeChanged ? conversations.readLegacy(config).catch(() => []) : null;
+				await session.open(nextKey);
+				if (legacy) {
+					const previous = await legacy;
+					if (previous.length) await renderer.prepare();
+					if (ConversationStore.scope(currentConfig) === ConversationStore.scope(config)) previousConversation = previous;
+				}
+				if (stale()) return;
 				jumpToLatest();
 			} else {
 				currentConfig = config;
 			}
 			selectedModel = workspace.selectModel(config);
+			modelProject = key;
+			defaultModelConfig = saved;
+			refreshChatModels(saved);
+			renderChatModels();
 			showAttachmentDestination(config);
 			modelReady = false;
 			if (selectedModel.canPrepareOnDemand) {
-				chatModel.parentElement.hidden = false;
 				chatModelWarning.hidden = true;
 				updateControls();
 			} else showModelPreparation();
 			const check = selectedModel.status({ prepare: false }).then(model => {
-				if (request !== configRequest) return;
+				if (stale()) return;
 				modelReady = model.ready;
 				showModelPreparation();
 				const label = model.label ? `Model · ${model.label}` : "No model selected";
 				if (chatModel.textContent !== label) chatModel.textContent = label;
 				chatModel.title = model.pending ? "The model loads when you send a message." : model.fallbackReason || "";
-				chatModel.parentElement.hidden = !timeline && !modelReady && !model.pending;
 				chatModelWarning.hidden = modelReady || Boolean(model.pending) || Boolean(session.running);
 				chatModelWarning.querySelector("strong").textContent = model.message || "No model active.";
 				if (!session.running) showReadyStatus();
@@ -1848,6 +1854,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 	}
 
 	async function refreshChat() {
+		if (session.running) refreshModelAfterReply = true;
 		if (!workspace.ready || workspace.wasReset || replyBusy() || creatingProject || loadingAttachments ||
 			dictation.busy || chatDeleteDialog?.open) return;
 		await refreshProjects();
@@ -2017,11 +2024,11 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 			<button id="chat-new" type="button"${timeline ? " hidden" : ""} disabled>New chat</button>
 			<p id="chat-model">
 				<span id="chat-model-name" aria-live="polite">Loading model…</span>
-				${timeline ? '<select id="chat-model-picker" aria-label="Model for this chat" disabled><option>Workspace default</option></select>' : ""}
-				<a href="models.html">${timeline ? "Models" : "Change model"}</a>
+				<select id="chat-model-picker" aria-label="${modelPickerLabel}" disabled><option>Workspace default</option></select>
+				<a href="models.html">Models</a>
 			</p>
 			<p id="chat-model-warning" class="model-required" role="alert" hidden>
-				<strong>No model active.</strong> <a href="models.html">Select and save a model in Models</a> to start chatting.
+				<strong>No model active.</strong> <a href="models.html">Choose a model in Models</a> to start chatting.
 			</p>
 			<div id="chat-model-loading" class="model-loading" hidden>
 				<progress aria-label="Browser chat model loading"></progress>

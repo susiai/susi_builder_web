@@ -42,7 +42,7 @@ function fixture({ titleResponse, browserBackend } = {}) {
 				: { role: "assistant", content: "Four." };
 			return Response.json({ choices: [{ message, finish_reason: message.tool_calls ? "tool_calls" : "stop" }] });
 		} });
-	for (const name of ["llm-client", "workspace-config-store", "page-settings", "tool-registry", "workstation-tools", "agent-settings",
+	for (const name of ["llm-client", "workspace-config-store", "system-prompt-settings", "page-settings", "tool-registry", "workstation-tools", "agent-settings",
 		"agent-runtime", "chat-session", "conversation-store", "chat-services", "chat-timeline"]) {
 		const file = path.join(__dirname, "../docs/js", name + ".js");
 		vm.runInContext(fs.readFileSync(file, "utf8"), env, { filename: file });
@@ -53,8 +53,29 @@ function fixture({ titleResponse, browserBackend } = {}) {
 	function session(editor = openTimeline()) {
 		return new Session({ store: editor.store, runReply: editor.runReply });
 	}
-	return { files, timeline, requests, session, openTimeline };
+	return { files, timeline, requests, session, openTimeline, env };
 }
+
+test("system prompt edits migrate legacy settings independently of inference configuration", async () => {
+	const { files, env } = fixture();
+	const configPath = "/config.json";
+	files.set(configPath, JSON.stringify({ apihost: "invalid model host", systemprompt: "",
+		chatTitlePrompt: "Name the chat.", studioFilePrompt: "Review <file>.", studioMarkedPrompt: "Edit <marked>." }));
+	const settings = vm.runInContext("systemPromptSettings", env);
+	const store = vm.runInContext("new WorkspaceConfigStore(vfs)", env);
+	const initial = settings.resolve(await store.read());
+	assert.equal(initial.chat, "");
+	assert.equal(initial.chatTitle, "Name the chat.");
+	await settings.save(store, { chatTitle: "Create a short title." }, initial);
+	await settings.save(store, { studioFile: "Explain <file>." }, initial);
+	await assert.rejects(settings.save(store, { chatTitle: "Stale edit." }, initial), /changed in another page/);
+	assert.deepEqual(JSON.parse(files.get(configPath)), {
+		apihost: "invalid model host",
+		systemPrompts: { chat: "", chatTitle: "Create a short title.", studioFile: "Explain <file>.", studioMarked: "Edit <marked>." }
+	});
+	const inference = vm.runInContext("llmClient.normalizeConfig({systemprompt: 'Legacy', systemPrompts: {chat: 'Custom'}})", env);
+	assert.ok(!Object.hasOwn(inference, "systemprompt") && !Object.hasOwn(inference, "systemPrompts"));
+});
 
 test("timestamp files preserve the exact completion messages through tools, attachments and reopening", async () => {
 	const { files, timeline, requests, session } = fixture();
@@ -62,7 +83,8 @@ test("timestamp files preserve the exact completion messages through tools, atta
 	const { paths: [key] } = await timeline.listEntries();
 	const file = "/Chat/" + key + ".json";
 	assert.match(key, /^\d{4}(?:-\d{2}){5}$/);
-	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example", systemprompt: "Be helpful." };
+	files.set("/config.json", JSON.stringify({ systemPrompts: { chat: "Be helpful." } }));
+	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example" };
 	const context = { config, prepare() {} };
 	const first = session();
 	await first.open(key);
@@ -72,6 +94,7 @@ test("timestamp files preserve the exact completion messages through tools, atta
 	assert.equal(await first.reply(turn, context), true, turn.note);
 	assert.deepEqual(requests[0].tools.map(t => t.function.name).sort(), ["calculator", "get_datetime", "read_attachments", "webfetch"]);
 	assert.deepEqual(requests[0].messages.map(m => m.role), ["system", "user", "assistant", "tool"]);
+	assert.match(requests[0].messages[0].content, /^Be helpful\./);
 	assert.equal(requests[0].messages[1].content.at(-1).image_url.url, imageUrl);
 	assert.deepEqual(JSON.parse(requests[0].messages[3].content), [document]);
 	const saved = JSON.parse(files.get(file));
@@ -93,13 +116,15 @@ test("a background title uses only the opening exchange and merges with concurre
 	const pending = Promise.withResolvers();
 	const { timeline, files, requests, session } = fixture({ titleResponse: () => pending.promise });
 	const key = await timeline.create(), file = "/Chat/" + key + ".json";
-	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example", chatTitlePrompt: "Name the topic." };
+	files.set("/config.json", JSON.stringify({ systemPrompts: { chatTitle: "Name the topic." } }));
+	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example" };
 	const context = { config, prepare() {} };
 	const editor = session(timeline);
 	await editor.open(key);
 	const opening = editor.addTurn({ prompt: "What is two plus two?" });
 	assert.equal(await editor.reply(opening, context), true);
 	const job = timeline.generateTitle(key, opening, config);
+	await new Promise(setImmediate);
 	const request = requests.at(-1);
 	assert.deepEqual(request.messages, [{ role: "system", content: "Name the topic." },
 		{ role: "user", content: "Question: What is two plus two?\n\nAnswer: Four." }]);
@@ -128,7 +153,7 @@ test("a delayed title cannot overwrite a retried first exchange", async () => {
 	const pending = Promise.withResolvers();
 	const { timeline, files, session } = fixture({ titleResponse: () => pending.promise });
 	const key = await timeline.create();
-	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example", chatTitlePrompt: "Name this chat." };
+	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example" };
 	const context = { config, prepare() {} };
 	const editor = session(timeline);
 	await editor.open(key);
@@ -147,7 +172,7 @@ test("a manual rename survives a delayed generated title and subsequent messages
 	const { timeline, files, requests, session } = fixture({ titleResponse: () => pending.promise });
 	const key = await timeline.create();
 	const file = "/Chat/" + key + ".json";
-	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example", chatTitlePrompt: "Name this chat." };
+	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example" };
 	const context = { config, prepare() {} };
 	const editor = session();
 	await editor.open(key);
@@ -291,6 +316,73 @@ test("a model override survives reopening and applies only to its chat and confi
 	assert.equal(reopened.resolveChatModel(defaults, key), defaults);
 });
 
+test("a new workspace model takes precedence over earlier chat overrides", async () => {
+	const { env, files, timeline, openTimeline } = fixture();
+	const key = await timeline.create();
+	const apihost = "https://model.invalid";
+	const choice = { provider: "api", host: apihost, id: "other-model" };
+	const settings = vm.runInContext("llmClient.createConfigStore(vfs)", env);
+	files.set("/config.json", JSON.stringify({
+		chatProvider: "api", apihost, model: "example",
+		pages: { chatTimelineModels: { [key]: choice } }
+	}));
+	await timeline.initialize();
+	const initial = await timeline.readModelConfig();
+	assert.equal(timeline.resolveChatModel(initial, key).model, "example");
+
+	await timeline.saveChatModel(key, choice, initial);
+	const unrelatedSave = await settings.write({ thinking: false });
+	assert.equal(timeline.resolveChatModel(unrelatedSave, key).model, "other-model");
+	const changedDefault = await settings.write({ model: "new-default" });
+	assert.equal(timeline.chatModelChoice(changedDefault, key), null);
+	assert.equal(timeline.resolveChatModel(changedDefault, key).model, "new-default");
+	const previousDefault = await settings.write({ model: "example" });
+	assert.equal(timeline.chatModelChoice(previousDefault, key), null);
+
+	await timeline.saveChatModel(key, choice, previousDefault);
+	const reopened = openTimeline();
+	await reopened.initialize();
+	assert.equal(reopened.resolveChatModel(await reopened.readModelConfig(), key).model, "other-model");
+});
+
+test("Coding Agent projects follow Models unless they have their own model selection", async () => {
+	const { env, timeline, files } = fixture();
+	Object.assign(env, {
+		location: { search: "" }, URLSearchParams,
+		createBrowserClient() { return {}; },
+		ProjectCatalog: class {},
+		WorkspaceRunStore: class {}
+	});
+	vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs/js/coding-agent-workspace.js"), "utf8"), env);
+	const openAgent = () => vm.runInContext("createCodingAgentWorkspace({})", env);
+	const settings = vm.runInContext("llmClient.createConfigStore(vfs)", env);
+	const project = "/Projects/Weather/";
+	const otherProject = "/Projects/Notes/";
+	const apihost = "https://model.invalid";
+	const agent = openAgent();
+	await agent.initialize();
+	await timeline.initialize();
+	await settings.write({ chatProvider: "api", apihost, model: "example" });
+	const initial = await agent.readModelConfig();
+	assert.equal(agent.resolveChatModel(initial, project).model, "example");
+
+	const alternatives = await agent.listChatApiModels(initial, new AbortController().signal);
+	assert.deepEqual(Array.from(alternatives), ["example", "other-model"]);
+	await agent.saveChatModel(project, { provider: "api", host: apihost, id: "other-model" });
+	await settings.write({ model: "new-default" });
+	const reopened = openAgent();
+	await reopened.initialize();
+	const latest = await reopened.readModelConfig();
+	assert.equal(reopened.resolveChatModel(latest, project).model, "other-model");
+	assert.equal(reopened.resolveChatModel(latest, otherProject).model, "new-default");
+	assert.equal(timeline.resolveChatModel(latest, project).model, "new-default");
+	assert.equal(reopened.resolveChatModel({ ...latest, apihost: "https://other.invalid" }, project).model, "new-default");
+
+	await reopened.saveChatModel(project, null);
+	assert.equal(reopened.resolveChatModel(latest, project).model, "new-default");
+	assert.deepEqual(JSON.parse(files.get("/config.json")).pages.codingAgentModels, {});
+});
+
 test("selecting a browser model keeps the configured WASM fallback", async () => {
 	const browserBackend = {
 		models: [
@@ -325,7 +417,7 @@ test("the shared browser worker finishes the title before generating a queued re
 	const key = await timeline.create();
 	const editor = session(timeline);
 	await editor.open(key);
-	const config = { chatProvider: "browser", chatLocalPrimary: "local", chatTitlePrompt: "Name the topic." };
+	const config = { chatProvider: "browser", chatLocalPrimary: "local" };
 	const context = { config, prepare() {} };
 	const first = editor.addTurn({ prompt: "First" });
 	assert.equal(await editor.reply(first, context), true, first.note);

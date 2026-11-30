@@ -68,8 +68,14 @@
 	}
 
 	async function configure() {
-		const workspace = demo ? {} : document.body.hasAttribute('data-chat-workspace')
-			? susiChatApp.open(appId) : await openBasicChat();
+		const workbench = document.body.hasAttribute('data-chat-workspace');
+		const workspace = demo ? {} : workbench ? susiChatApp.open(appId) : await openBasicChat();
+		const promptForm = document.querySelector('[data-system-prompt-form]');
+		if (demo) promptForm.querySelector('[data-system-prompt]').value = systemPromptSettings.defaults.chat;
+		else {
+			const store = workbench ? new WorkspaceConfigStore(await workspace.ready) : workspace.settingsStore;
+			void mountSystemPromptForm(promptForm, store);
+		}
 		await mountChatModelSettings(configPanel, {
 			demo, readConfig: workspace.readConfig, writeConfig: workspace.writeConfig,
 			readKey: workspace.apiKey, writeKey: workspace.apiKey
@@ -127,7 +133,9 @@
 				try {
 					const apiKey = usesKey ? llmClient.validateApiKey(settings.apihost, key.value.trim()) : undefined;
 					if (usesKey) await workspace.apiKey(settings.apihost, apiKey);
-					const messages = [{ role: 'system', content: settings.systemprompt }];
+					const config = await workspace.settingsStore.read();
+					const { chat: systemPrompt } = systemPromptSettings.resolve(config);
+					const messages = [{ role: 'system', content: systemPrompt }];
 					for (const item of turns) {
 						if (item === turn || item.state === 'complete') {
 							messages.push({ role: 'user', content: item.prompt }, ...item.messages);
@@ -141,7 +149,6 @@
 							if (state.ready) report(modelStatus, [state.label, state.fallbackReason].filter(Boolean).join(' · '));
 						}
 					};
-					const config = await workspace.settingsStore.read();
 					const toolSettings = agentSettings(config);
 					const registry = new WorkstationToolRegistry({ enabledTools: agentEnabledTools(agentProfiles(config).chat, toolSettings, 'basic') });
 					const tools = registry.listTools(toolSettings.toolDescriptions);

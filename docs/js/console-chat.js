@@ -9,7 +9,7 @@ class ConsoleChat {
     this.#markdown = markdown;
   }
 
-  async suggest(config, instruction, { signal, onStatus, runBash }) {
+  async suggest(config, instruction, { systemPrompt, signal, onStatus, runBash }) {
     const directory = "The user is in an interactive Debian Bash session. The SUSI workspace is mounted at /home/user/susi and SUSI /bin at /home/user/.local/bin.";
     const formatting = "Always put code and shell commands in Markdown code blocks fenced with triple backticks, " +
       "including single-line commands. Put the opening and closing fences on their own lines. " +
@@ -25,7 +25,7 @@ class ConsoleChat {
     }
     const execution = tools?.length && "Use run_bash when the user asks you to execute a task.";
     const messages = [
-      { role: "system", content: [config.systemprompt, directory, execution, formatting].filter(Boolean).join("\n\n") },
+      { role: "system", content: [systemPrompt, directory, execution, formatting].filter(Boolean).join("\n\n") },
       { role: "user", content: instruction }
     ];
     let message;
@@ -148,12 +148,14 @@ function mountConsoleChat({ terminal, output, runBash }) {
     close.focus();
     setStatus("Thinking…");
     try {
-      const [config] = await Promise.all([readBuilderModelConfig(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js")]);
+      const [config, prompts] = await Promise.all([
+        readBuilderModelConfig(), readBuilderSystemPrompts(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js")
+      ]);
       signal.throwIfAborted();
       markdown ??= window.markdownit({ html: false }).disable("image");
       const chat = new ConsoleChat(llmClient.create({ readApiKey: readLLMApiKey }), markdown);
       const reply = await chat.suggest(config, instruction, {
-        signal, runBash: runner,
+        signal, systemPrompt: prompts.chat, runBash: runner,
         onStatus: text => { if (!signal.aborted) setStatus(text); }
       });
       signal.throwIfAborted();

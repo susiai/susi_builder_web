@@ -68,43 +68,7 @@ function createChatTimeline(vfs) {
 	});
 	const titles = new Map();
 	const historyTexts = new Map();
-	const modelPreferences = "chatTimelineModels";
-	let chatModels = {};
 	let browserTitle;
-
-	function resolveChatModel(config, key) {
-		const choice = chatModels[key];
-		if (choice?.provider === "api" && choice.host === config.apihost && typeof choice.id === "string" && choice.id.trim()) {
-			return { ...config, chatProvider: "api", model: choice.id };
-		}
-		if (choice?.provider === "browser" && globalThis.llmLocal?.models.some(model => model.device === "webgpu" && model.id === choice.id)) {
-			return { ...config, ...llmLocal.localConfig(config), chatProvider: "browser", chatLocalPrimary: choice.id };
-		}
-		return config;
-	}
-
-	async function saveChatModel(key, choice) {
-		if (!await pageSettings.save(modelPreferences, { [key]: choice ?? undefined })) throw new Error("Could not save the chat model.");
-		if (choice) chatModels[key] = choice;
-		else delete chatModels[key];
-	}
-
-	function browserChatModels() {
-		const browser = globalThis.llmLocal?.models.filter(model => model.device === "webgpu") ?? [];
-		return browser.map(model => ({
-			label: model.label, choice: { provider: "browser", id: model.id }
-		}));
-	}
-
-	async function listChatApiModels(config, signal) {
-		if (config.chatProvider !== "api" && !config.model) return [];
-		const client = llmClient.create({ readApiKey: readLLMApiKey });
-		const response = await client.listModels({ baseUrl: config.apihost, signal, timeoutMs: config.requestTimeoutMs });
-		const items = response?.data ?? response?.models ?? response;
-		if (!Array.isArray(items)) throw new Error("The endpoint did not return a model list.");
-		return [...new Set(items.map(item => item?.id || item?.name)
-			.filter(id => typeof id === "string" && id.trim()))].sort();
-	}
 
 	function indexHistory(key, messages) {
 		const texts = [];
@@ -209,10 +173,7 @@ function createChatTimeline(vfs) {
 		await vfs.rm(file);
 		titles.delete(key);
 		historyTexts.delete(key);
-		if (Object.hasOwn(chatModels, key)) {
-			delete chatModels[key];
-			await pageSettings.save(modelPreferences, { [key]: undefined });
-		}
+		await services.saveChatModel(key, null).catch(() => {});
 	}
 
 	async function generateTitle(key, turn, config) {
@@ -220,11 +181,14 @@ function createChatTimeline(vfs) {
 		const question = turn.prompt;
 		const answer = turn.messages.at(-1)?.content;
 		if (!answer?.trim()) return;
-		const client = llmClient.create({ readApiKey: readLLMApiKey });
-		const request = client.completeChat({ ...llmClient.requestOptions(config),
-			...(config.chatProvider === "browser" && { maxTokens: 48, thinking: false }),
-			messages: [{ role: "system", content: config.chatTitlePrompt },
-				{ role: "user", content: `Question: ${question}\n\nAnswer: ${answer}` }] });
+		const request = (async () => {
+			const { chatTitle } = systemPromptSettings.resolve(await new WorkspaceConfigStore(vfs).read());
+			const client = llmClient.create({ readApiKey: readLLMApiKey });
+			return client.completeChat({ ...llmClient.requestOptions(config),
+				...(config.chatProvider === "browser" && { maxTokens: 48, thinking: false }),
+				messages: [{ role: "system", content: chatTitle },
+					{ role: "user", content: `Question: ${question}\n\nAnswer: ${answer}` }] });
+		})();
 		if (config.chatProvider === "browser") browserTitle = request;
 		let response;
 		try { response = await request; }
@@ -270,16 +234,15 @@ function createChatTimeline(vfs) {
 		return createChatFile(JSON.stringify(addTitle(record.messages, title)));
 	}
 
-	const services = createChatServices(() => vfs);
+	const services = createChatServices(() => vfs, { modelPreferences: "chatTimelineModels", followDefaultChanges: true });
 	return Object.assign(services, {
 		store, create: () => createChatFile("[]"), generateTitle, rename, remove, matchHistory,
-		resolveChatModel, saveChatModel, browserChatModels, listChatApiModels, importJSON,
-		chatModelChoice: (config, key) => resolveChatModel(config, key) === config ? null : chatModels[key],
+		importJSON,
 		exportJSON: (turns, key) => JSON.stringify(addTitle(chatTimelineMessages.encode(turns), titles.get(key)), null, 2),
 		async initialize({ createInitialChat = true } = {}) {
 			await vfs.mkdir(directory);
 			if (createInitialChat && !(await list()).length) await createChatFile("[]");
-			chatModels = await pageSettings.read(modelPreferences);
+			await services.loadChatModels();
 		},
 		async listEntries() {
 			const paths = await list();
@@ -321,12 +284,13 @@ function createChatTimeline(vfs) {
 			}
 			await Promise.all([prepare(), typeof runAgent === "undefined" && loadBuilderScript("agent-runtime.js")]);
 			const saved = await new WorkspaceConfigStore(vfs).read();
+			const prompts = systemPromptSettings.resolve(saved);
 			const profile = agentProfiles(saved).chat;
 			const settings = agentSettings(saved);
 			const enabledTools = agentEnabledTools(profile, settings);
 			const attachments = turn.attachments?.filter(file => !file.imageUrl);
 			const registry = new WorkstationToolRegistry({ profile, enabledTools, attachments });
-			turns[0].systemMessage ??= { role: "system", content: [config.systemprompt, profile.instructions].filter(Boolean).join("\n\n") };
+			turns[0].systemMessage ??= { role: "system", content: [prompts.chat, profile.instructions].filter(Boolean).join("\n\n") };
 			await seedChatAttachments(attachments, enabledTools, registry, signal, onMessage);
 			await runAgent({ client: llmClient.create({ readApiKey: readLLMApiKey }), config, registry,
 				messages: chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) }),

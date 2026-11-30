@@ -29,10 +29,13 @@ Speech-to-text and speech output are off until you configure them there.
   It can also call `run_javascript` with the path to a saved JavaScript module. The isolated runtime supports local
   imports, `console` output, and `readFile`, `writeFile`, `mkdir`, `readdir`, and `unlink` from `node:fs/promises`.
   JavaScript paths resolve from the project root at `/workspace`. Successful runs save their file changes together.
-  Paste or attach images and use LFM3-VL-2B or Qwen3.5 4B on WebGPU, or a vision-capable API model.
+  Paste or attach images and use Qwen3.5 4B, Gemma 4 E2B Instruct, or Gemma 4 E4B Instruct on WebGPU.
+  Vision-capable API models also accept images.
   Attach text, PDF, XLSX, DOCX, PPTX, or audio files. Audio attachments use the selected speech-to-text model.
-  Browser chat models run offline once downloaded to `/Models/Chat/`. Qwen3 0.6B and LFM2.5 350M support WebGPU
-  and WASM. Qwen3 1.7B, Qwen3.5 2B, LFM2.5 1.2B Instruct, and LFM3 1.7B use WebGPU.
+  Browser chat models run offline once downloaded to `/Models/Chat/`. Qwen3.5 0.8B and LFM2.5 350M support WebGPU
+  and WASM. LFM2.5 1.2B Instruct and LFM3 1.7B use WebGPU.
+  Llama 3.2 1B Instruct provides browser text chat on WebGPU under the [Llama 3.2 Community License](https://dev.meta.ai/llama/llama3_2/license).
+  Gemma 4 12B Instruct provides WebGPU text chat. The [AMINOXDEV Q4F16 build](https://huggingface.co/AMINOXDEV/gemma-4-12B-it-ONNX) downloads about 7.5 GB and calls for about 10 GB of free GPU memory.
 - **Linux Terminal** opens Debian Bash in `~/susi`. The complete workspace is mounted there and SUSI’s `/bin` is
   also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
   (about 88 MiB) over HTTPS. Opening `linux.html` from disk uses the same downloads from `susi.ai`.

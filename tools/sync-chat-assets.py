@@ -39,13 +39,11 @@ def main():
         if args.check:
             parser.error("Run python3 tools/sync-chat-assets.py to refresh the Coding Agent intro")
         agent_page.write_text(updated_agent, encoding="utf-8")
-    if "<!-- app system prompt -->" not in resources["docs/models.html"]:
-        parser.error("Missing app system prompt marker in docs/models.html")
-
     for path in (
         "LICENSE",
         "docs/css/webstation.css", "docs/templates/kanban.css", "docs/templates/kanban.json",
         "docs/css/context-help.css", "docs/css/chat-model-settings.css", "docs/js/chat-model-settings.js",
+        "docs/js/system-prompt-settings.js", "docs/js/system-prompt-form.js",
         "docs/js/context-help.js", "docs/js/vendor/interestfor-1.0.14.min.js", "docs/js/vendor/interestfor-LICENSE.txt",
         "docs/css/chat.css", "docs/templates/chat.css", "docs/js/model-progress.js",
         "docs/css/chat-renderer.css", "docs/js/chat-renderer.js", "docs/js/chat-session.js",

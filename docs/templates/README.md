@@ -69,7 +69,7 @@ include the Transformers.js bundle in `js/vendor/`, and use `new LlmClient({ bro
 Generated Chat apps include these files. Their existing `llmClient.create()` factory selects the page's backend.
 If you also use `llmClient.createConfigStore(storage, path)` in your own app, load
 `workspace-config-store.js` before creating the settings store.
-Pass `provider: "browser"`, `model: "qwen3-0.6b-webgpu"`, and `fallbackModel: "lfm2.5-350m-wasm"` to
+Pass `provider: "browser"`, `model: "qwen3.5-0.8b-webgpu"`, and `fallbackModel: "lfm2.5-350m-wasm"` to
 `streamChat()` or `completeChat()`. The worker prepares the selected builds as needed. See `llmLocal.models`
 for available combination IDs. To use a single device, install it with `llmLocal.download(vfs, model, device)`
 and pass `model` and `device` to the client.
@@ -92,7 +92,7 @@ The model ID comes from the provider when available and otherwise defaults to th
 `result.usage` can contain `prompt_tokens`, `completion_tokens`, and `total_tokens`.
 `result.tokenCount` is the completion token count. Missing counts are `undefined`, and a reported zero stays zero.
 
-For images, select `lfm3-vl-2b-webgpu` or `qwen3.5-4b-webgpu` and use OpenAI Chat Completions
+For images, select `qwen3.5-4b-webgpu` or `gemma-4-e2b-instruct-webgpu` and use OpenAI Chat Completions
 `image_url` parts in user messages.
 The browser backend accepts base64 data URLs and HTTP(S) image URLs that permit browser access via CORS.
 

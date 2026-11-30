@@ -29,6 +29,8 @@ globalThis.templateCatalog = {
     "files": [
       { "source": "docs/js/llm-client.js", "path": "js/llm-client.js" },
       { "source": "docs/js/workspace-config-store.js", "path": "js/workspace-config-store.js", "rawScript": true },
+      { "source": "docs/js/system-prompt-settings.js", "path": "js/system-prompt-settings.js", "rawScript": true },
+      { "source": "docs/js/system-prompt-form.js", "path": "js/system-prompt-form.js", "rawScript": true },
       { "source": "docs/js/model-progress.js", "path": "js/model-progress.js", "rawScript": true },
       { "source": "docs/js/transformer-model-assets.js", "path": "js/transformer-model-assets.js", "rawScript": true },
       { "source": "docs/js/llm-local.js", "path": "js/llm-local.js", "rawScript": true },
@@ -45,8 +47,8 @@ globalThis.templateCatalog = {
       { "source": "docs/js/vendor/onnxruntime-LICENSE.txt", "path": "js/vendor/onnxruntime-LICENSE.txt" },
       { "source": "docs/js/vendor/onnxruntime-ThirdPartyNotices.txt", "path": "js/vendor/onnxruntime-ThirdPartyNotices.txt" }
     ],
-    "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/llm-local.js"],
-    "bytes": 1219883
+    "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/system-prompt-settings.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/llm-local.js"],
+    "bytes": 1241500
   },
   "chatCoreAssets": {
     "files": [
@@ -691,7 +693,7 @@ globalThis.templateCatalog = {
       ],
       "scripts": [],
       "styles": [],
-      "bytes": 9926474
+      "bytes": 9929584
     }
   ],
   "purposes": [

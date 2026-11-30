@@ -145,14 +145,6 @@ const templateEngine = (() => {
 		return parts[1].trim();
 	}
 
-	async function loadChatModelSettings(reader) {
-		const markup = await loadSharedHTML('models.html', 'chat model settings', reader);
-		const prompt = '<!-- app system prompt -->';
-		if (!markup.includes(prompt)) throw new Error('Missing app system prompt marker in models.html.');
-		return markup.replace(prompt, '<div><label for="systemprompt">System prompt</label>' +
-			'<textarea id="systemprompt" name="systemprompt" rows="4" disabled></textarea></div>');
-	}
-
 	async function build(options, reader) {
 		const { dataset, gameData: assets, playtestNotes, ...settings } = normalize(options);
 		const design = byId(templateCatalog.designs, settings.design, 'design');
@@ -185,7 +177,7 @@ const templateEngine = (() => {
 		let modelSettings, chatIntro, toolSettings;
 		if (withChat || workbench) {
 			[modelSettings, chatIntro, toolSettings] = await Promise.all([
-				loadChatModelSettings(reader), loadSharedHTML('chat.html', 'chat intro', reader),
+				loadSharedHTML('models.html', 'chat model settings', reader), loadSharedHTML('chat.html', 'chat intro', reader),
 				loadSharedHTML('tools.html', 'tool settings', reader)
 			]);
 			settings.appId = newVfsGeneration();
@@ -576,7 +568,7 @@ const templateEngine = (() => {
 	<link rel="stylesheet" href="css/chat-model-settings.css" />
 	<link rel="stylesheet" href="css/context-help.css" />
 	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, workbenchPage ? 'js/susi-chat.js' : 'js/vfs.js',
-		'js/chat-model-settings.js', 'js/chat.js'])}
+		'js/chat-model-settings.js', 'js/system-prompt-form.js', 'js/chat.js'])}
 </head>
 <body data-purpose="chat" data-app-id="${appId}"${workbenchPage ? ' data-chat-workspace' : ''}>
 	<nav class="project-nav" aria-label="App"><strong>${escapeHTML(name)}</strong><a href="${workbenchPage || 'index.html'}">Back to chat</a></nav>
@@ -586,6 +578,18 @@ const templateEngine = (() => {
 			<section aria-labelledby="chat-config-title">
 				<h2 id="chat-config-title">Model settings</h2>
 				${modelSettings}
+			</section>
+			<section aria-labelledby="chat-prompt-title">
+				<h2 id="chat-prompt-title">System Prompt</h2>
+				<form data-system-prompt-form>
+					<label for="systemprompt">Chat system prompt</label>
+					<textarea id="systemprompt" data-system-prompt="chat" rows="4" disabled></textarea>
+					<div class="model-actions">
+						<button type="submit" disabled>Save prompt</button>
+						<button type="button" data-restore-prompts disabled>Restore default</button>
+						<p role="status"></p>
+					</div>
+				</form>
 			</section>
 		</main>
 	</div>

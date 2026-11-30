@@ -49,15 +49,13 @@ globalThis.llmClient = (() => {
     }
 
     const DEFAULT_OLLAMA_PORT = "11434";
+    const apiEnginePorts = Object.freeze({
+        ollama: DEFAULT_OLLAMA_PORT, "lm-studio": "1234", "llama-cpp": "9931", vllm: "8000", jan: "1337"
+    });
     const DEFAULT_LLM_API_HOST = `http://localhost:${DEFAULT_OLLAMA_PORT}`;
-    const DEFAULT_LLM_SYSTEM_PROMPT = "You are not a very talkative chatbot, rather grumpy and terse. " +
-        "Unless asked otherwise, respond with just one sentence.";
-    const LEGACY_LLM_SYSTEM_PROMPT = "Du bist ein nicht sehr gesprächiger Chatbot, eher mürrisch, wortkarg. " +
-        "Wenn nicht gefragt, antworte nur mit einzelnen Sätzen.";
 
     function normalizeLLMConfig(config) {
         const host = typeof config?.apihost === "string" ? config.apihost.trim() : "";
-        const prompt = typeof config?.systemprompt === "string" ? config.systemprompt : DEFAULT_LLM_SYSTEM_PROMPT;
         const endpoint = host.replace(/\/+$/, "").replace(/([^/])\/v1$/, "$1") || DEFAULT_LLM_API_HOST;
         const url = new URL(endpoint);
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
@@ -72,16 +70,15 @@ globalThis.llmClient = (() => {
         return {
             // The client adds /v1 when it builds the model and chat URLs.
             apihost: endpoint,
-            // Translate only the former default, preserving custom prompts and explicitly empty values.
-            systemprompt: prompt.trim() === LEGACY_LLM_SYSTEM_PROMPT ? DEFAULT_LLM_SYSTEM_PROMPT : prompt,
-            chatTitlePrompt: typeof config?.chatTitlePrompt === "string" && config.chatTitlePrompt.trim() ? config.chatTitlePrompt :
-                "Describe the topic of the supplied question and answer in at most five words. " +
-                "Use the language of the question. Return only the title on one line.",
             model: typeof config?.model === "string" ? config.model : "",
+            ...(Number.isSafeInteger(config?.chatDefaultModelVersion) && config.chatDefaultModelVersion >= 0
+                ? { chatDefaultModelVersion: config.chatDefaultModelVersion } : {}),
             // Older configs leave the reasoning setting to the API.
             thinking: typeof config?.thinking === "boolean" ? config.thinking : undefined,
             ...(config?.requestTimeoutMs !== undefined ? { requestTimeoutMs: config.requestTimeoutMs } : {}),
             ...(provider !== undefined ? { chatProvider: provider } : {}),
+            ...(Object.hasOwn(apiEnginePorts, config?.chatApiEngine) || config?.chatApiEngine === "openai-compatible"
+                ? { chatApiEngine: config.chatApiEngine } : {}),
             ...(typeof config?.chatLocalPrimary === 'string' ? { chatLocalPrimary: config.chatLocalPrimary } : {}),
             ...(typeof config?.chatLocalPrimaryDesktop === 'string' ? { chatLocalPrimaryDesktop: config.chatLocalPrimaryDesktop } : {}),
             ...(typeof config?.chatLocalPrimaryMobile === 'string' ? { chatLocalPrimaryMobile: config.chatLocalPrimaryMobile } : {}),
@@ -135,12 +132,25 @@ globalThis.llmClient = (() => {
             return config;
         }
 
+        function defaultModelTarget(config) {
+            const { provider, baseUrl, model } = requestOptions(config);
+            return JSON.stringify([provider, baseUrl, model]);
+        }
+
         function update(changes, validate) {
             return store.update(current => {
                 const next = normalizeWorkspaceLLMConfig(current, changes);
-                if (validate && globalThis.llmLocal && next.chatProvider === "browser") {
-                    const { chatLocalPrimary, chatLocalFallback } = resolveConfig(next);
-                    llmLocal.modelPair(chatLocalPrimary, chatLocalFallback);
+                if (validate) {
+                    const config = resolveConfig(next);
+                    if (globalThis.llmLocal && config.chatProvider === "browser") {
+                        llmLocal.modelPair(config.chatLocalPrimary, config.chatLocalFallback);
+                    }
+                    let previousTarget;
+                    try { previousTarget = defaultModelTarget(resolveConfig(normalizeWorkspaceLLMConfig(current))); }
+                    catch { /* A save can repair an invalid configuration. */ }
+                    if (defaultModelTarget(config) !== previousTarget) {
+                        next.chatDefaultModelVersion = (config.chatDefaultModelVersion ?? 0) + 1;
+                    }
                 }
                 return next;
             });
@@ -620,7 +630,7 @@ globalThis.llmClient = (() => {
     return { create, requestOptions, normalizeConfig: normalizeLLMConfig, createConfigStore,
         parseConfigFile: (source, path) => WorkspaceConfigStore.parse(source, path),
         createSessionKeyStore,
-        validateApiKey: llmEndpointKey, isRetiredEndpoint, defaultOllamaPort: DEFAULT_OLLAMA_PORT };
+        validateApiKey: llmEndpointKey, isRetiredEndpoint, defaultOllamaPort: DEFAULT_OLLAMA_PORT, apiEnginePorts };
 })();
 
 /* end susi source */
