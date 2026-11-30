@@ -20,13 +20,25 @@ def main():
         parser.error("Unexpected format in docs/js/template-static.js")
     resources = json.loads(data.removesuffix(closing))
 
-    for path, section in (("docs/models.html", "chat model settings"), ("docs/coding_agent.html", "chat intro"),
+    for path, section in (("docs/models.html", "chat model settings"), ("docs/chat.html", "chat intro"),
                           ("docs/tools.html", "tool settings")):
         marker = f"<!-- shared {section} -->"
         parts = (root / path).read_text(encoding="utf-8").split(marker)
         if len(parts) != 3 or not parts[1].strip():
             parser.error(f"Missing shared {section} in {path}")
         resources[path] = marker + parts[1] + marker
+    # Both native pages include the intro in their initial HTML, including when opened from disk.
+    resources.pop("docs/coding_agent.html", None)
+    agent_page = root / "docs/coding_agent.html"
+    agent_html = agent_page.read_text(encoding="utf-8")
+    sections = agent_html.split("<!-- shared chat intro -->")
+    if len(sections) != 3:
+        parser.error("Missing shared chat intro in docs/coding_agent.html")
+    updated_agent = sections[0] + resources["docs/chat.html"] + sections[2]
+    if updated_agent != agent_html:
+        if args.check:
+            parser.error("Run python3 tools/sync-chat-assets.py to refresh the Coding Agent intro")
+        agent_page.write_text(updated_agent, encoding="utf-8")
     if "<!-- app system prompt -->" not in resources["docs/models.html"]:
         parser.error("Missing app system prompt marker in docs/models.html")
 
@@ -37,6 +49,7 @@ def main():
         "docs/js/context-help.js", "docs/js/vendor/interestfor-1.0.14.min.js", "docs/js/vendor/interestfor-LICENSE.txt",
         "docs/css/chat.css", "docs/templates/chat.css", "docs/js/model-progress.js",
         "docs/css/chat-renderer.css", "docs/js/chat-renderer.js", "docs/js/chat-session.js",
+        "docs/js/chat-services.js", "docs/js/chat-workbench.js",
         "docs/js/coding-agent-chat.js", "docs/js/coding-agent-workspace.js",
         "docs/js/chat-file-review.js", "docs/js/conversation-store.js",
         "docs/js/vendor/diff-8.0.4.min.js", "docs/js/vendor/diff-LICENSE.txt",

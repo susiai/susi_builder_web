@@ -197,7 +197,8 @@ globalThis.WorkstationToolRegistry = (() => {
                     type: 'function',
                     function: {
                         name: 'get_datetime',
-                        description: 'Return the current date and time.'
+                        description: 'Return the current date and time.',
+                        parameters: { type: 'object', properties: {}, additionalProperties: false }
                     }
                 },
                 handler: () => new Date().toLocaleString()

@@ -74,6 +74,9 @@ globalThis.llmClient = (() => {
             apihost: endpoint,
             // Translate only the former default, preserving custom prompts and explicitly empty values.
             systemprompt: prompt.trim() === LEGACY_LLM_SYSTEM_PROMPT ? DEFAULT_LLM_SYSTEM_PROMPT : prompt,
+            chatTitlePrompt: typeof config?.chatTitlePrompt === "string" && config.chatTitlePrompt.trim() ? config.chatTitlePrompt :
+                "Describe the topic of the supplied question and answer in at most five words. " +
+                "Use the language of the question. Return only the title on one line.",
             model: typeof config?.model === "string" ? config.model : "",
             // Older configs leave the reasoning setting to the API.
             thinking: typeof config?.thinking === "boolean" ? config.thinking : undefined,

@@ -46,7 +46,7 @@ globalThis.templateCatalog = {
       { "source": "docs/js/vendor/onnxruntime-ThirdPartyNotices.txt", "path": "js/vendor/onnxruntime-ThirdPartyNotices.txt" }
     ],
     "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/llm-local.js"],
-    "bytes": 1219563
+    "bytes": 1219883
   },
   "chatCoreAssets": {
     "files": [
@@ -64,7 +64,7 @@ globalThis.templateCatalog = {
     "scripts": ["js/vendor/markdown-it-15.0.3.min.js", "js/vendor/highlight-11.9.0.min.js",
       "js/conversation-store.js", "js/chat-session.js", "js/chat-renderer.js"],
     "styles": ["css/chat-renderer.css"],
-    "bytes": 6028080
+    "bytes": 6028465
   },
   "chatToolAssets": {
     "files": [
@@ -78,7 +78,7 @@ globalThis.templateCatalog = {
     ],
     "scripts": ["js/tool-registry.js", "js/workstation-tools.js", "js/agent-settings.js", "js/agent-runtime.js",
       "js/webfetch.js", "js/chat-tool-defaults.js"],
-    "bytes": 75277
+    "bytes": 75378
   },
   "designs": [
     {
@@ -629,7 +629,9 @@ globalThis.templateCatalog = {
         {"source": "docs/js/chat-file-review.js", "path": "js/chat-workbench/chat-file-review.js", "rawScript": true},
         {"source": "docs/js/vendor/diff-8.0.4.min.js", "path": "js/chat-workbench/diff-8.0.4.min.js", "rawScript": true},
         {"source": "docs/js/vendor/diff-LICENSE.txt", "path": "js/vendor/diff-LICENSE.txt"},
+        {"source": "docs/js/chat-services.js", "path": "js/chat-workbench/chat-services.js", "rawScript": true},
         {"source": "docs/js/coding-agent-workspace.js", "path": "js/chat-workbench/coding-agent-workspace.js", "rawScript": true},
+        {"source": "docs/js/chat-workbench.js", "path": "js/chat-workbench/chat-workbench.js", "rawScript": true},
         {"source": "docs/js/coding-agent-chat.js", "path": "js/chat-workbench/coding-agent-chat.js", "rawScript": true},
         {"source": "docs/js/chat-workspace.js", "path": "js/chat-workbench/chat-workspace.js", "rawScript": true},
         {"source": "docs/js/chat-app.js", "path": "js/chat-workbench/chat-app.js", "rawScript": true},
@@ -680,14 +682,16 @@ globalThis.templateCatalog = {
         "js/chat-workbench/tts.js",
         "js/chat-workbench/diff-8.0.4.min.js",
         "js/chat-workbench/chat-file-review.js",
+        "js/chat-workbench/chat-services.js",
         "js/chat-workbench/coding-agent-workspace.js",
+        "js/chat-workbench/chat-workbench.js",
         "js/chat-workbench/coding-agent-chat.js",
         "js/chat-workbench/chat-workspace.js",
         "js/chat-workbench/chat-app.js"
       ],
       "scripts": [],
       "styles": [],
-      "bytes": 9907878
+      "bytes": 9926474
     }
   ],
   "purposes": [

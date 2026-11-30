@@ -188,9 +188,12 @@
 						<h3 id="chat-prompt-title">Chat</h3>
 						<label for="systemprompt">Chat system prompt</label>
 						<textarea id="systemprompt" rows="4" disabled></textarea>
+						<label for="chat-title-prompt">Chat title system prompt</label>
+						<p id="chat-title-help">After the first reply, Chat sends the opening question and answer to the selected model to name the conversation in the timeline.</p>
+						<textarea id="chat-title-prompt" rows="3" aria-describedby="chat-title-help" required disabled></textarea>
 						<div class="model-actions">
-							<button type="submit" disabled>Save prompt</button>
-							<button type="button" id="chat-prompt-default" disabled>Restore default</button>
+							<button type="submit" disabled>Save prompts</button>
+							<button type="button" id="chat-prompt-default" disabled>Restore defaults</button>
 							<span id="chat-prompt-status" role="status"></span>
 						</div>
 					</form>

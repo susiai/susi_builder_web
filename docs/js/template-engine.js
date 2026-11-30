@@ -185,7 +185,7 @@ const templateEngine = (() => {
 		let modelSettings, chatIntro, toolSettings;
 		if (withChat || workbench) {
 			[modelSettings, chatIntro, toolSettings] = await Promise.all([
-				loadChatModelSettings(reader), loadSharedHTML('coding_agent.html', 'chat intro', reader),
+				loadChatModelSettings(reader), loadSharedHTML('chat.html', 'chat intro', reader),
 				loadSharedHTML('tools.html', 'tool settings', reader)
 			]);
 			settings.appId = newVfsGeneration();

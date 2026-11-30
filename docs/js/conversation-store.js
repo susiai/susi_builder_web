@@ -109,6 +109,7 @@ globalThis.ConversationStore = (() => {
 
 		static get documentTypes() { return documentTypes; }
 		static get maxImageURLLength() { return maxImageURLLength; }
+		static validateTurns(turns) { validate(turns); }
 
 		static forBrowser(storage) {
 			const area = () => storage ?? globalThis.localStorage;
@@ -131,9 +132,10 @@ globalThis.ConversationStore = (() => {
 			});
 		}
 
-		static forProject(vfs, directory = "/.webstation/conversations/") {
+		static forProject(vfs, directory = "/.webstation/conversations/", codec) {
 			const path = key => directory.replace(/\/?$/, "/") + encodeURIComponent(key) + ".json";
 			return new ConversationStore({
+				codec,
 				async read(key) {
 					try { return await vfs.getasync(path(key)) ?? null; }
 					catch (error) {
@@ -210,7 +212,8 @@ globalThis.ConversationStore = (() => {
 				const source = await this.#adapter.read(key);
 				const version = { source };
 				this.#versions.set(key, version);
-				const turns = source === null ? [] : JSON.parse(source);
+				const entries = source === null ? [] : JSON.parse(source);
+				const turns = this.#adapter.codec ? this.#adapter.codec.decode(entries) : entries;
 				validate(turns);
 				for (const turn of turns) {
 					if (turn.state === "streaming") {
@@ -219,7 +222,7 @@ globalThis.ConversationStore = (() => {
 						turn.note = "Generation interrupted.";
 					}
 				}
-				version.snapshot = JSON.stringify(turns);
+				version.snapshot = this.#serialize(turns);
 				return turns;
 			});
 		}
@@ -229,12 +232,16 @@ globalThis.ConversationStore = (() => {
 				this.read("webstation.chat.v1:" + config.apihost) : Promise.resolve([]);
 		}
 
+		#serialize(turns) {
+			return JSON.stringify(this.#adapter.codec ? this.#adapter.codec.encode(turns) : turns);
+		}
+
 		async save(key, turns, { ifChanged = false } = {}) {
 			if (!Array.isArray(turns)) throw new TypeError("Expected an array of conversation turns.");
-			const text = JSON.stringify(turns);
+			const text = this.#serialize(turns);
 			// Leaving an untouched conversation must not write a recovered draft over an active stream.
 			if (ifChanged && text !== undefined && !this.#pending.has(key) && this.#versions.get(key)?.snapshot === text) return;
-			validate(JSON.parse(text));
+			validate(turns);
 			return this.#write(key, text, false);
 		}
 

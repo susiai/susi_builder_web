@@ -37,6 +37,7 @@ class ChatSession {
 
 	getDraft(key) { return this.#drafts.get(key); }
 	setDraft(key, draft) { if (key) this.#drafts.set(key, draft); }
+	deleteDraft(key) { this.#drafts.delete(key); }
 	moveDraft(from, to) {
 		if (!this.#drafts.has(from)) return;
 		this.#drafts.set(to, this.#drafts.get(from));

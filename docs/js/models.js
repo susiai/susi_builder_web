@@ -5,8 +5,9 @@
 	const formatMiB = bytes => `${(bytes / 1048576).toFixed(1)} MiB`;
 
 	void initPromptForm("chat", [
-		{ input: get("systemprompt"), key: "systemprompt", fallback: llmClient.normalizeConfig().systemprompt }
-	], "Chat prompt saved.");
+		{ input: get("systemprompt"), key: "systemprompt", fallback: llmClient.normalizeConfig().systemprompt },
+		{ input: get("chat-title-prompt"), key: "chatTitlePrompt", fallback: llmClient.normalizeConfig().chatTitlePrompt }
+	], "Chat prompts saved.");
 	void initPromptForm("studio", [
 		{ input: get("studio-system-prompt"), key: "studioFilePrompt", placeholder: "<file>", fallback: StudioFileChat.defaultPrompt },
 		{ input: get("studio-marked-prompt"), key: "studioMarkedPrompt", placeholder: "<marked>", fallback: StudioFileChat.defaultMarkedPrompt }

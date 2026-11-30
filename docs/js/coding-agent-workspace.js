@@ -4,7 +4,7 @@
 function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPreview, readApiKey }) {
 	const params = new URLSearchParams(location.search);
 	const browserClient = createBrowserClient({ session: params.get("browserSession") });
-	const inferenceClient = llmClient.create();
+	const services = createChatServices(() => vfs);
 	let vfs, catalog, workstationStore, activeRun, activeReview;
 
 	async function initialize() {
@@ -13,9 +13,6 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		workstationStore = new WorkspaceRunStore(vfs);
 	}
 
-	function supportsImages(config) {
-		return Boolean(config && inferenceClient.supportsImages(llmClient.requestOptions(config)));
-	}
 
 	function previewFile(project, file) {
 		if (!showProjectPreview || !project || file.kind === "Deleted") return;
@@ -25,13 +22,11 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		} catch { /* A stored path can still be displayed when it cannot be opened. */ }
 	}
 
-	function readPreferences(profiles, migrate) {
+	function readPreferences(migrate) {
 		const legacy = {};
 		if (migrate) try {
 			const project = localStorage.getItem("webstation.chat.active-project.v1");
-			const profile = normalizeAgentProfileId(localStorage.getItem("webstation.agent-profile"));
 			if (isVfsPreviewFolder(project)) legacy.project = project;
-			if (profiles.includes(profile)) legacy.profile = profile;
 		} catch { /* Older browser preferences are optional. */ }
 		return pageSettings.read("chat", legacy);
 	}
@@ -46,15 +41,6 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		} catch { /* The Stop button in this page remains available. */ }
 	}
 
-	function watchWorkspace({ onReset, onRecovery }) {
-		const lifetime = new AbortController();
-		const { signal } = lifetime;
-		window.addEventListener("vfs-reset", ({ detail }) => onReset(detail?.cleared), { signal });
-		window.addEventListener("storage", event => {
-			if (event.key === "webstation.recovery.active" && isWorkspaceRecovering()) onRecovery();
-		}, { signal });
-		return () => lifetime.abort();
-	}
 
 	const toolingGuidance =
 		"Use search_files to locate text in the project. " +
@@ -62,7 +48,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		"Use write_file to create files, fill empty starter files such as index.html, or when explicitly asked for a complete overwrite.";
 	function buildContext(config, turn, turns, project, profile, hasConnectors, browserAvailable, enabledTools) {
 		// Keep the latest images available for follow-up prompts within the request size limit.
-		const imageTurn = supportsImages(config) ? turns.findLast(item =>
+		const imageTurn = services.supportsImages(config) ? turns.findLast(item =>
 			(item === turn || item.messages.length) && item.attachments?.some(file => file.imageUrl)) : undefined;
 		const projectGuidance = `Selected project: ${JSON.stringify(project)}. ` +
 			"Your working directory (./) is already the root of this project. Use paths such as ./index.html and ./assets/style.css.";
@@ -150,15 +136,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				}) : undefined,
 				browser: browserAvailable ? browserClient : undefined, mcp });
 			const tools = registry.listTools(settings.toolDescriptions);
-			if (textAttachments?.length && enabledTools.has("read_attachments")) {
-				// Seed the tool exchange before the loop sends its first model request.
-				const call = { id: "call_" + crypto.randomUUID().replaceAll("-", ""), type: "function",
-					function: { name: "read_attachments", arguments: "{}" } };
-				const files = await registry.runTool(call, { signal });
-				signal.throwIfAborted();
-				const result = { role: "tool", tool_call_id: call.id, content: JSON.stringify(files) };
-				await onMessage({ role: "assistant", content: "", tool_calls: [call] }, [result]);
-			}
+			await seedChatAttachments(textAttachments, enabledTools, registry, signal, onMessage);
 			heartbeat = setInterval(() => {
 				workstationStore.heartbeat(run.id).catch(error => stop(error.message));
 			}, 15000);
@@ -218,29 +196,18 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		if (fileReview) turn.fileReview = await fileReview.summarize();
 	}
 
-	return {
-		initialize, runReply, finishReply, readPreferences, watchRunStop, watchWorkspace, supportsImages,
-		get ready() { return Boolean(vfs); },
-		get wasReset() { return Boolean(vfs?.wasReset); },
-		recovering: isWorkspaceRecovering,
-		readModelConfig: () => llmClient.createConfigStore(vfs).read(),
-		selectModel: config => inferenceClient.selectModel(config),
-		onModelStatusChange: listener => inferenceClient.onModelStatusChange(listener),
+	return Object.assign(services, {
+		initialize, runReply, finishReply, readPreferences, watchRunStop,
 		savePreferences: changes => pageSettings.save("chat", changes),
 		launch: { profile: params.get("profile"), project: params.get("project"), task: params.get("task") },
-		listProjects: async () => projectsRoot ? { paths: await vfs.listProjectFolders(projectsRoot) }
+		listEntries: async () => projectsRoot ? { paths: await vfs.listProjectFolders(projectsRoot) }
 			: catalog.listForChat({ createScratchpad: !isWorkspaceRecovering() }),
 		// The VFS chooses an unused name and creates the complete project atomically.
 		createProject: name => projectsRoot ? vfs.createFolder(name, projectsRoot) : catalog.create(name),
-		projectName: path => vfs.baseName(path),
+		entryTitle: path => vfs.baseName(path),
 		projectPreview: path => showProjectPreview ? createProjectPreviewLink(path) : undefined,
 		findTask: async id => (await workstationStore.read()).tasks.find(task => task.id === id),
-		toolName: name => WorkstationToolRegistry.normalizeName(name),
 		skillPage: path => projectsRoot ? undefined : "skill_library.html?" + new URLSearchParams({ file: path }),
-		previewFile,
-		readSpeechSettings: () => stt.activeSettings(vfs),
-		readVoiceSettings: () => tts.activeSettings(vfs),
-		transcribe: (settings, audio, signal, progress) => stt.transcribeWithProgress(vfs, settings, audio, signal, progress),
-		playSpeech: (settings, text, signal, status) => tts.play(vfs, settings, text, signal, status)
-	};
+		previewFile
+	});
 }

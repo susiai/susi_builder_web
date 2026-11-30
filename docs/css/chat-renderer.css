@@ -141,6 +141,11 @@
 	color: var(--color-primary, #dafc3d);
 }
 
+.chat-copy.chat-copy-reply {
+	border: 0;
+	background: transparent;
+}
+
 .chat-copy span {
 	position: relative;
 	width: 1.1rem;

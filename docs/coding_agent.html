@@ -27,19 +27,11 @@
 		<link rel="stylesheet" href="css/chat.css" />
 		<link rel="stylesheet" href="css/chat-renderer.css" />
 		<link rel="stylesheet" href="css/speech-dictation.css" />
-		<style>
-			.chat-assistant { grid-template-columns: 3.9rem minmax(0, 1fr); }
-			.chat-avatar {
-				height: 1.95rem;
-				background: var(--color-primary) url("img/susi26_black_small.png") center / 3.25rem auto no-repeat;
-			}
-			.chat-avatar::before { content: none; }
-		</style>
 		<script defer src="js/script-loader.js"></script>
 		<script defer src="js/select-picker.js"></script>
 		<script defer src="js/navigation-frame.js"></script>
 	</head>
-	<body id="chat-page">
+	<body id="chat-page" class="susi-chat">
 		<iframe id="site-menu" title="Pages" src="navigation.html#coding-agent"></iframe>
 		<header class="chat-page-heading">
 			<h1>Coding Agent</h1>
@@ -90,7 +82,9 @@
 		<script defer src="js/chat-file-review.js"></script>
 		<script defer src="js/chat-renderer.js"></script>
 		<script defer src="js/chat-session.js"></script>
+		<script defer src="js/chat-services.js"></script>
 		<script defer src="js/coding-agent-workspace.js"></script>
+		<script defer src="js/chat-workbench.js"></script>
 		<script defer src="js/coding-agent-chat.js"></script>
 		<script>document.addEventListener("DOMContentLoaded", () => mountCodingAgent());</script>
 	</body>
