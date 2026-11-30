@@ -81,6 +81,8 @@ test("Basic and Workbench Chat share one copy of the renderer and session in an 
 		assert.match(modelForm, /id="ollama-pull-model" form="ollama-pull-form" list="ollama-model-suggestions"/);
 		assert.match(html, /<\/form>\s*<form id="ollama-pull-form"><\/form>/);
 		assert.ok(local.has("icons/action-edit-delete.svg"));
+		assert.ok(local.has("icons/action-edit-delete-active.svg"));
+		assert.match(local.get("css/base.css"), /content: url\("\.\.\/icons\/action-edit-delete-active\.svg"\)/);
 		assert.match(modelForm, /<\/section>\s*<section id="model-list"[\s\S]*?<\/section>\s*<\/div>\s*<\/div>\s*<div class="model-actions" id="chat-model-actions">/);
 		for (const engine of ["lm-studio", "llama-cpp", "vllm", "jan"]) {
 			assert.ok(modelForm.includes(`<option value="${engine}">`) && modelForm.includes(`id="${engine}-engine-guide"`));

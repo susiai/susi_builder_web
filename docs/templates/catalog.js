@@ -42,6 +42,7 @@ globalThis.templateCatalog = {
       { "source": "docs/js/vendor/interestfor-LICENSE.txt", "path": "js/vendor/interestfor-LICENSE.txt" },
       { "source": "docs/css/chat-model-settings.css", "path": "css/chat-model-settings.css" },
       { "source": "docs/icons/action-edit-delete.svg", "path": "icons/action-edit-delete.svg" },
+      { "source": "docs/icons/action-edit-delete-active.svg", "path": "icons/action-edit-delete-active.svg" },
       { "source": "docs/js/template-chat.js", "path": "js/chat.js" },
       { "source": "docs/templates/chat.css", "path": "css/chat.css" },
       { "source": "docs/js/vendor/transformers-4.3.2.browser.js", "path": "js/vendor/transformers-4.3.2.browser.js" },

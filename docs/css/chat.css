@@ -952,7 +952,7 @@ html:has(#chat-page) {
 	border-color: var(--color-border);
 }
 
-#chat-form :is(#chat-attach, #chat-record) img { width: 1.2rem; height: 1.2rem; filter: grayscale(1) brightness(1.65); }
+#chat-form :is(#chat-attach, #chat-record) img { width: 1.2rem; height: 1.2rem; }
 
 :is(#chat-attachment-model-help, #chat-attachment-destination) { overflow-wrap: anywhere; }
 

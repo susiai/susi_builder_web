@@ -649,11 +649,17 @@ main h3 > img {
 	vertical-align: -0.05em;
 }
 
-main h2 > img,
-main h3 > img,
-body > header > section img,
-#finder-window img {
+main h2 > img:not([src*="icons/"]),
+main h3 > img:not([src*="icons/"]),
+body > header > section img:not([src*="icons/"]),
+#finder-window img:not([src*="icons/"]) {
 	filter: grayscale(1) brightness(1.55) sepia(0.65) hue-rotate(32deg) saturate(1.55);
+}
+
+img[src^="icons/"][src$=".svg"] { scale: 1.2; }
+
+button:enabled:is(:hover, :focus-visible) > img[src$="/action-edit-delete.svg"] {
+	content: url("../icons/action-edit-delete-active.svg") / "";
 }
 
 p {

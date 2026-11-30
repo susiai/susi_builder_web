@@ -28,6 +28,10 @@ body { margin: 0; background: var(--color-background); color: var(--color-foregr
 a { color: var(--color-primary); text-underline-offset: 0.2em; }
 a:hover { color: var(--color-highlight); }
 :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 4px; }
+img[src^="icons/"][src$=".svg"] { scale: 1.2; }
+button:enabled:is(:hover, :focus-visible) > img[src$="/action-edit-delete.svg"] {
+	content: url("../icons/action-edit-delete-active.svg") / "";
+}
 h1, h2, h3 { font-family: var(--font-display); line-height: 1.1; letter-spacing: -0.035em; }
 h1 { font-size: clamp(2.8rem, 7vw, 6rem); margin: 0.35em 0; }
 h2 { font-size: clamp(1.6rem, 3vw, 2.4rem); margin: 0 0 0.75rem; }

@@ -324,7 +324,7 @@ html:has(#studio-page) {
 	padding: 0.2rem;
 }
 
-#studio-record img { width: 1.2rem; height: 1.2rem; filter: grayscale(1) brightness(1.65); }
+#studio-record img { width: 1.2rem; height: 1.2rem; }
 #studio-stop-recording { color: var(--color-accent-detail); background: var(--color-surface-raised); }
 #studio-stop-recording span { width: 0.65rem; height: 0.65rem; border-radius: 2px; background: currentColor; }
 
