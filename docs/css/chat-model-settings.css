@@ -72,14 +72,24 @@
 #api-key-help { margin: 0.4rem 0 0; }
 
 :is(#api-key-help, #browser-model-help, #model-status, #chat-model-settings-status,
-	#model-test-help, #model-test-status) {
+	#model-test-help, #model-test-status, #ollama-model-status, #ollama-pull-percent) {
 	color: var(--color-muted);
 	font-size: 0.85rem;
 	overflow-wrap: anywhere;
 }
 
-:is(#chat-model-settings-status, #model-status, #model-test-status)[data-error] { color: var(--color-accent-detail); }
-:is(#chat-model-settings-status, #model-status, #model-test-status):empty { display: none; }
+:is(#chat-model-settings-status, #model-status, #model-test-status, #ollama-model-status)[data-error] { color: var(--color-accent-detail); }
+:is(#chat-model-settings-status, #model-status, #model-test-status, #ollama-model-status):empty { display: none; }
+
+#ollama-pull-form { display: none; }
+#ollama-model-controls:not([hidden]) { display: grid; gap: 0.4rem; }
+#ollama-model-controls > :is(label, p) { margin: 0; }
+.ollama-model-fields, .ollama-model-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; }
+#ollama-pull-progress:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+#ollama-pull-progress progress { flex: 1 1 5rem; min-width: 0; accent-color: var(--color-primary); }
+#ollama-pull-percent:empty { display: none; }
+#model-choices .ollama-delete-model { display: grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: 0.35rem; }
+.ollama-delete-model img { display: block; width: 1rem; height: 1rem; }
 
 #model-choices:not([hidden]) {
 	display: grid;
@@ -149,7 +159,7 @@
 	overflow-wrap: anywhere;
 }
 
-#api-key-clear, #refresh-models, #model-test-cancel {
+#api-key-clear, #refresh-models, #model-test-cancel, #ollama-pull-cancel, .ollama-delete-model {
 	border-color: var(--color-border);
 	background: var(--color-surface-raised);
 	color: var(--color-foreground);

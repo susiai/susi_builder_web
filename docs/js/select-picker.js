@@ -80,10 +80,14 @@
 		}
 		function accept() {
 			const picked = list.selectedOptions[0];
-			const changed = select.isConnected && select.matches(":enabled") && picked?.matches(":enabled") && select.selectedIndex !== picked.index;
+			const canAccept = select.isConnected && select.matches(":enabled") && picked?.matches(":enabled");
 			close();
 			select.focus({ preventScroll: true });
-			if (!changed) return;
+			if (!canAccept) return;
+			if (select.selectedIndex === picked.index) {
+				if (select.hasAttribute("data-reselect")) select.dispatchEvent(new Event("reselect"));
+				return;
+			}
 			select.selectedIndex = picked.index;
 			select.dispatchEvent(new Event("input", { bubbles: true }));
 			select.dispatchEvent(new Event("change", { bubbles: true }));

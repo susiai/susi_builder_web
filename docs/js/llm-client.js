@@ -44,7 +44,37 @@ globalThis.llmClient = (() => {
                 if (length > 4194304) throw new Error('The model response exceeded the 4 MiB limit.');
                 onActivity?.(); parts.push(decoder.decode(value, { stream: true }));
             }
-            parts.push(decoder.decode()); return JSON.parse(parts.join(''));
+            parts.push(decoder.decode()); return length ? JSON.parse(parts.join('')) : null;
+        } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+    }
+
+    async function readOllamaPull(response, onActivity, onProgress) {
+        if (!response.body) throw new Error('Ollama returned no download progress.');
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let pending = '', latest;
+        function readLine(line) {
+            if (line.length > 4194304) throw new Error('Ollama returned an oversized download update.');
+            if (!line.trim()) return;
+            const event = JSON.parse(line);
+            if (event?.error) throw new Error(event.error);
+            if (typeof event?.status !== 'string') throw new Error('Ollama returned an invalid download update.');
+            latest = event;
+            onProgress(event);
+        }
+        try {
+            while (true) {
+                const { value, done } = await reader.read();
+                if (value?.byteLength) onActivity();
+                const lines = (pending + decoder.decode(value, { stream: !done })).split('\n');
+                pending = lines.pop();
+                if (pending.length > 4194304) throw new Error('Ollama returned an oversized download update.');
+                for (const line of lines) readLine(line);
+                if (done) break;
+            }
+            readLine(pending);
+            if (latest?.status !== 'success') throw new Error('Ollama stopped reporting progress before the download finished.');
+            return latest;
         } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
     }
 
@@ -583,19 +613,22 @@ globalThis.llmClient = (() => {
             };
         }
 
-        async #requestJSON(path, options, body) {
+        async #requestJSON(path, options, body, {
+            method = body === undefined ? 'GET' : 'POST', allowEmpty = false, readResponse = readLLMJSON
+        } = {}) {
             if (!options.baseUrl) throw new Error('Missing baseUrl');
             const lifetime = llmRequestLifetime(options.signal, options.timeoutMs ?? 30000);
             try {
-                const response = await fetch(options.baseUrl + path, { method: body === undefined ? 'GET' : 'POST',
+                const response = await fetch(options.baseUrl + path, { method,
                     headers: buildHeaders(llmEndpointKey(options.baseUrl, options.apiKey ?? this.#readApiKey(options.baseUrl)), body !== undefined),
                     ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: lifetime.signal });
-                const data = await readLLMJSON(response, lifetime.touch).catch(error => {
-                    if (response.ok) throw error;
-                    return null;
-                });
-                if (!response.ok) throw Object.assign(new Error(data?.error?.message || 'HTTP ' + response.status), { status: response.status });
-                if (data === null) throw new Error('The model endpoint returned invalid JSON.');
+                if (!response.ok) {
+                    const data = await readLLMJSON(response, lifetime.touch).catch(() => null);
+                    const message = typeof data?.error === 'string' ? data.error : data?.error?.message;
+                    throw Object.assign(new Error(message || 'HTTP ' + response.status), { status: response.status });
+                }
+                const data = await readResponse(response, lifetime.touch);
+                if (data === null && !allowEmpty) throw new Error('The model endpoint returned invalid JSON.');
                 return data;
             } catch (error) { throw lifetime.signal.aborted ? lifetime.signal.reason : error; }
             finally { lifetime.dispose(); }
@@ -609,6 +642,11 @@ globalThis.llmClient = (() => {
         listModels(options = {}) { return this.#requestJSON('/v1/models', options); }
 
         async ollamaPull(options = {}) {
+            if (options.onProgress) {
+                return this.#requestJSON('/api/pull', options, { model: options.model, stream: true }, {
+                    readResponse: (response, onActivity) => readOllamaPull(response, onActivity, options.onProgress)
+                });
+            }
             try { return await this.#requestJSON('/api/pull', options, { model: options.model, stream: false }); }
             catch (error) {
                 if (options.signal?.aborted || ![404, 405].includes(error.status)) throw error;
@@ -617,7 +655,7 @@ globalThis.llmClient = (() => {
         }
 
         ollamaDelete(options = {}) {
-            return this.#requestJSON('/api/delete', options, { model: options.model });
+            return this.#requestJSON('/api/delete', options, { model: options.model }, { method: 'DELETE', allowEmpty: true });
         }
     }
 

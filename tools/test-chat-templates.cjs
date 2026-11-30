@@ -76,14 +76,19 @@ test("Basic and Workbench Chat share one copy of the renderer and session in an 
 		const modelForm = html.match(/<form id="llm-config-form">([\s\S]*?)<\/form>/)[1];
 		assert.doesNotMatch(modelForm, /id="systemprompt"/);
 		assert.match(modelForm, /id="chat-api-settings"[\s\S]*?id="api-engine"[\s\S]*?value="ollama" selected>Ollama \(recommended\)/);
-		assert.match(modelForm, /<div id="model-panels">\s*<section id="ollama-setup"/);
+		assert.match(modelForm, /<div id="model-panels">\s*<details id="ollama-setup" data-engine-setup="ollama" hidden>\s*<summary>Set up Ollama<\/summary>/);
+		assert.match(modelForm, /<select id="api-engine" name="api-engine" data-reselect>/);
+		assert.match(modelForm, /id="ollama-pull-model" form="ollama-pull-form" list="ollama-model-suggestions"/);
+		assert.match(html, /<\/form>\s*<form id="ollama-pull-form"><\/form>/);
+		assert.ok(local.has("icons/action-edit-delete.svg"));
 		assert.match(modelForm, /<\/section>\s*<section id="model-list"[\s\S]*?<\/section>\s*<\/div>\s*<\/div>\s*<div class="model-actions" id="chat-model-actions">/);
 		for (const engine of ["lm-studio", "llama-cpp", "vllm", "jan"]) {
 			assert.ok(modelForm.includes(`<option value="${engine}">`) && modelForm.includes(`id="${engine}-engine-guide"`));
 		}
 		for (const engine of ["ollama", "lm-studio", "llama-cpp", "vllm", "jan"]) {
-			const setup = modelForm.match(new RegExp(`<section id="${engine}-setup" data-engine-setup="${engine}"[^>]*>([\\s\\S]*?)</section>`))[1];
-			assert.match(setup, /^\s*<h3\b[^>]*>Set up /);
+			const tag = engine === "ollama" ? "details" : "section";
+			const setup = modelForm.match(new RegExp(`<${tag} id="${engine}-setup" data-engine-setup="${engine}"[^>]*>([\\s\\S]*?)</${tag}>`))[1];
+			if (engine !== "ollama") assert.match(setup, /^\s*<h3\b[^>]*>Set up /);
 			assert.match(setup, /<summary>Install with Docker<\/summary>/);
 		}
 		for (const guide of ["browser-provider-guide", "api-provider-guide"]) {

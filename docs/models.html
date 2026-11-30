@@ -97,7 +97,7 @@
 											<label for="api-engine">Inference engine</label>
 											<button class="info-button" id="api-engine-info" type="button" interestfor="ollama-engine-guide" aria-label="About Ollama"><span aria-hidden="true">ⓘ</span></button>
 										</div>
-										<select id="api-engine" name="api-engine">
+									<select id="api-engine" name="api-engine" data-reselect>
 											<option value="ollama" selected>Ollama (recommended)</option>
 											<option value="lm-studio">LM Studio</option>
 											<option value="llama-cpp">llama.cpp</option>
@@ -163,8 +163,8 @@
 									</div>
 								</div>
 								<div id="model-panels">
-									<section id="ollama-setup" data-engine-setup="ollama" aria-labelledby="ollama-setup-title" hidden>
-										<h3 id="ollama-setup-title" tabindex="-1">Set up Ollama</h3>
+								<details id="ollama-setup" data-engine-setup="ollama" hidden>
+									<summary>Set up Ollama</summary>
 										<p>Install Ollama and download a model to run on your computer.</p>
 										<ul>
 											<li><strong>Install Ollama.</strong> Get the desktop app for your system from
@@ -178,19 +178,18 @@
 												named <code>OLLAMA_ORIGINS</code> with the value <code>*</code>. Reopen Ollama from the
 												Start menu. <a href="https://objectgraph.com/blog/ollama-cors/#on-windows"
 													target="_blank" rel="noopener">Windows walkthrough</a></li>
-											<li><strong>Download a model.</strong> Run one of these commands in Terminal or PowerShell.
+										<li><strong>Download a model.</strong> Use <b>Download model from Ollama</b> under <b>Available models</b>, or run one of these commands in Terminal or PowerShell.
 												<ul>
-													<li><code>ollama pull lfm3:1.7b-q4_K_M</code></li>
-													<li><code>ollama pull gemma4:e4b-it-qat</code></li>
-													<li><code>ollama pull gemma4:12b-it-qat</code></li>
-													<li><code>ollama pull qwen3.6:35b-a3b-q4_K_M</code></li>
-													<li><code>ollama pull qwen3.8:27b-mtp-q4_K_M</code></li>
-													<li><code>ollama pull inkling-2-mini:26b-a5b</code></li>
+												<li><code>ollama pull <span data-ollama-model>lfm3:1.7b-q4_K_M</span></code></li>
+												<li><code>ollama pull <span data-ollama-model>hf.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF:Q4_K_M</span></code></li>
+												<li><code>ollama pull <span data-ollama-model>qwen3.6:35b-a3b-q4_K_M</span></code></li>
+												<li><code>ollama pull <span data-ollama-model>qwen3.8:27b-mtp-q4_K_M</span></code></li>
+												<li><code>ollama pull <span data-ollama-model>inkling-2-mini:26b-a5b</span></code></li>
 												</ul>
 											</li>
 											<li><strong>Connect to Ollama.</strong><br />
 												Use <code>http://localhost</code> as the <strong>API host</strong> and <code>11434</code> as the <strong>port</strong>.<br />
-												Leave the API key blank. When the model list loads, select your model, run a test, and save your settings.</li>
+											Leave the API key blank. Builder loads the model list automatically when you select Ollama or change the address. Select your model, run a test, and save your settings.</li>
 										</ul>
 										<details class="engine-docker">
 											<summary>Install with Docker</summary>
@@ -199,7 +198,7 @@
 docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 											<p>Set <code>OLLAMA_ORIGINS</code> to the address you use to open Builder. For GPU setup, see the <a href="https://docs.ollama.com/docker" target="_blank" rel="noopener">Ollama Docker guide</a>.</p>
 										</details>
-									</section>
+								</details>
 									<section id="lm-studio-setup" data-engine-setup="lm-studio" aria-labelledby="lm-studio-setup-title" hidden>
 										<h3 id="lm-studio-setup-title" tabindex="-1">Set up LM Studio</h3>
 										<p><a href="https://lmstudio.ai/download" target="_blank" rel="noopener">Install LM Studio</a>, download a model, and start the server from the Developer tab on port <code>1234</code>. Enable CORS in <a href="https://lmstudio.ai/docs/developer/core/server/settings" target="_blank" rel="noopener">Server Settings</a>. If you require authentication, paste the API token into Builder.</p>
@@ -262,6 +261,23 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 											Models download as needed and work offline once downloaded. You can also connect to Ollama
 											or another OpenAI-compatible API endpoint.</p>
 										<p id="model-status" role="status"></p>
+									<div id="ollama-model-controls" hidden>
+										<label for="ollama-pull-model">Download model from Ollama</label>
+										<div class="ollama-model-fields">
+											<input id="ollama-pull-model" form="ollama-pull-form" list="ollama-model-suggestions" placeholder="model:tag" autocomplete="off" spellcheck="false" required />
+											<button id="ollama-pull-submit" type="submit" form="ollama-pull-form">Download</button>
+										</div>
+										<datalist id="ollama-model-suggestions"></datalist>
+										<div id="ollama-pull-progress" hidden>
+											<progress max="100" aria-label="Ollama download progress for the current layer"></progress>
+											<span id="ollama-pull-percent" aria-hidden="true"></span>
+											<button id="ollama-pull-cancel" type="button">Cancel download</button>
+										</div>
+										<p id="ollama-model-status" role="status"></p>
+										<template id="ollama-delete-control">
+											<button class="ollama-delete-model" type="button"><img src="icons/action-edit-delete.svg" alt="" /></button>
+										</template>
+									</div>
 										<div id="api-model-entry" hidden>
 											<label for="model-id">Model ID</label>
 											<input id="model-id" autocomplete="off" spellcheck="false" placeholder="Choose or enter a model ID" />
@@ -280,6 +296,7 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 								<p id="chat-model-settings-status" data-vfs-open-status role="status">Opening the workspace…</p>
 							</div>
 						</form>
+							<form id="ollama-pull-form"></form>
 						<section id="model-test" aria-labelledby="model-test-title">
 							<h3 id="model-test-title">Test model</h3>
 							<p id="model-test-help">Test the current settings here. Use <b>Save settings</b> to apply other edits, including a typed model ID.</p>

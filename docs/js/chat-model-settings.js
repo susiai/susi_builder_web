@@ -17,18 +17,34 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	const forgetKey = get("api-key-clear");
 	const timeout = get("request-timeout"), thinking = get("thinking");
 	const choices = get("model-choices"), modelStatus = get("model-status"), refresh = get("refresh-models");
+	const modelList = get("model-list");
+	const ollamaControls = get("ollama-model-controls"), ollamaStatus = get("ollama-model-status");
+	const pullInput = get("ollama-pull-model"), pullSubmit = get("ollama-pull-submit");
+	const pullProgress = get("ollama-pull-progress"), pullCancel = get("ollama-pull-cancel");
+	const pullBar = pullProgress.querySelector("progress"), pullPercent = get("ollama-pull-percent");
+	const deleteControl = get("ollama-delete-control");
 	const browserModelInfo = get("browser-model-info");
 	const browserModelHelp = get("browser-model-help");
 	const ollamaSetup = get("ollama-setup");
 	const engineSetups = get("model-panels").querySelectorAll("[data-engine-setup]");
+	for (const model of ollamaSetup.querySelectorAll("[data-ollama-model]")) {
+		const option = document.createElement("option");
+		option.value = model.textContent.trim();
+		get("ollama-model-suggestions").append(option);
+	}
 	let showOllamaGuide = false;
+	function openEngineSetup(setup) {
+		if (setup === ollamaSetup) setup.open = true;
+		setup.querySelector("summary, h3").focus({ preventScroll: true });
+		setup.scrollIntoView?.({ block: "nearest" });
+	}
+
 	get("open-ollama-guide").addEventListener("click", event => {
 		event.preventDefault();
 		get("local-engine-guide").hidePopover?.();
 		showOllamaGuide = true;
 		ollamaSetup.hidden = false;
-		ollamaSetup.querySelector("h3").focus({ preventScroll: true });
-		ollamaSetup.scrollIntoView?.({ block: "nearest" });
+		openEngineSetup(ollamaSetup);
 	});
 	for (const link of apiFields.querySelectorAll("[data-engine-setup-link]")) {
 		link.addEventListener("click", event => {
@@ -36,8 +52,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			if (setup.hidden) return;
 			event.preventDefault();
 			link.closest("[popover]").hidePopover?.();
-			setup.querySelector("h3").focus({ preventScroll: true });
-			setup.scrollIntoView?.({ block: "nearest" });
+			openEngineSetup(setup);
 		});
 	}
 	const modelLoading = get("models-local-progress");
@@ -60,19 +75,35 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	let activeEngine = engine.value;
 	const apiDrafts = new Map();
 
+	function explicitPort(address, value) {
+		// URL.port drops explicit ports that match the protocol default.
+		return address.port || /^https?:\/\/(?:\[[^\]]+\]|[^:/?#]+):(\d+)(?=[/?#]|$)/i.exec(value)?.[1] || "";
+	}
+
 	function endpointAddress() {
-		const address = new URL(host.value.trim());
+		const value = host.value.trim();
+		const address = new URL(value);
 		const number = Number(port.value);
 		if (port.validity.badInput || (port.value && (!Number.isInteger(number) || number < 1 || number > 65535))) {
 			throw new Error("Enter a port between 1 and 65535.");
 		}
-		if (!address.port && port.value) address.port = String(number);
+		if (!explicitPort(address, value)) {
+			address.port = port.value ? String(number) : engine.value === "ollama" ? defaultOllamaPort : "";
+		}
 		return address.href;
+	}
+
+	function isOllamaEndpoint() {
+		if (isBrowser()) return false;
+		if (engine.value === "ollama") return true;
+		try { return new URL(endpointAddress()).port === defaultOllamaPort; }
+		catch { return false; }
 	}
 
 	function setEndpointFields(value) {
 		const address = new URL(value);
-		port.value = address.port;
+		port.value = explicitPort(address, value) ||
+			(engine.value === "ollama" ? (address.protocol === "https:" ? "443" : "80") : "");
 		address.port = "";
 		host.value = address.href.replace(/\/+$/, "");
 	}
@@ -134,6 +165,10 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		apiSelection.hidden = local;
 		apiFields.disabled = locked || local;
 		modelID.disabled = refresh.disabled = key.disabled = forgetKey.disabled = locked || local || !hasHost;
+		ollamaControls.hidden = !isOllamaEndpoint();
+		pullInput.disabled = locked || !hasHost;
+		pullSubmit.disabled = pullInput.disabled || !pullInput.value.trim();
+		pullProgress.hidden = operation?.kind !== "ollama-pull";
 		choices.inert = locked;
 		save.disabled = locked || (!local && !hasHost);
 		testRun.disabled = save.disabled || (!local && !modelID.value.trim());
@@ -154,6 +189,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 
 	function renderChoices() {
 		const groups = isBrowser() ? browserGroups : [{ name: "model", models: apiCatalog.models }];
+		const canDelete = isOllamaEndpoint();
 		choices.replaceChildren();
 		choices.hidden = groups.every(group => !group.models.length);
 		for (const { name, title, models } of groups) {
@@ -178,6 +214,14 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 				}
 				label.append(radio, text);
 				row.append(label);
+				if (canDelete) {
+					const remove = deleteControl.content.firstElementChild.cloneNode(true);
+					remove.dataset.deleteOllamaModel = model.id;
+					remove.title = `Delete ${model.id} from Ollama`;
+					remove.setAttribute("aria-label", remove.title);
+					row.className = "ollama-model-row";
+					row.append(remove);
+				}
 				list.append(row);
 			}
 			if (title) {
@@ -230,6 +274,13 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		render();
 	}
 
+	function apiRequestOptions(signal) {
+		const settings = llmClient.normalizeConfig({
+			apihost: endpointAddress(), requestTimeoutMs: timeout.valueAsNumber * 1000
+		});
+		return { baseUrl: settings.apihost, apiKey: key.value.trim(), signal, timeoutMs: settings.requestTimeoutMs };
+	}
+
 	async function loadApiModels() {
 		cancelApiList();
 		if (demo || isBrowser()) return;
@@ -242,12 +293,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		renderChoices();
 		render();
 		try {
-			const settings = llmClient.normalizeConfig({
-				apihost: endpointAddress(), requestTimeoutMs: timeout.valueAsNumber * 1000
-			});
-			const response = await client.listModels({
-				baseUrl: settings.apihost, apiKey: key.value.trim(), signal: request.signal, timeoutMs: settings.requestTimeoutMs
-			});
+			const response = await client.listModels(apiRequestOptions(request.signal));
 			if (request.signal.aborted) return;
 			const items = response?.data ?? response?.models ?? response;
 			if (!Array.isArray(items)) throw new Error("The endpoint did not return a model list.");
@@ -265,8 +311,8 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			}
 			const sortedModels = [...models.values()].sort((a, b) => b.sortTime - a.sortTime);
 			if (!modelID.value.trim() && sortedModels.length) modelID.value = sortedModels.at(-1).id;
-			const emptyMessage = engine.value === "ollama"
-				? "Connected. Run ollama pull lfm3:1.7b-q4_K_M to add a model, then refresh the list."
+			const emptyMessage = isOllamaEndpoint()
+				? "Connected. Download a model to add it to the list."
 				: "Connected. No models reported. Enter a model ID to test.";
 			showApiList(sortedModels, models.size ?
 				`${models.size} model${models.size === 1 ? "" : "s"} available.` :
@@ -279,6 +325,65 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			if (modelRequest === request) modelRequest = undefined;
 		}
 	}
+
+	function loadSelectedApiModels() {
+		const ollama = isOllamaEndpoint();
+		if (ollama) ollamaSetup.open = false;
+		void loadApiModels();
+		if (ollama && modelStatus.getBoundingClientRect().bottom > window.innerHeight) {
+			modelList.scrollIntoView?.({ block: "start" });
+		}
+	}
+
+	function showPullProgress(model, { status, total, completed }) {
+		if (Number.isFinite(total) && total > 0) {
+			const bytes = Number.isFinite(completed) ? completed : 0;
+			pullBar.value = Math.max(0, Math.min(100, 100 * bytes / total));
+			pullPercent.textContent = `${Math.floor(pullBar.value)}% of current layer`;
+			notice(ollamaStatus, `Downloading ${model}…`);
+		} else {
+			pullBar.removeAttribute("value");
+			pullPercent.textContent = "";
+			notice(ollamaStatus, `${model} · ${status}`);
+		}
+	}
+
+	async function updateOllamaModel(model, pull = false) {
+		if (demo || !config || operation || !model || !isOllamaEndpoint() || !host.value.trim()) return;
+		const controller = new AbortController();
+		operation = { kind: pull ? "ollama-pull" : "ollama-delete", controller };
+		if (pull) showPullProgress(model, { status: "Starting download…" });
+		else notice(ollamaStatus, `Deleting ${model}…`);
+		render();
+		try {
+			const options = { ...apiRequestOptions(controller.signal), model };
+			if (pull) {
+				await client.ollamaPull({ ...options, onProgress: update => showPullProgress(model, update) });
+				pullInput.value = "";
+				notice(ollamaStatus, `Downloaded ${model}.`);
+			} else {
+				await client.ollamaDelete(options);
+				if (modelID.value.trim() === model) modelID.value = "";
+				const wasDefault = config.chatProvider === "api" && config.apihost === options.baseUrl && config.model === model;
+				notice(ollamaStatus, `Deleted ${model}.${wasDefault ? " Choose a new default model for Chat." : ""}`);
+			}
+		} catch (error) {
+			notice(ollamaStatus, controller.signal.aborted ? "Download cancelled." :
+				`Could not ${pull ? "download" : "delete"} ${model}. ${error.message || error}`, !controller.signal.aborted);
+		} finally {
+			operation = undefined;
+			render();
+			if (!controller.signal.aborted) void loadApiModels();
+		}
+	}
+
+	get("ollama-pull-form").addEventListener("submit", event => {
+		event.preventDefault();
+		void updateOllamaModel(pullInput.value.trim(), true);
+	});
+	pullCancel.addEventListener("click", () => {
+		if (operation?.kind === "ollama-pull") operation.controller.abort();
+	});
 
 	function clearTest() {
 		notice(testStatus, "");
@@ -296,6 +401,11 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	}
 
 	choices.addEventListener("click", ({ target }) => {
+		const remove = target.closest("[data-delete-ollama-model]");
+		if (remove) {
+			void updateOllamaModel(remove.dataset.deleteOllamaModel);
+			return;
+		}
 		if (target.type !== "radio" || !target.checked) return;
 		// Selecting the suggested model can leave the checked radio unchanged.
 		if (isBrowser() && matchesSavedPair(localSelection)) return;
@@ -305,23 +415,30 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 
 	form.addEventListener("input", event => {
 		const input = event.target;
+		if (input === pullInput) {
+			render();
+			return;
+		}
 		notice(saveStatus, "");
 		clearTest();
 		if (input.name === "chat-provider") {
 			showOllamaGuide = false;
+			notice(ollamaStatus, "");
 			if (isBrowser()) {
 				cancelApiList();
 				renderChoices();
 				void checkLocal();
 			} else {
 				stopLocalModel();
-				void loadApiModels();
+				loadSelectedApiModels();
 			}
 		} else if (input === engine) {
 			showOllamaGuide = false;
+			notice(ollamaStatus, "");
 			switchEngine();
-			void loadApiModels();
+			loadSelectedApiModels();
 		} else if (input === host || input === port || input === key) {
+			notice(ollamaStatus, "");
 			if (input !== key) key.value = modelID.value = "";
 			cancelApiList();
 			showApiList([], host.value.trim() ? "Checking endpoint…" : "Enter an API host to find available models.");
@@ -334,9 +451,13 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		}
 		render();
 	});
+	engine.addEventListener("reselect", () => {
+		if (isOllamaEndpoint()) loadSelectedApiModels();
+	});
 	host.addEventListener("change", () => {
 		// A pasted address may already include a port. Show it in the Port field.
-		if (URL.canParse(host.value.trim()) && new URL(host.value.trim()).port) setEndpointFields(host.value.trim());
+		const value = host.value.trim();
+		if (URL.canParse(value) && explicitPort(new URL(value), value)) setEndpointFields(value);
 		void loadApiModels();
 	});
 	port.addEventListener("change", loadApiModels);
