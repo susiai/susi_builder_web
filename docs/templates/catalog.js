@@ -750,6 +750,16 @@ globalThis.templateCatalog = {
       "layout": "columns"
     },
     {
+      "id": "kanban",
+      "name": "Kanban board",
+      "summary": "Track tasks on a Kanban board with custom columns, work-in-progress limits, checklists and due dates.",
+      "headline": "Plan your work and follow each card through to completion.",
+      "chart": "none",
+      "libraries": [],
+      "blocks": ["kanban-board"],
+      "layout": "flow"
+    },
+    {
       "id": "notebook",
       "name": "VFS notebook",
       "summary": "Build an app that reads and writes a Markdown file in its app folder.",
@@ -822,6 +832,11 @@ globalThis.templateCatalog = {
       "name": "Contact / feedback form"
     },
     {
+      "id": "kanban-board",
+      "name": "Kanban board",
+      "summary": "Move, filter and archive task cards in a customizable workflow."
+    },
+    {
       "id": "project-notebook",
       "name": "App file editor",
       "summary": "Open, edit and save notes.md in the app folder."
@@ -869,6 +884,17 @@ globalThis.templateCatalog = {
       "summary": "Capture the core loop, observations and next experiment in Markdown."
     }
   ],
+  "kanbanAssets": {
+    "blocks": ["kanban-board"],
+    "files": [
+      { "source": "docs/js/template-kanban.js", "path": "js/kanban.js" },
+      { "source": "docs/templates/kanban.css", "path": "css/kanban.css" },
+      { "source": "docs/templates/kanban.json", "path": "kanban.json" }
+    ],
+    "scripts": ["js/kanban.js"],
+    "styles": ["css/kanban.css"],
+    "bytes": 23690
+  },
   "notebookAssets": {
     "blocks": ["project-notebook"],
     "files": [

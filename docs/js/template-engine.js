@@ -3,7 +3,7 @@
 const templateEngine = (() => {
 	const siteRoot = new URL('../', document.currentScript.src);
 	const { chatModelAssets } = templateCatalog;
-	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.notebookAssets];
+	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.notebookAssets, templateCatalog.kanbanAssets];
 	const byId = (items, id, label) => {
 		const item = items.find(item => item.id === id);
 		if (!item) throw new Error(`Unknown ${label}: ${id}`);
@@ -172,6 +172,7 @@ const templateEngine = (() => {
 				',\n  columns: ' + JSON.stringify(dataset.columns) + ',\n  rows: [\n' + records + '\n  ]\n};\n');
 		}
 		if (playtestNotes !== undefined) files.set('PLAYTEST.md', playtestNotes);
+		if (files.has('kanban.json') && typeof options.kanbanText === 'string') files.set('kanban.json', options.kanbanText);
 		if (files.has('notes.md') && typeof options.notebookText === 'string') files.set('notes.md', options.notebookText);
 		if (settings.libraries.includes('matter')) files.set('js/physics.js', '"use strict";\n(' + startTemplatePhysics.toString() + ')();\n');
 		const withChat = settings.libraries.includes('chat');
@@ -188,7 +189,7 @@ const templateEngine = (() => {
 			.replace('href="models.html"', 'href="config.html"');
 		const workbenchIntro = workbench && chatIntro.replace('href="models.html"', 'href="agent-chat-config.html"');
 		const pageAssets = packages.filter(item => item.blocks);
-		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, basicIntro || workbenchIntro));
+		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, basicIntro || workbenchIntro, files.get('kanban.json')));
 		if (withChat) files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
 		if (workbench) {
 			const destination = withChat ? 'agent-chat.html' : 'index.html';
@@ -228,6 +229,8 @@ const templateEngine = (() => {
 				'The workbench starts in the empty /Projects/ folder. Create more folders there for separate projects and histories.\n' +
 				'To embed the workbench, copy the scripts, styles and assets used by the generated chat page, keeping their order.\n' +
 				'See js/workbench-start.js for the mount call, which accepts appId, modelHref and container.\n\n' : '') +
+			(settings.blocks.includes('kanban-board') ?
+				'Board edits save to kanban.json in Builder. Standalone exports autosave in this browser. Use Import JSON and Export JSON to transfer a board.\n' : '') +
 			(settings.blocks.includes('project-notebook') ?
 				'Open the app with Play. The notebook reads and writes notes.md in this folder.\n' +
 				'See js/notebook.js for examples of readFile and writeFile, including conflict handling.\n' +
@@ -258,7 +261,7 @@ const templateEngine = (() => {
 		return { ...project, path };
 	}
 
-	function makeTemplateHTML(settings, design, purpose, libraries, pagePackages, playtestNotes, chatIntro) {
+	function makeTemplateHTML(settings, design, purpose, libraries, pagePackages, playtestNotes, chatIntro, kanbanText) {
 		const has = id => settings.libraries.includes(id);
 		const sections = [];
 		const add = (id, title, body) => sections.push({ id, title, html: `<section id="${id}"><h2>${title}</h2>${body}</section>` });
@@ -271,6 +274,8 @@ const templateEngine = (() => {
 				headers: ['Work', 'Discipline', 'Year'], rows: [['Signal', 'Identity & digital', '2026'], ['Tideline', 'Product design', '2026'], ['Common Ground', 'Editorial system', '2025']] },
 			knowledge: { labels: ['Guides', 'Topics', 'Contributors'], values: ['24', '6', '12'],
 				headers: ['Guide', 'Topic', 'Reading time'], rows: [['Getting started', 'Essentials', '4 min'], ['A good working rhythm', 'Process', '6 min'], ['Small, useful patterns', 'Reference', '8 min']] },
+			kanban: { labels: ['Board file', 'Format', 'Storage'], values: ['kanban.json', 'JSON', 'App folder'],
+				headers: ['File', 'Format', 'Location'], rows: [['kanban.json', 'JSON', 'App folder']] },
 			notebook: { labels: ['Note file', 'Format', 'Storage'], values: ['notes.md', 'Markdown', 'App folder'],
 				headers: ['File', 'Format', 'Location'], rows: [['notes.md', 'Markdown', 'App folder']] },
 			chat: { labels: ['Conversations', 'Messages', 'Average reply time'], values: ['18', '124', '2.4 s'],
@@ -307,6 +312,20 @@ const templateEngine = (() => {
 			<input id="chat-api-key" type="password" autocomplete="off" spellcheck="false" />
 		</details>
 		<div class="with-info chat-status-row"><p id="chat-status" role="status"></p></div>`);
+		if (hasBlock('kanban-board')) add('kanban-board', 'Kanban board',
+			`<div id="kanban-app" data-seed="${escapeHTML(kanbanText)}">
+				<div class="kb-toolbar"><button type="button" data-action="add-column">Add column</button>
+					<button type="button" data-action="archive" aria-pressed="false">Archive</button>
+					<button type="button" data-action="import">Import JSON</button><input type="file" accept=".json,application/json" hidden>
+					<button type="button" data-action="export">Export JSON</button>
+					<button type="button" data-action="reload" hidden>Reload saved board</button></div>
+				<div class="kb-filters"><label>Search cards<input type="search" name="search"></label>
+					<label>Label<select name="label"></select></label><label>Assignee<select name="assignee"></select></label>
+					<label>Due date<select name="due"><option value="">Any date</option><option value="late">Overdue</option>
+						<option value="today">Today</option><option value="week">Next 7 days</option><option value="none">No date</option></select></label></div>
+				<div class="kb-columns" aria-label="Board columns"></div>
+				<p class="kb-status" role="status"></p><dialog aria-labelledby="kb-dialog-title"><form method="dialog"></form></dialog>
+			</div>`);
 		if (hasBlock('project-notebook')) add('project-notebook', 'App notebook',
 			'<form id="notebook-form" class="sample-form"><label for="notebook-text">Note · <code id="notebook-name">notes.md</code></label>' +
 			'<textarea id="notebook-text" rows="10" spellcheck="true"></textarea>' +
@@ -437,7 +456,7 @@ const templateEngine = (() => {
 		const links = sections.map(sectionLink).join('');
 		const firstTarget = sections[0].id === 'playfield' ? 'game-board' : sections[0].id;
 		const firstAction = { 'game-board': 'Play the game', 'data-workspace': 'Explore the data',
-			'project-notebook': 'Open notebook', 'workbench-panel': 'Open Chat Workbench' }[firstTarget] || 'Take a look';
+			'kanban-board': 'Open board', 'project-notebook': 'Open notebook', 'workbench-panel': 'Open Chat Workbench' }[firstTarget] || 'Take a look';
 		const styles = ['css/base.css', ...designStyles(design), 'css/app.css', ...pagePackages.flatMap(item => item.styles), ...libraries.flatMap(lib => lib.styles),
 			...(chat || embeddedWorkbench ? ['css/context-help.css'] : []),
 			...(embeddedWorkbench ? ['css/chat-workbench.css', 'css/speech-dictation.css'] : [])];
@@ -450,7 +469,7 @@ const templateEngine = (() => {
 			'\n</head>\n' + `<body data-layout="${settings.layout}" data-purpose="${settings.purpose}"${settings.appId ? ` data-app-id="${settings.appId}"` : ''}>\n<nav class="project-nav" aria-label="Sections"><strong>${escapeHTML(settings.name)}</strong>` +
 			`<ul>${chatPurpose ? '' : sections.filter(section => section.id !== 'workbench-panel').slice(0, 3).map(sectionLink).join('')}${chat ? '<li><a href="config.html">Configuration</a></li>' : ''}` +
 			(workbench ? `<li><a href="${embeddedWorkbench ? '#workbench-panel' : 'agent-chat.html'}">Chat Workbench</a></li>` : '') + '</ul></nav>\n' +
-			(chatPurpose ? `<header class="project-header"><h1>${escapeHTML(settings.name)}</h1></header>\n` :
+			(chatPurpose || (purpose.id === 'kanban' && hasBlock('kanban-board')) ? `<header class="project-header"><h1>${escapeHTML(settings.name)}</h1></header>\n` :
 			`<header class="project-header"><small class="eyebrow">${escapeHTML(purpose.name)} / ${escapeHTML(design.name)}</small>` +
 			`<h1>${escapeHTML(settings.name)}</h1><p>${escapeHTML(purpose.headline)}</p>` +
 			(gamePurpose || (dataViews && settings.purpose === 'data') ? '' : `<p>${escapeHTML(purpose.summary)}</p>`) +

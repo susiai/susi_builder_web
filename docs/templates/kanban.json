@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "columns": [
+    {
+      "id": "backlog", "name": "Backlog", "limit": null,
+      "cards": [
+        {
+          "id": "feedback", "title": "Collect feedback on the first draft",
+          "description": "Ask two readers what they would change before launch.",
+          "labels": ["Research"], "assignee": "", "due": "", "archived": false, "checklist": []
+        }
+      ]
+    },
+    {
+      "id": "ready", "name": "Ready", "limit": null,
+      "cards": [
+        {
+          "id": "links", "title": "Check the launch links", "description": "",
+          "labels": ["QA"], "assignee": "Sam", "due": "", "archived": false,
+          "checklist": [{"text": "Check the homepage", "done": true}, {"text": "Test the sign-up link", "done": false}]
+        }
+      ]
+    },
+    {
+      "id": "in-progress", "name": "In progress", "limit": 2,
+      "cards": [
+        {
+          "id": "welcome", "title": "Write the welcome email", "description": "Keep the first email short and include the launch link.",
+          "labels": ["Copy"], "assignee": "Alex", "due": "", "archived": false, "checklist": []
+        }
+      ]
+    },
+    {"id": "done", "name": "Done", "limit": null, "cards": []}
+  ]
+}

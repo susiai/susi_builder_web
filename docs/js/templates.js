@@ -30,7 +30,7 @@
 	let creating = false;
 	let phoneOverride;
 	let selectionChanged = false;
-	let gameDraft, notesDraft, notebookText, editToken;
+	let gameDraft, notesDraft, notebookText, kanbanText, editToken;
 	let editRevision = 0;
 	let dataset, localDataset, preferredDataset;
 	let datasetKey = '', sourceRequest = 0, readingData = false, listingTables = false;
@@ -104,7 +104,7 @@
 			name: name.value.trim() || (forPreview ? 'Your next website' : ''),
 			design: form.querySelector('[name="design"]:checked').value,
 			purpose: purpose.value, layout: layout.value,
-			gameData: gameDraft, playtestNotes: notesDraft, notebookText, dataset,
+			gameData: gameDraft, playtestNotes: notesDraft, notebookText, kanbanText, dataset,
 			blocks: selectedBlocks(),
 			libraries: selectedLibraries()
 		};
@@ -120,6 +120,7 @@
 		document.getElementById('template-game-help').hidden =
 			!selected.blocks.some(id => ['level-editor', 'sprite-editor', 'playtest'].includes(id));
 		document.getElementById('template-notebook-help').hidden = !selected.blocks.includes('project-notebook');
+		document.getElementById('template-kanban-help').hidden = !selected.blocks.includes('kanban-board');
 		document.getElementById('template-library-summary').textContent = `${selected.libraries.length} ${selected.libraries.length === 1 ? 'library' : 'libraries'} · ` +
 			size(packages.reduce((bytes, item) => bytes + item.bytes, 0)) + ' of bundled assets';
 		document.getElementById('template-layout-help').textContent = templateCatalog.layouts.find(item => item.id === layout.value).summary;
@@ -263,29 +264,31 @@
 			if (editRevision !== revision) return refreshPreview();
 			preview?.dispose();
 			editToken = token;
-			// Before creation, the notebook edits the draft that will become the project's notes.md.
-			let note;
-			if (project.settings.blocks.includes('project-notebook')) {
-				note = new File([project.entries.find(entry => entry.path === 'notes.md').value], 'notes.md', { lastModified: 0 });
+			// Edits in the live preview become files in the new project.
+			const drafts = new Map(project.entries.filter(entry => ['notes.md', 'kanban.json'].includes(entry.path))
+				.map(({ path, value }) => [path, new File([value], path, { lastModified: 0 })]));
+			function draftFile(path) {
+				const file = drafts.get(path);
+				if (!file) throw new Error('Choose a data file included in this template.');
+				return file;
 			}
-			const projectFiles = note && {
-				readFile(path) {
-					if (path !== note.name) throw new Error('Choose notes.md in this template draft.');
-					return note;
-				},
+			const projectFiles = drafts.size ? {
+				readFile: draftFile,
 				async writeFile(path, value, previous, signal) {
 					const next = await new Blob([value]).text();
 					signal.throwIfAborted();
-					if (path !== note.name) throw new Error('Choose notes.md in this template draft.');
-					if (previous === null || (previous && previous.lastModified !== note.lastModified)) {
-						throw new Error('The note changed. Reload it before saving.');
+					const current = draftFile(path);
+					if (previous === null || (previous && previous.lastModified !== current.lastModified)) {
+						throw new Error('The file changed. Reload it before saving.');
 					}
-					notebookText = next;
-					note = new File([next], path, { lastModified: note.lastModified + 1 });
+					const file = new File([next], path, { lastModified: current.lastModified + 1 });
+					drafts.set(path, file);
+					if (path === 'notes.md') notebookText = next;
+					else kanbanText = next;
 					editRevision++;
-					return note;
+					return file;
 				}
-			};
+			} : undefined;
 			preview = createVfsPreview(frame, snapshot, {
 				projectFiles,
 				onNavigate: path => preview.open(path).catch(error => { if (error.name !== 'AbortError') previewStatus.textContent = error.message; }),

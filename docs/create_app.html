@@ -123,6 +123,7 @@
 							<option value="portfolio">Portfolio</option>
 							<option value="knowledge">Knowledge base</option>
 							<option value="data">Data workspace</option>
+							<option value="kanban">Kanban board</option>
 							<option value="notebook">VFS notebook</option>
 							<option value="game">2D game</option>
 							<option value="game-design">Game design lab</option>
@@ -136,6 +137,7 @@
 					<fieldset id="template-blocks">
 						<legend><span>03</span> Pick the building blocks</legend>
 						<div id="template-content-blocks"></div>
+						<p id="template-kanban-help" hidden>Edit the cards and columns in the live preview. Create App includes your board in <code>kanban.json</code>.</p>
 						<p id="template-notebook-help" hidden>Save the note in the live preview to include it in your new app.</p>
 						<fieldset id="template-data-blocks"><legend>Tables and data</legend></fieldset>
 						<div id="template-data-source" hidden>
@@ -222,6 +224,10 @@
 						<li>
 							<h3><a href="#template-purpose" data-template-purpose="data">Data workspace</a></h3>
 							<p>Inspect records, compare groups and check the quality of each column.</p>
+						</li>
+						<li>
+							<h3><a href="#template-purpose" data-template-purpose="kanban">Kanban board</a></h3>
+							<p>Track tasks on a Kanban board with custom columns, work-in-progress limits, checklists and due dates.</p>
 						</li>
 						<li>
 							<h3><a href="#template-purpose" data-template-purpose="notebook">VFS notebook</a></h3>

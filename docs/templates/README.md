@@ -16,7 +16,7 @@ uses the same generated files as project creation and does not write a temporary
 - **XP** combines glossy cobalt bars, beveled controls and a pastel desktop landscape.
 - **Spectrum** uses a fixed-width body font, local Silkscreen headings and stepped pixel art in a bright 8-bit palette.
 
-Purposes include Dashboard, Landing page, Portfolio, Knowledge base, Chat, Data workspace,
+Purposes include Dashboard, Landing page, Portfolio, Knowledge base, Chat, Data workspace, Kanban board,
 VFS notebook, 2D game, and Game design lab. Each provides sample content and recommended libraries. Dashboard suggests
 Plotly basic. You can choose uPlot or leave charts out under **Chart library**. Optional blocks include a searchable
 table, metric cards, feature cards, and a demo form.
@@ -130,6 +130,23 @@ also exports a transparent PNG, and the brief can be downloaded as Markdown.
 
 Select **Matter.js** to include a separate 2D physics sandbox with a ramp, balls, adjustable gravity,
 and run, pause, and reset controls. Its example lives in `js/physics.js`.
+
+## Kanban board
+
+Choose **Kanban board** in Create App, or add its building block to another template. Start with Backlog, Ready,
+In progress, and Done. Open a card to edit its details, check off tasks, or choose its destination and position.
+Drag cards to reorder them. To move a column, select **Edit column** above its cards, choose a **Column position
+(left to right)**, then select **Save column**. You can also change its name and work-in-progress limit. The count
+includes all active cards, even when a filter hides some. Exceeding the limit displays a warning.
+Archived cards can be restored or permanently deleted from the archive view.
+
+To remove a column, open **Edit column** and choose **Remove column…**. If it contains cards, choose where to move
+them. Archived cards move with the column’s other cards and stay archived. The board always has at least one column.
+
+Changes made in the Create App preview are included in the new project. In Builder, the board saves to
+`kanban.json` in the app folder. Standalone copies autosave in this browser. When opened from disk, the page
+starts with its embedded board. Use **Import JSON** to load an updated file and **Export JSON** to take edits
+to another browser or device.
 
 ## Project files
 
