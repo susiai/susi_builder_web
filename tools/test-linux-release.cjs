@@ -87,7 +87,7 @@ async function exercise(browser, site, host, fromDisk) {
     host.state.offline = false;
     page.setDefaultTimeout(90000);
     try {
-        await page.goto(url("chat.html"), { waitUntil: "load" });
+        await page.goto(url("coding_agent.html"), { waitUntil: "load" });
         await page.evaluate(() => window.vfsReady.then(() => true));
         assert.equal(host.requests.some(p => p.startsWith("/linux-runtime/")), false);
         const project = await projectCommands(page);

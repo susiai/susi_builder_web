@@ -1,0 +1,74 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { test } = require("node:test");
+const { pathToFileURL, fileURLToPath } = require("node:url");
+const vm = require("node:vm");
+
+const docs = path.resolve(__dirname, "../docs");
+
+async function build(protocol, options) {
+	const source = protocol === "file:" ? pathToFileURL(path.join(docs, "js/template-engine.js"))
+		: new URL("https://susi.ai/js/template-engine.js");
+	const context = vm.createContext({
+		document: { currentScript: { src: source.href } }, options, URL, TextDecoder, TextEncoder, atob, structuredClone,
+		newVfsGeneration: () => "a".repeat(32),
+		async readInstalledResource(url) {
+			let resource;
+			const currentScript = { susiSource: value => { resource = value; } };
+			vm.runInNewContext(fs.readFileSync(fileURLToPath(url), "utf8"), { document: { currentScript } });
+			return resource;
+		},
+		async fetch(url) { return new Response(fs.readFileSync(path.join(docs, decodeURIComponent(url.pathname)))); }
+	});
+	for (const file of ["templates/catalog.js", "js/template-engine.js"]) {
+		vm.runInContext(fs.readFileSync(path.join(docs, file), "utf8"), context, { filename: file });
+	}
+	const { entries } = await vm.runInContext("templateEngine.build(options)", context);
+	return new Map(entries.map(({ path, value }) => [path, value]));
+}
+
+function assertChatPage(files, page, entry) {
+	const html = files.get(page);
+	const scripts = [...html.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
+	for (const script of ["js/chat-session.js", "js/chat-renderer.js", "js/conversation-store.js",
+		"js/vendor/markdown-it-15.0.3.min.js", "js/vendor/highlight-11.9.0.min.js"]) {
+		assert.ok(files.has(script), script);
+		assert.equal(scripts.filter(value => value === script).length, 1, page + " " + script);
+		assert.ok(scripts.includes(entry) && scripts.indexOf(script) < scripts.indexOf(entry), page + " script order");
+	}
+	assert.match(html, /href="css\/chat-renderer.css"/);
+	assert.ok(files.has("js/vendor/mermaid-12.4.0.min.js"));
+	assert.ok(files.has("js/vendor/mermaid-LICENSE.txt"));
+}
+
+test("Basic and Workbench Chat share one copy of the renderer and session in an export", async () => {
+	const options = { name: "Shared Chat", purpose: "chat", libraries: ["chat", "chat-workbench"] };
+	const [local, hosted] = await Promise.all([build("file:", options), build("https:", options)]);
+	assert.equal(local.size, hosted.size);
+	for (const [name, value] of local) {
+		assert.ok(typeof value === "string" ? value === hosted.get(name) : Buffer.from(value).equals(Buffer.from(hosted.get(name))), name);
+	}
+	assertChatPage(local, "index.html", "js/chat.js");
+	assertChatPage(local, "agent-chat.html", "js/susi-chat.js");
+	assert.doesNotMatch(local.get("index.html"), /src="js\/susi-chat.js"/);
+	assert.doesNotMatch(local.get("js/susi-chat.js"), /class ChatSession|const ChatRenderer =/);
+	assert.match(local.get("js/susi-chat.js"), /function mountCodingAgent\(/);
+	for (const page of ["config.html", "agent-chat-config.html"]) {
+		assert.match(local.get(page), /src="js\/chat-model-settings.js"/);
+		assert.doesNotMatch(local.get(page), /src="js\/chat-renderer.js"/);
+	}
+});
+
+test("Basic Chat ships no agent bundle and an embedded workbench loads the same core", async () => {
+	const [basic, workbench] = await Promise.all([
+		build("file:", { name: "Basic Chat", purpose: "chat" }),
+		build("file:", { name: "Embedded Workbench", purpose: "kanban", libraries: ["chat-workbench"] })
+	]);
+	assertChatPage(basic, "index.html", "js/chat.js");
+	assert.ok(!basic.has("js/susi-chat.js"));
+	assertChatPage(workbench, "index.html", "js/susi-chat.js");
+	assert.match(workbench.get("index.html"), /id="workbench-panel"/);
+});

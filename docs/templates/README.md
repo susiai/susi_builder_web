@@ -25,7 +25,9 @@ Layouts can use one column, an overview grid, or a sidebar.
 ## Chat
 
 Choose the **Chat** purpose to preselect **Basic Chat**. The library can also be selected for other purposes
-under **Bring your tools**, alongside other libraries. It adds streaming replies and a separate **Configuration** page.
+under **Bring your tools**, alongside other libraries. Basic Chat and Workbench Chat use the same session and renderer
+as Coding Agent. Both support streamed Markdown, highlighted code, SVG and Mermaid previews, and source copy.
+Basic Chat keeps the conversation in the open page and has a separate **Configuration** page.
 Choose a WebGPU model and WASM fallback, or enter an OpenAI-compatible API host and select or type a model ID.
 Configuration uses the same chat model panel as SUSI Builder, including Ollama setup, a test prompt, a system prompt,
 thinking controls, and the request idle timeout. The Create App preview uses sample replies.

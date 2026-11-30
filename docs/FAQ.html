@@ -36,13 +36,13 @@
 				<p><strong>No. This website is the app.</strong> SUSI Builder runs in your browser. You can build and preview apps and run AI models on your own device. You don’t need an account, a cloud service, or a server of your own.</p>
 
 				<h3 id="local-coding">Can the coding agent work without an external AI service?</h3>
-				<p>Yes. Describe a change in <a href="chat.html">Chat</a> and the coding agent can read and edit your project files. It runs an AI model directly in your browser using WebGPU and can work offline after the initial model download. To run larger models on your own computer, we recommend the <a href="models.html#ollama-setup">Ollama desktop app</a>. You can also connect any local inference service with an OpenAI-compatible API and a model that supports tool calls.</p>
+				<p>Yes. Describe a change in the <a href="coding_agent.html">Coding Agent</a> and the coding agent can read and edit your project files. It runs an AI model directly in your browser using WebGPU and can work offline after the initial model download. To run larger models on your own computer, we recommend the <a href="models.html#ollama-setup">Ollama desktop app</a>. You can also connect any local inference service with an OpenAI-compatible API and a model that supports tool calls.</p>
 			</section>
 			<section>
 				<h2>Building and sharing apps</h2>
 
 				<h3>Do I need to know how to code?</h3>
-				<p>No. Pick a starter in <a href="create_app.html#template-catalog">Create App</a> or describe what you want in <a href="chat.html">Chat</a>. Try “Make a checklist for a camping trip that I can tick off and reuse.” Open the preview, try the app, and ask for changes in your own words.</p>
+				<p>No. Pick a starter in <a href="create_app.html#template-catalog">Create App</a> or describe what you want in the <a href="coding_agent.html">Coding Agent</a>. Try “Make a checklist for a camping trip that I can tick off and reuse.” Open the preview, try the app, and ask for changes in your own words.</p>
 
 				<h3>What can I make?</h3>
 				<p>Build a personal site, a chatbot with its own instructions, a small browser game, or a dashboard from a spreadsheet. If you have a CSV, import it in Create App to give a data starter something to work with.</p>
@@ -72,7 +72,7 @@
 				<p>Open <a href="code-studio.html">Code Studio</a> to edit your app’s HTML, CSS, or JavaScript. Open <a href="linux.html">Linux Terminal</a> to run Bash commands and shell scripts. Your workspace files are available in <code>~/susi</code>, so edits you make there also appear in Code Studio.</p>
 
 				<h3>How do I use my project files in Linux?</h3>
-				<p>Debian starts when you first open <a href="linux.html">Linux Terminal</a> or Builder Chat first runs a Linux command. The first start downloads the kernel and Debian image over HTTPS, including when you open Builder from disk. Subsequent sessions can use the cached files. Bash opens in <code>~/susi</code>. For example, run <code>echo hello &gt; linux-test.txt</code> and open <code>/linux-test.txt</code> in File Explorer. To provide a command, save a script in SUSI’s <code>/bin</code> and give it execute permission with <code>chmod +x</code>. Linux also mounts this folder at <code>~/.local/bin</code>.</p>
+				<p>Debian starts when you first open <a href="linux.html">Linux Terminal</a> or the Coding Agent first runs a Linux command. The first start downloads the kernel and Debian image over HTTPS, including when you open Builder from disk. Subsequent sessions can use the cached files. Bash opens in <code>~/susi</code>. For example, run <code>echo hello &gt; linux-test.txt</code> and open <code>/linux-test.txt</code> in File Explorer. To provide a command, save a script in SUSI’s <code>/bin</code> and give it execute permission with <code>chmod +x</code>. Linux also mounts this folder at <code>~/.local/bin</code>.</p>
 
 				<h3>How do I open another Bash shell?</h3>
 				<p>Type <code>exit</code>, then choose <b>Open Bash</b>. The new shell starts in <code>~/susi</code> on the running Debian system. On a hosted Builder, browsers with shared worker support can also open a second terminal tab on the same system. When a browser restricts local files to a single page, keep that page open to retain running processes.</p>

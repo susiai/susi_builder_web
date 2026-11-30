@@ -2,7 +2,7 @@
 
 const templateEngine = (() => {
 	const siteRoot = new URL('../', document.currentScript.src);
-	const { chatModelAssets } = templateCatalog;
+	const { chatModelAssets, chatCoreAssets } = templateCatalog;
 	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.notebookAssets, templateCatalog.kanbanAssets];
 	const byId = (items, id, label) => {
 		const item = items.find(item => item.id === id);
@@ -29,7 +29,7 @@ const templateEngine = (() => {
 		const chat = selected.has('chat') || selected.has('chat-workbench');
 		if (chat) selected.add('zip'); // Ship the VFS codec for offline use. The VFS loads it on demand.
 		const libraries = templateCatalog.libraries.filter(item => selected.has(item.id));
-		return chat ? [chatModelAssets, ...libraries] : libraries;
+		return chat ? [chatModelAssets, chatCoreAssets, ...libraries] : libraries;
 	}
 
 	function projectPackages(settings) {
@@ -84,6 +84,10 @@ const templateEngine = (() => {
 				requests.set(file.source, request);
 			}
 			const value = await requests.get(file.source);
+			if (file.keepResourceWrapper) {
+				// Generated apps read this script as source before running it in an isolated frame.
+				return { path: file.path, value: "document.currentScript.susiSource(function () {\n" + value + "\n});\n" };
+			}
 			return { path: file.path, value: file.binary ? value.slice() : value };
 		};
 	}
@@ -181,7 +185,7 @@ const templateEngine = (() => {
 		let modelSettings, chatIntro;
 		if (withChat || workbench) {
 			[modelSettings, chatIntro] = await Promise.all([
-				loadChatModelSettings(reader), loadSharedHTML('chat.html', 'chat intro', reader)
+				loadChatModelSettings(reader), loadSharedHTML('coding_agent.html', 'chat intro', reader)
 			]);
 			settings.appId = newVfsGeneration();
 		}
@@ -297,7 +301,10 @@ const templateEngine = (() => {
 		if (chat) add('project-chat', 'Conversation', `
 		${chatIntro}
 		<p id="chat-model-status" role="status"></p>
-		<div id="chat-log" role="log" aria-label="Conversation messages" aria-live="off" tabindex="0"></div>
+		<div id="chat-transcript">
+			<div id="chat-log" role="log" aria-label="Conversation messages" aria-live="off" tabindex="0"></div>
+			<p id="chat-copy-status" class="chat-copy-status" role="status"></p>
+		</div>
 		<form id="chat-form">
 			<label for="chat-message">Message</label>
 			<textarea id="chat-message" rows="2" required></textarea>
@@ -458,9 +465,11 @@ const templateEngine = (() => {
 		const firstAction = { 'game-board': 'Play the game', 'data-workspace': 'Explore the data',
 			'kanban-board': 'Open board', 'project-notebook': 'Open notebook', 'workbench-panel': 'Open Chat Workbench' }[firstTarget] || 'Take a look';
 		const styles = ['css/base.css', ...designStyles(design), 'css/app.css', ...pagePackages.flatMap(item => item.styles), ...libraries.flatMap(lib => lib.styles),
-			...(chat || embeddedWorkbench ? ['css/context-help.css'] : []),
+			...(chat || embeddedWorkbench ? ['css/context-help.css', ...chatCoreAssets.styles] : []),
 			...(embeddedWorkbench ? ['css/chat-workbench.css', 'css/speech-dictation.css'] : [])];
-		const scripts = [...(design.scripts || []), ...(chat || workbench ? chatModelAssets.scripts : []), ...libraries.flatMap(lib => lib.scripts), ...pagePackages.flatMap(item => item.scripts),
+		const scripts = [...(design.scripts || []), ...(chat || workbench ? chatModelAssets.scripts : []),
+			...(chat || embeddedWorkbench ? chatCoreAssets.scripts : []),
+			...libraries.flatMap(lib => lib.scripts), ...pagePackages.flatMap(item => item.scripts),
 			...(has('matter') ? ['js/physics.js'] : []), 'js/app.js',
 			...(embeddedWorkbench ? ['js/susi-chat.js', 'js/workbench-start.js'] : [])];
 		return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
@@ -506,9 +515,10 @@ const templateEngine = (() => {
 	<link rel="stylesheet" href="css/base.css" />
 	${styleTags(designStyles(design))}
 	<link rel="stylesheet" href="css/chat-workbench.css" />
+	${styleTags(chatCoreAssets.styles)}
 	<link rel="stylesheet" href="css/context-help.css" />
 	<link rel="stylesheet" href="css/speech-dictation.css" />
-	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, 'js/susi-chat.js', 'js/workbench-start.js'])}
+	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatCoreAssets.scripts, 'js/susi-chat.js', 'js/workbench-start.js'])}
 </head>
 <body id="chat-page" data-app-id="${appId}">
 	${showAppLink ? '<nav class="workbench-nav" aria-label="App"><a href="index.html">App home</a></nav>' : ''}

@@ -4,7 +4,7 @@
 	const $ = id => document.getElementById(id);
 	const pageTitle = document.title;
 	const hubId = newVfsGeneration();
-	$("browser-chat").href = "chat.html?" + new URLSearchParams({ browserSession: hubId });
+	$("browser-chat").href = "coding_agent.html?" + new URLSearchParams({ browserSession: hubId });
 	const pending = new Map();
 	const targets = new Map();
 	const images = new Map();
@@ -18,7 +18,7 @@
 	let incoming;
 	let disposed = false;
 	try { channel = new BroadcastChannel("webstation.browser.v3"); }
-	catch { $("browser-status").textContent = "Cross-page connections are unavailable here. Use localhost or HTTPS for Chat access."; }
+	catch { $("browser-status").textContent = "Cross-page connections are unavailable here. Use localhost or HTTPS for Coding Agent access."; }
 	const connected = () => targets.size > 0;
 	function notice(text, error = false) { $("browser-status").textContent = text; $("browser-status").toggleAttribute("data-error", error); }
 	function element(tag, text) { const node = document.createElement(tag); node.textContent = text; return node; }
@@ -224,7 +224,7 @@
 			if (job.signal.aborted) return;
 			draftImage = image;
 			$("browser-capture-image").src = image; $("browser-capture-draft").hidden = false;
-			$("browser-capture-status").textContent = "Review this frame before sharing it with Chat.";
+			$("browser-capture-status").textContent = "Review this frame before sharing it with the Coding Agent.";
 		} catch (error) {
 			if (!job.signal.aborted) $("browser-capture-status").textContent = error.name === "NotAllowedError" ?
 				"Capture was cancelled or permission was declined." : error.message;

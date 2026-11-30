@@ -4,7 +4,9 @@ These scripts keep generated files in sync with their sources. Run them from the
 
 ## Shared Chat resources
 
-Run `python3 tools/sync-chat-assets.py` after editing the shared Chat intro in `docs/chat.html`, the model settings in `docs/models.html`, or a Chat script or stylesheet listed in the Python script. It updates `docs/js/template-static.js` so Builder can generate apps with the current Chat resources when opened from disk.
+Run `python3 tools/sync-chat-assets.py` after editing the shared Chat intro in `docs/coding_agent.html`, the model settings in `docs/models.html`, or a Chat script or stylesheet listed in the Python script. It updates `docs/js/template-static.js` so Builder can generate apps with the current Chat resources when opened from disk.
+
+Open [the plain Chat fixture](fixtures/plain-chat.html) in a browser to try the shared session, renderer, and store with a simulated streaming reply. Append `?check` to its URL to run the browser checks. They cover Stop, retry, history reload, Markdown, code, SVG, Mermaid, and source copy using a separate test history.
 
 ## Template catalog
 

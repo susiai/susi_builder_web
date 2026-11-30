@@ -1,6 +1,6 @@
 "use strict";
 
-// Entry point for generated apps. The full Chat UI and agent loop are shared with chat.html.
+// Entry point for generated apps. The full Chat UI and agent loop are shared with coding_agent.html.
 const susiChatApp = (() => {
 	let workspace;
 
@@ -26,13 +26,13 @@ const susiChatApp = (() => {
 	async function mount({ appId, modelHref = "agent-chat-config.html", container = document.body } = {}) {
 		const projectsRoot = "/Projects/";
 		if (document.body.hasAttribute("data-chat-demo")) {
-			mountSusiChat({ demo: true, modelHref, container, projectsRoot });
+			mountCodingAgent({ demo: true, modelHref, container, projectsRoot });
 			return;
 		}
 		const { ready, apiKey } = open(appId);
 		const vfs = await ready;
 		await vfs.mkdir(projectsRoot);
-		mountSusiChat({ conversationStore: ConversationStore.forProject(vfs), modelHref, container, projectsRoot, readApiKey: apiKey,
+		mountCodingAgent({ conversationStore: ConversationStore.forProject(vfs), modelHref, container, projectsRoot, readApiKey: apiKey,
 			allowBrowser: !window.susi?.workspace, showProjectPreview: false });
 	}
 

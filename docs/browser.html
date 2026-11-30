@@ -26,7 +26,7 @@
 	<body id="browser-page">
 		<iframe id="site-menu" title="Pages" src="navigation.html#browser"></iframe>
 		<header><h1>Browser Connector</h1>
-			<p>Connect a compatible browser tab to let Chat work in it. Chat can read the content the app shares
+			<p>Connect a compatible browser tab to let the Coding Agent work in it. The agent can read the content the app shares
 				and, with your approval, click buttons, fill in fields, and select options.</p>
 		</header>
 		<main id="browser-main">
@@ -41,13 +41,13 @@
 			<div class="workspace-columns">
 				<section class="browser-panel" aria-labelledby="browser-capture-title">
 					<h2 id="browser-capture-title">Share a tab image</h2>
-					<p>Choose an open tab to capture a single screenshot. Review it, then share it with Chat
+					<p>Choose an open tab to capture a single screenshot. Review it, then share it with the Coding Agent
 						to ask your vision model about what was visible in that frame.</p>
 					<button id="browser-capture" type="button">Choose a browser tab</button>
 					<p id="browser-capture-status" role="status"></p>
 					<div id="browser-capture-draft" hidden>
 						<img id="browser-capture-image" alt="Tab image awaiting review" />
-						<div class="workspace-actions"><button id="browser-publish" type="button">Share image with Chat</button>
+						<div class="workspace-actions"><button id="browser-publish" type="button">Share image with Coding Agent</button>
 							<button id="browser-discard" type="button">Discard</button></div>
 					</div>
 				</section>
@@ -69,10 +69,10 @@
 					<div id="browser-practice-guide" class="info-panel" popover="hint" role="region" aria-labelledby="browser-practice-guide-title">
 						<strong id="browser-practice-guide-title">How the practice tab works</strong>
 						<p>You can leave <b>App URL</b> empty. The practice tab opens a sample launch checklist that resets when you reload it.</p>
-						<p>In the practice tab, choose <b>Read only</b> to ask Chat which items are open, or <b>Read and request actions</b> to try checking one off. Then select <b>Share with SUSI Builder</b>. You approve each requested action here in Browser Connector.</p>
+						<p>In the practice tab, choose <b>Read only</b> to ask the Coding Agent which items are open, or <b>Read and request actions</b> to try checking one off. Then select <b>Share with SUSI Builder</b>. You approve each requested action here in Browser Connector.</p>
 					</div>
-					<p><a id="browser-chat" href="chat.html" target="_blank" rel="noopener">Open Chat ↗</a>
-						and select <strong>Browser operator</strong>. With the practice tab connected, try asking Chat
+					<p><a id="browser-chat" href="coding_agent.html" target="_blank" rel="noopener">Open Coding Agent ↗</a>
+						and select <strong>Browser operator</strong>. With the practice tab connected, try asking the agent
 						to mark the mobile navigation check as complete.</p>
 					<details><summary>Connect your own app</summary>
 						<p>Add the sharing script and mark the content and controls your app offers.
@@ -83,7 +83,7 @@
 			</div>
 			<section id="browser-approvals" class="browser-panel" aria-labelledby="browser-approvals-title">
 				<header><h2 id="browser-approvals-title">Action approvals</h2><span id="browser-pending-count">0 pending</span></header>
-				<p id="browser-approval-empty">Keep this Browser page open while you use Chat.
+				<p id="browser-approval-empty">Keep this Browser page open while you use the Coding Agent.
 					Each requested action appears here for you to approve or deny.</p>
 				<div id="browser-pending" aria-live="polite"></div>
 			</section>

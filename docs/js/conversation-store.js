@@ -60,10 +60,40 @@ globalThis.ConversationStore = (() => {
 			file.mimeType.startsWith("audio/") || Object.values(documentTypes).includes(file.mimeType));
 	}
 
+	function validFileReview(review) {
+		return typeof review?.partial === "boolean" && Array.isArray(review.files) &&
+			review.files.every(file => typeof file?.path === "string" &&
+				["Added", "Modified", "Deleted"].includes(file.kind) &&
+				(file.patch === undefined || typeof file.patch === "string"));
+	}
+
+	function replyParts(turn) {
+		return turn.messages.filter(message => message.role === "assistant" && message.content?.trim())
+			.map(message => message.content);
+	}
+
+	// Close a top-level fence interrupted by Stop before writing the next transcript heading.
+	function markdownSection(text) {
+		let fence;
+		for (const line of text.split(/\r?\n/)) {
+			const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+			if (!match) continue;
+			const [, delimiter, rest] = match;
+			if (fence) {
+				if (delimiter[0] === fence[0] && delimiter.length >= fence.length && !rest.trim()) fence = undefined;
+			} else if (delimiter[0] !== "`" || !rest.includes("`")) {
+				fence = delimiter;
+			}
+		}
+		if (!fence) return text;
+		return text + (text.endsWith("\n") ? "" : "\n") + fence;
+	}
+
 	function validate(turns) {
 		if (!Array.isArray(turns) || turns.some(turn => typeof turn?.prompt !== "string" || !Array.isArray(turn.messages) ||
 			!turn.messages.every(validMessage) || turn.draft !== undefined && typeof turn.draft !== "string" ||
 			turn.note !== undefined && typeof turn.note !== "string" ||
+			turn.fileReview !== undefined && !validFileReview(turn.fileReview) ||
 			turn.attachments !== undefined && (!Array.isArray(turn.attachments) || !turn.attachments.every(validAttachment)))) {
 			throw new TypeError("Invalid saved conversation.");
 		}
@@ -131,6 +161,27 @@ globalThis.ConversationStore = (() => {
 
 		static export(project, turns) {
 			return JSON.stringify({ format: "webstation-conversation", version: 1, project, turns }, null, 2);
+		}
+
+		static replyMarkdown(turn) {
+			return replyParts(turn).join("\n\n");
+		}
+
+		static exportMarkdown(project, turns) {
+			const sections = ["# Conversation"];
+			if (project) sections.push("Project " + project);
+			for (const turn of turns) {
+				sections.push("## You", markdownSection(turn.prompt));
+				if (turn.attachments?.length) sections.push("Attachments", ...turn.attachments.map(file =>
+					"- " + file.name.replace(/[\r\n]+/g, " ")));
+				const replies = replyParts(turn);
+				if (turn.draft?.trim()) replies.push(turn.draft);
+				if (replies.length) sections.push("## Assistant", ...replies.map(markdownSection));
+				if (turn.note) sections.push("> " + turn.note.replace(/\r?\n/g, "\n> "));
+				if (turn.fileReview?.files?.length) sections.push("### File changes", turn.fileReview.files
+					.map(({ kind, path }) => "- " + kind + " " + path.replace(/[\r\n]+/g, " ")).join("\n"));
+			}
+			return sections.join("\n\n") + "\n";
 		}
 
 		get pending() { return this.#writes > 0; }

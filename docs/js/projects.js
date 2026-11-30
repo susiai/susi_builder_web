@@ -68,10 +68,10 @@
 
 		const actions = document.createElement("footer");
 		const chat = document.createElement("a");
-		chat.textContent = "Chat";
+		chat.textContent = "Coding Agent";
 		chat.title = "Build and edit this app with the coding agent";
-		chat.href = `chat.html?${new URLSearchParams({ project })}`;
-		chat.setAttribute("aria-label", `Chat for ${project}`);
+		chat.href = `coding_agent.html?${new URLSearchParams({ project })}`;
+		chat.setAttribute("aria-label", `Coding Agent for ${project}`);
 		const code = document.createElement("a");
 		code.textContent = "Code";
 		code.title = "Edit this app in Code Studio";

@@ -15,6 +15,8 @@
 
 #project-chat .chat-intro { color: var(--color-muted); font-size: 0.875rem; }
 
+#chat-transcript { position: relative; }
+
 #chat-log {
 	display: flex;
 	flex-direction: column;
@@ -32,6 +34,7 @@
 #chat-log article {
 	flex: none;
 	width: fit-content;
+	min-width: 0;
 	max-width: 90%;
 	padding: 0.65rem 0.85rem;
 	overflow-wrap: anywhere;
@@ -42,7 +45,7 @@
 	background: var(--color-surface-raised);
 }
 
-#chat-log h3, #chat-model-status {
+#chat-log article > h3, #chat-model-status {
 	font: 600 0.85rem var(--font-body);
 	color: var(--color-muted);
 	overflow-wrap: anywhere;
@@ -56,7 +59,7 @@
 	color: var(--color-foreground);
 }
 
-#chat-log p { white-space: pre-wrap; }
+#chat-log article[data-role="user"] > p { white-space: pre-wrap; }
 #chat-message { min-height: 4rem; }
 .chat-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 #chat-auth { margin-block: 0.75rem; }

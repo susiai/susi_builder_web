@@ -20,7 +20,7 @@ def main():
         parser.error("Unexpected format in docs/js/template-static.js")
     resources = json.loads(data.removesuffix(closing))
 
-    for path, section in (("docs/models.html", "chat model settings"), ("docs/chat.html", "chat intro")):
+    for path, section in (("docs/models.html", "chat model settings"), ("docs/coding_agent.html", "chat intro")):
         marker = f"<!-- shared {section} -->"
         parts = (root / path).read_text(encoding="utf-8").split(marker)
         if len(parts) != 3 or not parts[1].strip():
@@ -34,9 +34,14 @@ def main():
         "docs/css/webstation.css", "docs/templates/kanban.css", "docs/templates/kanban.json",
         "docs/css/context-help.css", "docs/css/chat-model-settings.css", "docs/js/chat-model-settings.js",
         "docs/js/context-help.js", "docs/js/vendor/interestfor-1.0.14.min.js", "docs/js/vendor/interestfor-LICENSE.txt",
-        "docs/css/chat.css", "docs/js/chat.js", "docs/templates/chat.css", "docs/js/model-progress.js",
-        "docs/js/chat-workspace.js", "docs/js/vfs.js", "docs/js/vfs-projects.js", "docs/js/workstation-tools.js",
+        "docs/css/chat.css", "docs/templates/chat.css", "docs/js/model-progress.js",
+        "docs/css/chat-renderer.css", "docs/js/chat-renderer.js", "docs/js/chat-session.js",
+        "docs/js/coding-agent-chat.js", "docs/js/coding-agent-workspace.js",
+        "docs/js/chat-file-review.js", "docs/js/conversation-store.js",
+        "docs/js/vendor/diff-8.0.4.min.js", "docs/js/vendor/diff-LICENSE.txt",
+        "docs/js/chat-workspace.js", "docs/js/chat-app.js", "docs/js/vfs.js", "docs/js/vfs-projects.js", "docs/js/workstation-tools.js",
         "docs/js/agent-settings.js", "docs/js/file-search.js", "docs/js/vendor/re2js-LICENSE.txt",
+        "docs/js/vendor/highlight-LICENSE.txt", "docs/js/vendor/mermaid-LICENSE.txt",
         "docs/js/workspace-runner.js", "docs/js/python-runner.js",
         "docs/js/llm-local.js",
     ):

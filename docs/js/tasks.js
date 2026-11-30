@@ -29,7 +29,7 @@
 	function element(tag, text) { const node = document.createElement(tag); node.textContent = text; return node; }
 	function link(label, url) { const node = element("a", label); node.href = url; return node; }
 	function badge(value) { const node = element("span", value); node.className = "workspace-status"; node.dataset.status = value; return node; }
-	function chatLink(project, task) { return "chat.html?" + new URLSearchParams(task ? { project, task } : { project }); }
+	function chatLink(project, task) { return "coding_agent.html?" + new URLSearchParams(task ? { project, task } : { project }); }
 	async function showRun() {
 		const host = $("tasks-run-detail");
 		const token = ++detailRequest;
@@ -117,7 +117,7 @@
 			if (task.archived) actions.append(badge("archived"));
 			if (blocked) actions.append(element("small", "Waiting for prerequisite review"));
 			if (projects.includes(task.project) && task.status !== "running" && !task.archived && !blocked) {
-				actions.append(link(task.status === "queued" ? "Open in Chat →" : "Open again in Chat →", chatLink(task.project, task.id)));
+				actions.append(link(task.status === "queued" ? "Open in Coding Agent →" : "Open again in Coding Agent →", chatLink(task.project, task.id)));
 			}
 			if (task.latestRun && state.runs.some(run => run.id === task.latestRun)) {
 				const result = element("button", "View run"); result.type = "button"; result.dataset.run = task.latestRun;
@@ -242,7 +242,7 @@
 				dependsOn: $("tasks-dependency").value ? [$("tasks-dependency").value] : [] });
 			pageSettings.save("tasks", { project, profile });
 			$("tasks-task-name").value = ""; $("tasks-prompt").value = "";
-			notice("Task queued. Choose Open in Chat, review the instructions, and send to begin.");
+			notice("Task queued. Choose Open in Coding Agent, review the instructions, and send to begin.");
 			await refresh();
 		} catch (error) { notice(error.message || String(error), true); }
 		finally {
@@ -262,7 +262,7 @@
 				const channel = new BroadcastChannel("webstation.runs.v1");
 				channel.postMessage({ type: "stop", id: stop }); channel.close();
 				notice("Stop requested. An unresponsive run is marked interrupted after its lease expires.");
-			} catch { notice("Open the Chat page that owns this run and press Stop.", true); }
+			} catch { notice("Open the Coding Agent tab that owns this run and press Stop.", true); }
 		}
 	});
 	try {

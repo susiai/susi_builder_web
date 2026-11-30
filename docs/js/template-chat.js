@@ -66,21 +66,16 @@
 		status.classList.toggle('project-error', error);
 	}
 
-	function networkError(error) {
-		if (!(error instanceof TypeError)) return error.message;
-		return 'Could not reach the model endpoint. Check the URL and its CORS settings.';
-	}
-
 	async function chat() {
 		const form = get('chat-form'), log = get('chat-log'), input = get('chat-message');
 		const send = get('chat-send'), stop = get('chat-stop'), reset = get('chat-new'), status = get('chat-status');
 		const modelStatus = get('chat-model-status');
 		const updateDownloadHelp = bindChatDownloadHelp(status);
 		const workspace = demo ? undefined : await openBasicChat();
-		const settings = workspace ? await workspace.readConfig() : {};
-		const selectedModel = client.selectModel(settings);
-		const inference = selectedModel.options;
-		const usesKey = !demo && inference.provider !== 'browser';
+		const settings = await workspace?.readConfig();
+		const selectedModel = settings && client.selectModel(settings);
+		const inference = selectedModel?.options;
+		const usesKey = Boolean(inference && inference.provider !== 'browser');
 		const key = get('chat-api-key');
 		get('chat-auth').hidden = !usesKey;
 		if (demo) report(modelStatus, 'Template preview · sample replies');
@@ -99,86 +94,120 @@
 			}
 			if (usesKey) key.value = await workspace.apiKey(settings.apihost);
 		}
-		const messages = [];
-		let active;
-		send.disabled = false;
+
+		let following = true;
+		const followLatest = () => { if (following) log.scrollTop = log.scrollHeight; };
+		log.addEventListener('scroll', () => {
+			following = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+		}, { passive: true });
+		const renderer = new ChatRenderer({
+			container: log, status: get('chat-copy-status'), onLayoutChange: followLatest
+		});
+		const session = new ChatSession({
+			async runReply({ turn, turns, signal, onToken, onRestart, onMessage }) {
+				if (demo) {
+					await onMessage({ role: 'assistant', content: '**Sample reply.** Set a model in the new app to receive real replies.' });
+					return;
+				}
+				try {
+					const apiKey = usesKey ? llmClient.validateApiKey(settings.apihost, key.value.trim()) : undefined;
+					if (usesKey) await workspace.apiKey(settings.apihost, apiKey);
+					const messages = [{ role: 'system', content: settings.systemprompt }];
+					for (const item of turns) {
+						if (item === turn || item.state === 'complete') {
+							messages.push({ role: 'user', content: item.prompt }, ...item.messages);
+						}
+					}
+					const { message, finishReason } = await client.streamChat({
+						...inference, apiKey, signal, messages, onToken, onRestart,
+						onStatus: stage => report(status, stage),
+						onProgress(state) {
+							updateDownloadHelp(state);
+							if (state.message) report(status, state.message);
+							if (state.ready) report(modelStatus, [state.label, state.fallbackReason].filter(Boolean).join(' · '));
+						}
+					});
+					if (!message.content?.trim()) throw new Error('The model returned no text.');
+					await onMessage({ role: 'assistant', content: message.content }, [], finishReason);
+				} catch (error) {
+					if (usesKey && !signal.aborted && error instanceof TypeError) throw new Error('Could not reach the model endpoint. Check the URL and its CORS settings.', { cause: error });
+					throw error;
+				}
+			}
+		});
+
+		function updateControls() {
+			send.disabled = reset.disabled = session.running;
+			reset.disabled ||= !session.turns.length;
+			stop.hidden = !session.running;
+			stop.disabled = !session.canStop;
+		}
 
 		function addMessage(role, content) {
 			const article = document.createElement('article');
 			article.dataset.role = role;
 			const name = document.createElement('h3');
 			name.textContent = role === 'user' ? 'You' : 'Assistant';
-			const text = document.createTextNode(content);
-			const body = document.createElement('p');
-			body.append(text);
-			article.append(name, body);
+			article.append(name);
+			if (content) {
+				const body = document.createElement('p');
+				body.textContent = content;
+				article.append(body);
+			}
 			log.append(article);
-			return { article, text };
+			return article;
 		}
 
+		await renderer.prepare();
+		updateControls();
 		form.addEventListener('submit', async event => {
 			event.preventDefault();
 			const content = input.value.trim();
-			if (!content || active) return;
-			const user = addMessage('user', content);
-			const answer = addMessage('assistant', '');
+			if (!content || session.running) return;
+			const turn = session.addTurn({ prompt: content });
+			addMessage('user', turn.prompt);
+			const reply = renderer.stream(addMessage('assistant'), followLatest);
 			input.value = '';
-			log.scrollTop = log.scrollHeight;
-			const current = active = new AbortController();
-			send.disabled = reset.disabled = true;
-			stop.hidden = false;
-			report(status, 'Waiting for a reply…');
 			try {
-				const prompt = { role: 'user', content };
-				if (demo) answer.text.data = 'This is a sample reply. Set a model in the new app to receive real replies.';
+				await session.reply(turn, undefined, {
+					onStart() {
+						following = true;
+						followLatest();
+						updateControls();
+						report(status, 'Waiting for a reply…');
+					},
+					onToken: reply.update,
+					onRestart: reply.restart,
+					onMessage: message => reply.finish(message.content),
+					onInterrupted: reply.finish
+				});
+				if (turn.state === 'complete') report(status, turn.note || 'Reply received.');
 				else {
-					const apiKey = usesKey ? llmClient.validateApiKey(settings.apihost, key.value.trim()) : undefined;
-					if (usesKey) await workspace.apiKey(settings.apihost, apiKey);
-					const { message } = await client.streamChat({
-						...inference, apiKey, signal: current.signal,
-						messages: [{ role: 'system', content: settings.systemprompt }, ...messages, prompt],
-						onStatus: stage => report(status, stage),
-						onProgress(state) {
-							updateDownloadHelp(state);
-							if (state.message) report(status, state.message);
-							if (state.ready) report(modelStatus, [state.label, state.fallbackReason].filter(Boolean).join(' · '));
-						},
-						onRestart: () => { answer.text.data = ''; },
-						onToken(token) {
-							const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-							answer.text.appendData(token);
-							if (atEnd) log.scrollTop = log.scrollHeight;
-						}
-					});
-					answer.text.data = message.content;
+					if (!input.value) input.value = turn.prompt;
+					report(status, turn.state === 'stopped' ? 'Reply stopped.' : turn.note, turn.state === 'error');
 				}
-				if (!answer.text.data.trim()) throw new Error('The model returned no text.');
-				messages.push(prompt, { role: 'assistant', content: answer.text.data });
-				report(status, 'Reply received.');
-			} catch (error) {
-				user.article.remove();
-				answer.article.remove();
-				if (!input.value) input.value = content;
-				report(status, current.signal.aborted ? 'Reply stopped.' :
-					usesKey ? networkError(error) : error.message, !current.signal.aborted);
 			} finally {
+				reply.dispose();
 				updateDownloadHelp();
-				active = undefined;
-				send.disabled = false;
-				reset.disabled = !messages.length;
-				stop.hidden = true;
+				updateControls();
 			}
 		});
-		stop.addEventListener('click', () => active?.abort());
+		stop.addEventListener('click', () => { session.stop(); updateControls(); });
 		reset.addEventListener('click', () => {
-			messages.length = 0;
+			session.reset();
 			log.replaceChildren();
 			input.value = '';
-			reset.disabled = true;
+			updateControls();
 			report(status, '');
 			input.focus();
 		});
-		window.addEventListener('pagehide', () => active?.abort());
+		window.addEventListener('pagehide', event => {
+			session.stop();
+			if (!event.persisted) {
+				session.dispose();
+				renderer.dispose();
+			}
+		});
 	}
 
 	(configPanel ? configure() : chat()).catch(error => {

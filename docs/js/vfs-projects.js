@@ -44,7 +44,7 @@ function createVfsProjectPathResolver(root) {
 	return { resolve, filePath };
 }
 
-function createProjectVfs(vfs, root, { guard } = {}) {
+function createProjectVfs(vfs, root, { guard, review } = {}) {
 	const resolver = createVfsProjectPathResolver(root);
 	const workspacePath = root.slice(1, -1);
 	const projectName = workspacePath.split("/").at(-1);
@@ -58,13 +58,22 @@ function createProjectVfs(vfs, root, { guard } = {}) {
 	}
 	const resolve = path => resolver.resolve(withinProject(path));
 	const filePath = path => resolver.filePath(withinProject(path));
+	const track = (paths, operation) => review ? review.track(paths, operation) : operation();
+	function writeFile(path, operation) {
+		const target = filePath(path);
+		return track([target], () => operation(target));
+	}
 	async function runScript(path, signal, method, label) {
 		if (root === "/") throw new Error(`Choose a project folder to run ${label}.`);
 		const script = filePath(path).slice(root.length);
-		if (vfs[method]) return vfs[method](root, script, { guard, signal });
-		const runtime = await projectScriptRuntime(method);
-		signal?.throwIfAborted();
-		return runtime.runFile(vfs.fileSystem, root, script, { guard, signal });
+		const run = async () => {
+			signal?.throwIfAborted();
+			if (vfs[method]) return vfs[method](root, script, { guard, signal });
+			const runtime = await projectScriptRuntime(method);
+			signal?.throwIfAborted();
+			return runtime.runFile(vfs.fileSystem, root, script, { guard, signal });
+		};
+		return review ? review.trackProject(run) : run();
 	}
 	return {
 		projectPath: path => `./${resolve(path).slice(root.length)}`,
@@ -79,12 +88,19 @@ function createProjectVfs(vfs, root, { guard } = {}) {
 		runPython: (path, signal) => runScript(path, signal, "runPython", "Python"),
 		runJavaScript: (path, signal) => runScript(path, signal, "runJavaScript", "JavaScript"),
 		ls: (path) => vfs.ls(resolve(path.endsWith("/") ? path : `${path}/`)),
-		put: (path, value, options) => vfs.put(path.endsWith("/") ? resolve(path) : filePath(path), value, { ...options, guard }),
-		applyDiff: (path, diff) => vfs.applyDiff(filePath(path), diff, { guard }),
-		editFile: (path, edits) => vfs.editFile(filePath(path), edits, { guard }),
-		rm: (path) => vfs.rm(filePath(path), { guard }),
-		cp: (from, to) => vfs.cp(filePath(from), filePath(to), { guard }),
-		mv: (from, to) => vfs.mv(filePath(from), filePath(to), { guard })
+		put: (path, value, options) => path.endsWith("/") ? vfs.put(resolve(path), value, { ...options, guard }) :
+			writeFile(path, target => vfs.put(target, value, { ...options, guard })),
+		applyDiff: (path, diff) => writeFile(path, target => vfs.applyDiff(target, diff, { guard })),
+		editFile: (path, edits) => writeFile(path, target => vfs.editFile(target, edits, { guard })),
+		rm: (path) => writeFile(path, target => vfs.rm(target, { guard })),
+		cp: (from, to) => {
+			const source = filePath(from);
+			return writeFile(to, target => vfs.cp(source, target, { guard }));
+		},
+		mv: (from, to) => {
+			const source = filePath(from), target = filePath(to);
+			return track([source, target], () => vfs.mv(source, target, { guard }));
+		}
 	};
 }
 

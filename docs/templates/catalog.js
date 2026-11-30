@@ -46,7 +46,25 @@ globalThis.templateCatalog = {
       { "source": "docs/js/vendor/onnxruntime-ThirdPartyNotices.txt", "path": "js/vendor/onnxruntime-ThirdPartyNotices.txt" }
     ],
     "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/llm-local.js"],
-    "bytes": 1216604
+    "bytes": 1218286
+  },
+  "chatCoreAssets": {
+    "files": [
+      {"source": "docs/js/conversation-store.js", "path": "js/conversation-store.js", "rawScript": true},
+      {"source": "docs/js/chat-session.js", "path": "js/chat-session.js", "rawScript": true},
+      {"source": "docs/js/chat-renderer.js", "path": "js/chat-renderer.js", "rawScript": true},
+      {"source": "docs/css/chat-renderer.css", "path": "css/chat-renderer.css"},
+      {"source": "docs/js/vendor/markdown-it-15.0.3.min.js", "path": "js/vendor/markdown-it-15.0.3.min.js"},
+      {"source": "docs/js/highlight.min.js", "path": "js/vendor/highlight-11.9.0.min.js"},
+      {"source": "docs/js/vendor/mermaid-12.4.0.min.js", "path": "js/vendor/mermaid-12.4.0.min.js", "keepResourceWrapper": true},
+      {"source": "docs/js/vendor/markdown-it-LICENSE.txt", "path": "js/vendor/markdown-it-LICENSE.txt"},
+      {"source": "docs/js/vendor/highlight-LICENSE.txt", "path": "js/vendor/highlight-LICENSE.txt"},
+      {"source": "docs/js/vendor/mermaid-LICENSE.txt", "path": "js/vendor/mermaid-LICENSE.txt"}
+    ],
+    "scripts": ["js/vendor/markdown-it-15.0.3.min.js", "js/vendor/highlight-11.9.0.min.js",
+      "js/conversation-store.js", "js/chat-session.js", "js/chat-renderer.js"],
+    "styles": ["css/chat-renderer.css"],
+    "bytes": 6028080
   },
   "designs": [
     {
@@ -562,7 +580,7 @@ globalThis.templateCatalog = {
       "version": "1",
       "summary": "A chat interface with streaming replies, model settings and shared VFS storage.",
       "url": "",
-      "license": "MIT, LGPL-2.1-or-later, Apache-2.0 and bundled notices",
+      "license": "MIT, LGPL-2.1-or-later, Apache-2.0, BSD-3-Clause and bundled notices",
       "files": [
         { "source": "docs/js/vfs.js", "path": "js/vfs.js", "rawScript": true },
         { "source": "docs/js/lgpl21.txt", "path": "js/lgpl21.txt" }
@@ -596,18 +614,19 @@ globalThis.templateCatalog = {
         {"source": "docs/js/page-settings.js", "path": "js/chat-workbench/page-settings.js", "rawScript": true},
         {"source": "docs/js/mcp.js", "path": "js/chat-workbench/mcp.js", "rawScript": true},
         {"source": "docs/js/vfs-projects.js", "path": "js/chat-workbench/vfs-projects.js", "rawScript": true},
-        {"source": "docs/js/vendor/markdown-it-15.0.3.min.js", "path": "js/chat-workbench/markdown-it-15.0.3.min.js"},
-        {"source": "docs/js/conversation-store.js", "path": "js/chat-workbench/conversation-store.js", "rawScript": true},
         {"source": "docs/js/document-attachments.js", "path": "js/chat-workbench/document-attachments.js", "rawScript": true},
         {"source": "docs/js/stt.js", "path": "js/chat-workbench/stt.js", "rawScript": true},
         {"source": "docs/js/tts.js", "path": "js/chat-workbench/tts.js", "rawScript": true},
-        {"source": "docs/js/chat.js", "path": "js/chat-workbench/chat.js", "rawScript": true},
+        {"source": "docs/js/chat-file-review.js", "path": "js/chat-workbench/chat-file-review.js", "rawScript": true},
+        {"source": "docs/js/vendor/diff-8.0.4.min.js", "path": "js/chat-workbench/diff-8.0.4.min.js", "rawScript": true},
+        {"source": "docs/js/vendor/diff-LICENSE.txt", "path": "js/vendor/diff-LICENSE.txt"},
+        {"source": "docs/js/coding-agent-workspace.js", "path": "js/chat-workbench/coding-agent-workspace.js", "rawScript": true},
+        {"source": "docs/js/coding-agent-chat.js", "path": "js/chat-workbench/coding-agent-chat.js", "rawScript": true},
         {"source": "docs/js/chat-workspace.js", "path": "js/chat-workbench/chat-workspace.js", "rawScript": true},
         {"source": "docs/js/chat-app.js", "path": "js/chat-workbench/chat-app.js", "rawScript": true},
         {"source": "docs/css/chat.css", "path": "css/chat-workbench.css"},
         {"source": "docs/css/speech-dictation.css", "path": "css/speech-dictation.css"},
         {"source": "docs/js/lgpl21.txt", "path": "js/lgpl21.txt"},
-        {"source": "docs/js/vendor/markdown-it-LICENSE.txt", "path": "js/vendor/markdown-it-LICENSE.txt"},
         {"source": "docs/js/vendor/re2js-1.3.3.min.js", "path": "js/chat-workbench/re2js-1.3.3.min.js"},
         {"source": "docs/js/vendor/re2js-LICENSE.txt", "path": "js/vendor/re2js-LICENSE.txt"},
         {"source": "docs/js/vendor/quickjs-0.32.0.browser.js", "path": "js/vendor/quickjs-0.32.0.browser.js", "rawScript": true},
@@ -652,18 +671,19 @@ globalThis.templateCatalog = {
         "js/chat-workbench/page-settings.js",
         "js/chat-workbench/mcp.js",
         "js/chat-workbench/vfs-projects.js",
-        "js/chat-workbench/markdown-it-15.0.3.min.js",
-        "js/chat-workbench/conversation-store.js",
         "js/chat-workbench/document-attachments.js",
         "js/chat-workbench/stt.js",
         "js/chat-workbench/tts.js",
-        "js/chat-workbench/chat.js",
+        "js/chat-workbench/diff-8.0.4.min.js",
+        "js/chat-workbench/chat-file-review.js",
+        "js/chat-workbench/coding-agent-workspace.js",
+        "js/chat-workbench/coding-agent-chat.js",
         "js/chat-workbench/chat-workspace.js",
         "js/chat-workbench/chat-app.js"
       ],
       "scripts": [],
       "styles": [],
-      "bytes": 10036456
+      "bytes": 9963708
     }
   ],
   "purposes": [
