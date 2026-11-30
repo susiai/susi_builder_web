@@ -18,8 +18,8 @@ const susiWorkspaceRunner = (() => {
 						...(data.files ?? []).flatMap(entry => entry.data ? [entry.data.buffer] : [])] : [];
 					port.postMessage(data, transfer);
 				};
-			// Only the worker code receives the reply port.
-				worker.postMessage(data, [port2, ...(data.stdin ? [data.stdin.buffer] : []),
+				// Only the worker code receives the reply port.
+				worker.postMessage(data, [port2,
 					...data.entries.flatMap(entry => entry.data ? [entry.data.buffer] : [])]);
 			} catch (error) {
 				port.postMessage({ error: error.message });
@@ -84,9 +84,9 @@ const susiWorkspaceRunner = (() => {
 	}
 
 	async function run(fs, { root = "/", invocation, workerSource, label, networkSource, timeoutMs = 60000,
-		skipSnapshot = false, exclude = [], signal, guard }) {
+		exclude = [], signal, guard }) {
 		signal?.throwIfAborted();
-		const entries = skipSnapshot ? [] : await fs.snapshotTree(root, { ...limits, exclude, signal, label });
+		const entries = await fs.snapshotTree(root, { ...limits, exclude, signal, label });
 		const source = await workerSource();
 		const result = await execute({ ...invocation, entries }, { workerSource: source, label, networkSource, timeoutMs, signal });
 		signal?.throwIfAborted();

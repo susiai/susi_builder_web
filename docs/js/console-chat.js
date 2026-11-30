@@ -9,13 +9,11 @@ class ConsoleChat {
     this.#markdown = markdown;
   }
 
-  async suggest(config, instruction, { cwd, signal, onStatus, linux = false, runLinux }) {
-    const directory = linux ? "The user is in an interactive Debian Bash session. The SUSI workspace is mounted at /home/user/susi and SUSI /bin at /home/user/.local/bin." : `The current Bash working directory in the virtual file system is ${JSON.stringify(cwd)}. ` +
-      "Resolve relative paths in the user's request and in suggested commands from this directory. " +
-      "Absolute paths start at the virtual file system root (/).";
+  async suggest(config, instruction, { signal, onStatus, runLinux }) {
+    const directory = "The user is in an interactive Debian Bash session. The SUSI workspace is mounted at /home/user/susi and SUSI /bin at /home/user/.local/bin.";
     const formatting = "Always put code and shell commands in Markdown code blocks fenced with triple backticks, " +
       "including single-line commands. Put the opening and closing fences on their own lines. " +
-      "For Bash commands omit the shell prompt." + (linux ? "" : " The last code block will be inserted into the Bash input line for the user to review.");
+      "For Bash commands omit the shell prompt.";
     const execution = runLinux && "Use run_linux when the user asks you to execute a task. Each command starts in ~/susi on the running terminal's Debian system. Its workspace files and Linux system changes persist.";
     const messages = [
       { role: "system", content: [config.systemprompt, directory, execution, formatting].filter(Boolean).join("\n\n") },
@@ -45,12 +43,12 @@ class ConsoleChat {
     });
     return {
       html: this.#markdown.renderer.render(tokens, this.#markdown.options, env),
-      command: lastBlock?.content.replace(/\n$/, "")
+      hasCommand: Boolean(lastBlock?.content.replace(/\n$/, ""))
     };
   }
 }
 
-function mountConsoleChat({ terminal, output, getWorkingDirectory, insertDraft, linux = false, runLinux }) {
+function mountConsoleChat({ terminal, output, runLinux }) {
   const form = document.getElementById("console-chat");
   const toggle = document.getElementById("console-chat-toggle");
   const prompt = document.getElementById("console-chat-prompt");
@@ -138,7 +136,6 @@ function mountConsoleChat({ terminal, output, getWorkingDirectory, insertDraft, 
     event.preventDefault();
     const instruction = prompt.value.trim();
     if (!ready || request || form.hidden || !instruction) return;
-    const cwd = getWorkingDirectory?.();
     const runner = execute?.checked ? runLinux : undefined;
     const controller = request = new AbortController();
     const { signal } = controller;
@@ -151,14 +148,13 @@ function mountConsoleChat({ terminal, output, getWorkingDirectory, insertDraft, 
       markdown ??= window.markdownit({ html: false }).disable("image");
       const chat = new ConsoleChat(llmClient.create({ readApiKey: readLLMApiKey }), markdown);
       const reply = await chat.suggest(config, instruction, {
-        cwd, signal, linux, runLinux: runner,
+        signal, runLinux: runner,
         onStatus: text => { if (!signal.aborted) setStatus(text); }
       });
       signal.throwIfAborted();
       if (reply) {
         resultOutput.innerHTML = reply.html;
-        inserted.hidden = !reply.command || Boolean(runner);
-        if (reply.command) insertDraft?.(reply.command);
+        inserted.hidden = !reply.hasCommand || Boolean(runner);
         result.showModal();
       }
       prompt.value = "";

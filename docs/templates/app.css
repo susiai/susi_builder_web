@@ -31,7 +31,6 @@ body > .project-header { padding-block: clamp(2.5rem, 7vw, 6rem) 2.5rem; margin-
 #three-rotation { width: min(100%, 20rem); }
 #three-status:empty { display: none; }
 #code-editor { height: 18rem; border: 1px solid var(--color-line); border-radius: var(--radius); }
-#terminal { height: 17rem; padding: 0.75rem; background: #11151d; border-radius: var(--radius); }
 .sample-form { max-width: 35rem; }
 .sample-form > input, .sample-form > textarea { margin-bottom: 1rem; }
 .demo-status { margin-top: 0.75rem; color: var(--color-muted); }

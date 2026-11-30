@@ -16,7 +16,7 @@ uses the same generated files as project creation and does not write a temporary
 - **XP** combines glossy cobalt bars, beveled controls and a pastel desktop landscape.
 - **Spectrum** uses a fixed-width body font, local Silkscreen headings and stepped pixel art in a bright 8-bit palette.
 
-Purposes include Dashboard, Landing page, Portfolio, Knowledge base, Chat, Code playground, Data workspace,
+Purposes include Dashboard, Landing page, Portfolio, Knowledge base, Chat, Data workspace,
 VFS notebook, 2D game, and Game design lab. Each provides sample content and recommended libraries. Dashboard suggests
 Plotly basic. You can choose uPlot or leave charts out under **Chart library**. Optional blocks include a searchable
 table, metric cards, feature cards, and a demo form.
@@ -137,14 +137,14 @@ Every project includes `index.html`, `css/`, `js/app.js`, `app.json`, `README.md
 libraries are copied into `js/vendor/`; their stylesheets go into `css/vendor/`. The default design and Spectrum also include
 `fonts/` with their license notices. Scripts and styles use relative paths, and generated pages work independently.
 
-Examples initialize the selected chart, editor, terminal, Markdown renderer, syntax parser, or archive library. The
-terminal uses its own page-local, in-memory file system. Forms are demonstrations with no configured server endpoint.
+Examples initialize the selected chart, editor, Markdown renderer, syntax parser, or archive library.
+Forms are demonstrations with no configured server endpoint.
 All selected library files and license notices are included; exported projects require no CDN or package manager.
 
 Existing libraries remain in `js/vendor/` (Highlight.js is in `js/`). Additional libraries that SUSI Builder
 does not use itself are stored under `jsx/`. The pinned Plotly basic, uPlot, Matter.js, and Three.js bundles are listed
 in the [source manifest](../jsx/SOURCES.md). Plotly basic supports bar, pie and scatter/line charts.
-The xterm.js choice includes the Fit and Readline addons. Ace includes all bundled modes and its search extension.
+Ace includes all bundled modes and its search extension.
 Select **Three.js** to add a rotatable sample scene. The included browser bundle exposes `THREE` and uses WebGL 2.
 
 ## Source files

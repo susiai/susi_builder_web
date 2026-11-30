@@ -239,8 +239,7 @@ const templateEngine = (() => {
 			(settings.blocks.includes('sprite-editor') ? 'Use Download PNG to export the player as a transparent sprite.\n' : '') +
 			(playtestNotes !== undefined ? 'Edit PLAYTEST.md in Code Studio or download revised notes from the page.\n' : '') +
 			(settings.libraries.includes('matter') ? 'Edit js/physics.js to change the bodies, gravity and simulation controls.\n' : '') +
-			'Use the app preview or publish the exported folder on any static web host.\n' +
-			'For the terminal demo, shell files live in memory for the lifetime of the page.\n\n## Libraries\n\n' +
+			'Use the app preview or publish the exported folder on any static web host.\n\n## Libraries\n\n' +
 			(libraries.map(lib => `- ${lib.name.replace(/^SUSI /, '')} ${lib.version} (${lib.license})${lib.url ? ` ${lib.url}` : ''}`)
 				.join('\n') || 'No third-party libraries selected.') +
 			'\n\nLicense texts are included for bundled libraries and fonts.\n');
@@ -277,9 +276,7 @@ const templateEngine = (() => {
 			chat: { labels: ['Conversations', 'Messages', 'Average reply time'], values: ['18', '124', '2.4 s'],
 				headers: ['Conversation', 'Messages', 'Status'], rows: [['Getting started', '4', 'Open'], ['Brainstorming', '8', 'Finished']] },
 			landing: { labels: ['Early readers', 'Useful resources', 'New ideas'], values: ['1,240', '18', '7'],
-				headers: ['Feature', 'For', 'Status'], rows: [['A focused workspace', 'Everyday work', 'Available'], ['Simple sharing', 'Your collaborators', 'Available'], ['A personal touch', 'Your next idea', 'Coming next']] },
-			playground: { labels: ['Experiments', 'Languages', 'Ideas to try'], values: ['8', '3', '16'],
-				headers: ['Experiment', 'Language', 'Status'], rows: [['Hello, browser', 'JavaScript', 'Ready'], ['A new layout', 'CSS', 'In progress'], ['Notes as code', 'Markdown', 'Ready']] }
+				headers: ['Feature', 'For', 'Status'], rows: [['A focused workspace', 'Everyday work', 'Available'], ['Simple sharing', 'Your collaborators', 'Available'], ['A personal touch', 'Your next idea', 'Coming next']] }
 		};
 		const gamePurpose = settings.purpose === 'game' || settings.purpose === 'game-design';
 		const data = gamePurpose ? {
@@ -413,12 +410,6 @@ const templateEngine = (() => {
 		if (has('acorn')) add('syntax-section', 'Look inside the code', (has('ace') ? '<p>Parse the code in the editor above.</p>' :
 			`<label for="syntax-source">JavaScript source</label><textarea id="syntax-source" spellcheck="false">${escapeHTML(example)}</textarea>`) +
 			'<button id="parse-code" type="button">Parse JavaScript</button><p id="syntax-status" class="demo-status" role="status"></p>');
-		if (has('xterm')) add('terminal-section', 'A small command line', '<p>Try <code>help</code> or <code>echo hello</code>.</p>' +
-			'<div id="terminal" aria-label="Terminal playground"></div><p class="project-note">' +
-			(has('just-bash') ? 'Shell files stay in memory for this page session.' : 'This terminal demo supports help, date and echo.') + '</p>');
-		if (has('just-bash') && !has('xterm')) add('shell-section', 'Try a command',
-			'<form id="shell-form"><label for="shell-command">Command</label><input id="shell-command" value="cat /welcome.txt" required />' +
-			'<button type="submit">Run command</button></form><pre id="shell-output" role="status">Shell files stay in memory for this page session.</pre>');
 		if (has('markdown')) add('notes-section', 'Notes worth keeping',
 			'<label for="markdown-source">Markdown</label><textarea id="markdown-source" spellcheck="false"># A useful starting point\n\nSmall steps make room for good ideas.\n\n- Make something clear\n- Try one new thing\n- Share what you learn</textarea>' +
 			'<article id="markdown-preview" aria-label="Rendered notes"></article>');
@@ -706,50 +697,6 @@ const templateEngine = (() => {
 		}
 		if (has('highlight')) {
 			for (const code of document.querySelectorAll('#example-section code')) hljs.highlightElement(code);
-		}
-		let shell;
-		if (has('just-bash')) {
-			shell = new JustBash.Bash({ files: { '/welcome.txt': 'Welcome to your browser workspace.\nTry: ls, cat /welcome.txt, or echo hello\n' }, cwd: '/' });
-		}
-		if (has('xterm')) {
-			const host = document.getElementById('terminal');
-			const terminal = new Terminal({ cursorBlink: true, rows: 10, cols: 70, convertEol: true,
-				theme: { background: '#11151d', foreground: '#e4edee', cursor: '#dafc3d' } });
-			terminal.open(host);
-			terminal.textarea.setAttribute('aria-label', 'Terminal command');
-			const fit = new FitAddon.FitAddon();
-			const readline = new XtermReadline.Readline();
-			terminal.loadAddon(fit);
-			terminal.loadAddon(readline);
-			new ResizeObserver(() => fit.fit()).observe(host);
-			fit.fit();
-			terminal.writeln('Your browser playground. Type help to begin.');
-			const read = async () => {
-				while (true) {
-					const command = await readline.read('$ ');
-					if (!command.trim()) continue;
-					if (command === 'help') terminal.writeln(shell ? 'Try ls, cat /welcome.txt, echo hello or pwd.' : 'Commands: help, date, echo <message>');
-					else if (shell) {
-						const result = await shell.exec(command);
-						if (result.stdout || result.stderr) terminal.writeln((result.stdout + result.stderr).replace(/\n$/, ''));
-					} else if (command === 'date') terminal.writeln(new Date().toLocaleString());
-					else if (command.startsWith('echo ')) terminal.writeln(command.slice(5));
-					else terminal.writeln('Try help for available commands.');
-				}
-			};
-			read().catch(error => terminal.writeln(error.message));
-		} else if (shell) {
-			const form = document.getElementById('shell-form');
-			form.addEventListener('submit', async event => {
-				event.preventDefault();
-				const button = form.querySelector('button');
-				button.disabled = true;
-				try {
-					const result = await shell.exec(document.getElementById('shell-command').value);
-					document.getElementById('shell-output').textContent = result.stdout + result.stderr || `(exit ${result.exitCode})`;
-				} catch (error) { document.getElementById('shell-output').textContent = error.message; }
-				finally { button.disabled = false; }
-			});
 		}
 		const chart = document.getElementById('sample-chart');
 		if (chart) {

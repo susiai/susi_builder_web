@@ -1,8 +1,8 @@
 "use strict";
 
-function openConsoleTerminal(output, { convertEol = true } = {}) {
+function openConsoleTerminal(output) {
   const terminal = new Terminal({
-    convertEol,
+    convertEol: false,
     cursorInactiveStyle: 'none',
     fontFamily: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
     fontSize: matchMedia('(max-width: 43rem)').matches ? 12 : 14,

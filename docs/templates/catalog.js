@@ -23,7 +23,7 @@ globalThis.templateCatalog = {
     "styles": [],
     "url": "",
     "license": "MIT",
-    "bytes": 8460
+    "bytes": 8759
   },
   "chatModelAssets": {
     "files": [
@@ -381,80 +381,6 @@ globalThis.templateCatalog = {
       "bytes": 878450
     },
     {
-      "id": "xterm",
-      "name": "xterm.js",
-      "version": "6.0.0",
-      "summary": "Terminal display, Fit 0.11.0 and Readline 2.0.0.",
-      "files": [
-        {
-          "source": "docs/js/vendor/xterm-6.0.0.js",
-          "path": "js/vendor/xterm-6.0.0.js"
-        },
-        {
-          "source": "docs/js/vendor/xterm-LICENSE.txt",
-          "path": "js/vendor/xterm-LICENSE.txt"
-        },
-        {
-          "source": "docs/js/vendor/xterm-addon-fit-0.11.0.js",
-          "path": "js/vendor/xterm-addon-fit-0.11.0.js"
-        },
-        {
-          "source": "docs/js/vendor/xterm-addon-fit-LICENSE.txt",
-          "path": "js/vendor/xterm-addon-fit-LICENSE.txt"
-        },
-        {
-          "source": "docs/js/vendor/xterm-readline-2.0.0.js",
-          "path": "js/vendor/xterm-readline-2.0.0.js"
-        },
-        {
-          "source": "docs/js/vendor/xterm-readline-LICENSE.txt",
-          "path": "js/vendor/xterm-readline-LICENSE.txt"
-        },
-        {
-          "source": "docs/js/vendor/xterm-readline-2.0.0.patch",
-          "path": "js/vendor/xterm-readline-2.0.0.patch"
-        },
-        {
-          "source": "docs/js/vendor/xterm-6.0.0.css",
-          "path": "css/vendor/xterm-6.0.0.css"
-        }
-      ],
-      "scripts": [
-        "js/vendor/xterm-6.0.0.js",
-        "js/vendor/xterm-addon-fit-0.11.0.js",
-        "js/vendor/xterm-readline-2.0.0.js"
-      ],
-      "styles": [
-        "css/vendor/xterm-6.0.0.css"
-      ],
-      "url": "https://github.com/xtermjs/xterm.js",
-      "license": "MIT",
-      "bytes": 547185
-    },
-    {
-      "id": "just-bash",
-      "name": "just-bash",
-      "version": "3.6.1",
-      "summary": "Browser-native Bash with an in-memory workspace.",
-      "files": [
-        {
-          "source": "docs/js/vendor/just-bash-3.6.1.browser.js",
-          "path": "js/vendor/just-bash-3.6.1.browser.js"
-        },
-        {
-          "source": "docs/js/vendor/just-bash-LICENSE.txt",
-          "path": "js/vendor/just-bash-LICENSE.txt"
-        }
-      ],
-      "scripts": [
-        "js/vendor/just-bash-3.6.1.browser.js"
-      ],
-      "styles": [],
-      "url": "https://github.com/vercel-labs/just-bash",
-      "license": "Apache-2.0 + bundled notices",
-      "bytes": 1319737
-    },
-    {
       "id": "markdown",
       "name": "markdown-it",
       "version": "15.0.3",
@@ -737,7 +663,7 @@ globalThis.templateCatalog = {
       ],
       "scripts": [],
       "styles": [],
-      "bytes": 10039704
+      "bytes": 10036456
     }
   ],
   "purposes": [
@@ -805,21 +731,6 @@ globalThis.templateCatalog = {
         "table"
       ],
       "layout": "sidebar"
-    },
-    {
-      "id": "playground",
-      "name": "Code playground",
-      "summary": "Explore code, inspect JavaScript and try commands in a local shell.",
-      "headline": "Small experiments. Working ideas.",
-      "chart": "none",
-      "libraries": [
-        "ace",
-        "xterm",
-        "just-bash",
-        "acorn"
-      ],
-      "blocks": [],
-      "layout": "flow"
     },
     {
       "id": "data",
