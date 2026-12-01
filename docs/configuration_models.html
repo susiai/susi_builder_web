@@ -321,8 +321,9 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 					<h2 id="speech-title"><img src="icons/device-audio-input-microphone.svg" alt="" /> Speech to text</h2>
 					<p>Transcribe audio attachments in Chat and dictate text in Chat or Code Studio.</p>
 					<p id="speech-file-permission" hidden>Chrome may ask for microphone access again after reloading a local file.
-						On macOS, run <a href="../Start%20Local%20Server.command">Start Local Server.command</a> in the project folder
-						and allow access on <a href="http://127.0.0.1:8000/build_codingagent.html">Coding Agent on localhost</a>.
+						For a regular local address, run <code>python3 -m http.server 8000 --bind 127.0.0.1 --directory docs</code>
+						from the project folder and open <a href="http://127.0.0.1:8000/chat.html">Chat on localhost</a>.
+						Speech APIs must allow the address you use. Local Whisper and Local Chatterbox process speech on your device.
 						To move your workspace to that address, use <a href="configuration_workspace.html#workspace-backups">Backups and recovery</a>.</p>
 					<form id="speech-form">
 						<fieldset id="speech-provider-options" disabled>

@@ -410,7 +410,12 @@ const tts = (() => {
 			({ value: token } = await response.json());
 		} catch (error) {
 			request.throwIfAborted();
-			if (error instanceof TypeError) throw new Error("Could not reach the speech output API. Check the endpoint and CORS.");
+			if (error instanceof TypeError) {
+				if (location.protocol === "file:") {
+					throw new Error("Could not open a speech output API session from this local file. Check the endpoint and its CORS policy, or choose Local Chatterbox in Models to read replies on this device.", { cause: error });
+				}
+				throw new Error("Could not reach the speech output API. Check the endpoint and CORS.", { cause: error });
+			}
 			throw error;
 		}
 		if (typeof token !== "string" || !token) throw new Error("The speech output API did not return a client secret.");

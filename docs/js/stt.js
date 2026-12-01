@@ -262,6 +262,26 @@ const stt = (() => {
 		return samples;
 	}
 
+	async function transcriptionLimitMessage(response) {
+		const { error } = await response.json().catch(() => ({})) || {};
+		const code = error?.code || error?.type;
+		const message = typeof error?.message === "string" ? error.message.trim().slice(0, 500) : "";
+		const details = ["Transcription API returned HTTP 429."];
+		if (typeof code === "string" && /^[a-z0-9_]{1,80}$/i.test(code)) details.push(`(${code})`);
+		if (message) details.push(message);
+		if (["insufficient_quota", "billing_hard_limit_reached", "credit_balance_exhausted", "usage_limit_exceeded",
+			"project_spend_limit_exceeded", "organization_spend_limit_exceeded", "organization_usage_limit_exceeded"].includes(code)) {
+			details.push("Check the API account’s credits and usage limits before retrying.");
+		} else {
+			const retry = response.headers.get("Retry-After");
+			if (retry && /^\d+$/.test(retry)) details.push(`Retry after ${retry} seconds.`);
+			else if (retry && Number.isFinite(Date.parse(retry))) details.push(`Retry after ${new Date(retry).toUTCString()}.`);
+			else if (["rate_limit_exceeded", "rate_limit_error", "slow_down"].includes(code)) details.push("Wait before retrying.");
+			else if (!message) details.push("The endpoint may have reached a rate or quota limit. Check the provider’s usage dashboard.");
+		}
+		return details.join(" ");
+	}
+
 	async function transcribeApi({ endpoint, model, keyRequired }, file, report, signal) {
 		const key = readApiKey(endpoint);
 		if (keyRequired && !key) throw new Error("Enter the transcription API key in Models.");
@@ -287,6 +307,7 @@ const stt = (() => {
 				headers: key ? { Authorization: `Bearer ${key}` } : {}
 			});
 			if (!response.ok) {
+				if (response.status === 429) throw new Error(await transcriptionLimitMessage(response));
 				await response.body?.cancel();
 				const detail = [401, 403].includes(response.status) ? " Check the transcription API key." : "";
 				throw new Error(`Transcription API returned HTTP ${response.status}.${detail}`);
@@ -298,7 +319,10 @@ const stt = (() => {
 		} catch (error) {
 			request.throwIfAborted();
 			if (error instanceof TypeError) {
-				throw new Error("Could not reach the transcription API. Check the endpoint and its browser access (CORS).");
+				if (location.protocol === "file:") {
+					throw new Error("Could not read the transcription API response from this local file. Check the request in the browser console. If it shows 401, re-enter the transcription API key in Models and save it. If it shows only a CORS error, check which origins the endpoint allows.", { cause: error });
+				}
+				throw new Error("Could not reach the transcription API. Check the endpoint and its browser access (CORS).", { cause: error });
 			}
 			throw error;
 		}
