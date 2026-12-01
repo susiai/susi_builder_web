@@ -4,8 +4,10 @@
 	const get = id => document.getElementById(id);
 	const formatMiB = bytes => `${(bytes / 1048576).toFixed(1)} MiB`;
 
-	void initSpeechToText();
-	void initSpeechOutput();
+	detectSpeechWebGPU().then(available => {
+		void initSpeechToText(available);
+		void initSpeechOutput(available);
+	});
 
 	function notice(element, message, error = false) {
 		if (element.textContent !== message) element.textContent = message;
@@ -47,13 +49,34 @@
 		return { field, form, method, provider, submit, cancel, progress, renderProvider, showStatus, reportDownload };
 	}
 
+	async function detectSpeechWebGPU() {
+		try {
+			const adapter = await navigator.gpu?.requestAdapter();
+			if (!adapter) return false;
+			const device = await adapter.requestDevice();
+			device.destroy();
+			return true;
+		} catch { return false; }
+	}
+
+	function selectSpeechDevice(select, saved, webgpuAvailable) {
+		select.querySelector('option[value="webgpu"]').disabled = !webgpuAvailable;
+		select.value = webgpuAvailable && saved !== "wasm" ? "webgpu" : "wasm";
+	}
+
 	async function checkSpeechDevice(device) {
-		if (device === "webgpu" && !await navigator.gpu?.requestAdapter()) {
-			throw new Error("No WebGPU adapter is available. Select WASM instead.");
+		if (device === "webgpu" && !await detectSpeechWebGPU()) {
+			throw new Error("Could not open a WebGPU device. Select a model that supports WASM to run on the CPU.");
 		}
 	}
 
-	async function initSpeechToText() {
+	function wasmThreadInfo() {
+		const [threads] = transformerModelAssets.wasmThreadCounts("wasm");
+		return threads === 1 ? " This page can request one WASM thread." :
+			` This page can request all ${threads} WASM threads.`;
+	}
+
+	async function initSpeechToText(webgpuAvailable) {
 		const { field, form, method, provider, submit: download, cancel, progress, renderProvider, showStatus, reportDownload } =
 			speechForm("speech", "download", "Turn off speech to text");
 		const model = field("model"), device = field("device"), language = field("language");
@@ -85,7 +108,7 @@
 			device.disabled = !vfs || Boolean(operation) || Boolean(selected?.webgpuOnly);
 			language.disabled = !vfs || Boolean(operation) || Boolean(selected?.englishOnly);
 			language.value = selected?.englishOnly ? "en" : preferredLanguage;
-			download.disabled = locked || !files || (device.value === "webgpu" && !navigator.gpu);
+			download.disabled = locked || !files || (selected?.webgpuOnly && !webgpuAvailable);
 			download.textContent = files?.length === 0 ? "Apply settings" : "Download & apply";
 			if (!selected || !files) {
 				info.textContent = selected ? "Checking model files…" : "";
@@ -98,8 +121,8 @@
 				localActive && languageNames.of(localActive.language);
 			const selectedLabel = localActive ?
 				` In use: ${localActive.model.label} (${localActive.device.toUpperCase()}) · ${activeLanguage}.` : "";
-			const deviceDetail = device.value === "webgpu" && !navigator.gpu ? " WebGPU is unavailable in this browser." : "";
-			info.textContent = detail + selectedLabel + deviceDetail;
+			const deviceDetail = !webgpuAvailable && selected.webgpuOnly ? " This model requires WebGPU. Choose a smaller Whisper model to use WASM." : "";
+			info.textContent = detail + selectedLabel + (device.value === "wasm" ? wasmThreadInfo() : deviceDetail);
 		}
 
 		async function refresh() {
@@ -111,7 +134,7 @@
 			if (method.value !== "browser" || !selected) return;
 			try {
 				const [next, missing] = await Promise.all([
-					stt.activeSettings(vfs), stt.missingAssets(vfs, selected)
+					stt.activeSettings(vfs), stt.missingAssets(vfs, selected, device.value)
 				]);
 				if (id !== request) return;
 				active = next;
@@ -142,7 +165,7 @@
 		device.addEventListener("change", () => {
 			preferredDevice = device.value;
 			showStatus("");
-			render();
+			refresh();
 		});
 		language.addEventListener("change", () => {
 			preferredLanguage = language.value;
@@ -178,7 +201,7 @@
 				const settings = { provider: "browser", model: selected.id, device: backend };
 				if (!selected.englishOnly) settings.language = preferredLanguage;
 				await checkSpeechDevice(backend);
-				await stt.download(vfs, selected, reportDownload, controller.signal);
+				await stt.download(vfs, selected, reportDownload, controller.signal, backend);
 				controller.signal.throwIfAborted();
 				if (!await pageSettings.save("speech", settings)) {
 					throw new Error("The files are downloaded, but the selection could not be saved.");
@@ -208,13 +231,17 @@
 			if (!modelChanged && [...model.options].some(option => option.value === settings.model)) {
 				model.value = settings.model;
 			}
-			if (settings.device === "webgpu") preferredDevice = "webgpu";
+			selectSpeechDevice(device, settings.device, webgpuAvailable);
+			preferredDevice = device.value;
+			for (const item of stt.models.filter(item => item.webgpuOnly)) {
+				model.querySelector(`option[value="${item.id}"]`).disabled = !webgpuAvailable;
+			}
 			vfs = ready;
 			await refresh();
 		} catch (error) { showStatus(error.message || String(error), true); }
 	}
 
-	async function initSpeechOutput() {
+	async function initSpeechOutput(webgpuAvailable) {
 		const { field, form, method, provider, submit: enable, cancel, progress, renderProvider, showStatus, reportDownload } =
 			speechForm("speech-output", "enable", "Turn off speech output");
 		const language = field("language"), voice = field("voice"), device = field("device");
@@ -231,12 +258,11 @@
 		for (const id of tts.apiVoices) apiVoice.add(new Option(id[0].toUpperCase() + id.slice(1), id));
 		const browserLanguage = navigator.language.split("-")[0];
 		language.value = Object.hasOwn(tts.languages, browserLanguage) ? browserLanguage : "en";
-		device.value = navigator.gpu ? "webgpu" : "wasm";
 
 		function render() {
 			const locked = !vfs || Boolean(operation);
 			if (!renderProvider(saved.provider, { locked, downloading: operation && missing?.length, checking })) return;
-			enable.disabled = locked || checking || !missing || (device.value === "webgpu" && !navigator.gpu);
+			enable.disabled = locked || checking || !missing;
 			enable.textContent = missing?.length === 0 ? "Apply settings" : "Download & enable";
 			if (!missing || checking) { info.textContent = checking ? "Checking Chatterbox files…" : ""; return; }
 			const bytes = missing.reduce((total, asset) => total + asset.size, 0);
@@ -244,8 +270,7 @@
 			const active = !missing.length && saved.provider === "browser" && tts.validSettings(saved);
 			const selected = active ? ` In Chat: ${tts.voices[saved.voice ?? "default"]} · ` +
 				`${tts.languages[saved.language]} · ${saved.device.toUpperCase()}.` : "";
-			const backend = device.value === "wasm" ? " WASM synthesis can take several minutes on the CPU." :
-				!navigator.gpu ? " WebGPU is unavailable in this browser." : "";
+			const backend = device.value === "wasm" ? wasmThreadInfo() + " WASM synthesis can take several minutes on the CPU." : "";
 			info.textContent = download + selected + backend;
 		}
 
@@ -253,7 +278,7 @@
 			if (!vfs || checking || method.value !== "browser") return;
 			checking = true;
 			render();
-			try { missing = await tts.missingAssets(vfs); }
+			try { missing = await tts.missingAssets(vfs, device.value); }
 			catch (error) {
 				missing = undefined;
 				if (method.value === "browser") showStatus(error.message || String(error), true);
@@ -275,7 +300,7 @@
 			apiVoice.value = tts.apiDefaults.voice;
 			apiKey.value = tts.readApiKey(apiEndpoint.value);
 		});
-		device.addEventListener("change", render);
+		device.addEventListener("change", checkLocalAssets);
 		cancel.addEventListener("click", () => operation?.abort());
 		window.addEventListener("pagehide", () => operation?.abort());
 		form.addEventListener("submit", async event => {
@@ -303,7 +328,7 @@
 				}
 				const selection = { provider: "browser", language: language.value, voice: voice.value, device: device.value };
 				await checkSpeechDevice(selection.device);
-				if (missing.length) await tts.download(vfs, reportDownload, controller.signal);
+				if (missing.length) await tts.download(vfs, reportDownload, controller.signal, selection.device);
 				controller.signal.throwIfAborted();
 				if (!await pageSettings.save("speechOutput", selection)) throw new Error("Could not save speech output settings.");
 				saved = { ...saved, ...selection };
@@ -327,8 +352,8 @@
 			if (tts.validSettings(saved)) {
 				language.value = saved.language;
 				voice.value = saved.voice ?? "default";
-				device.value = saved.device;
 			}
+			selectSpeechDevice(device, saved.device, webgpuAvailable);
 			apiEndpoint.value = saved.apiEndpoint || tts.apiDefaults.endpoint;
 			apiModel.value = saved.apiModel || tts.apiDefaults.model;
 			apiVoice.value = tts.apiVoices.includes(saved.apiVoice) ? saved.apiVoice : tts.apiDefaults.voice;

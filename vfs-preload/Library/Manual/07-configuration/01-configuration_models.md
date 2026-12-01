@@ -8,7 +8,7 @@ Open [Configuration → Models](https://susi.ai/configuration_models.html) to ch
 2. Chat tries **Primary · WebGPU** first, **Second · WebGL2** next, then the **WASM** fallback. WebGPU and WebGL2 run on the GPU. WASM runs on the CPU. The model name and active backend are shown in Chat.
 3. Allow the first download to finish. Model assets are saved under `/Models/Chat/` in browser storage. Once a model and its runtime are available, browser inference can run offline in that browser workspace.
 
-The default GPU model is **LFM3 1.7B**. The default WASM fallback is **LFM2.5 350M**. Smaller models can help with startup time and memory limits. Qwen3.5 0.8B, Llama 3.2 1B Instruct, and LFM2.5 350M are browser text options shown in the GPU list. Consult the page’s current available models and vision indicators before attaching an image. WebGPU and WASM can reuse an already-processed prompt prefix for follow-ups. Changes to earlier text or images can require reprocessing. WASM can use multiple threads when the browser provides shared memory and cross-origin isolation.
+The default GPU model is **LFM3 1.7B**. The default WASM fallback is **LFM2.5 350M**. Smaller models can help with startup time and memory limits. Qwen3.5 0.8B, Llama 3.2 1B Instruct, and LFM2.5 350M are browser text options shown in the GPU list. Consult the page’s current available models and vision indicators before attaching an image. WebGPU and WASM can reuse an already-processed prompt prefix for follow-ups. Changes to earlier text or images can require reprocessing. WASM Chat requests one thread per logical processor reported by the browser when the page is cross-origin isolated and shared memory is available.
 
 ## Connect OpenAI or OpenRouter for chat
 
@@ -40,8 +40,22 @@ A supported local Ollama endpoint can also show **Download model from Ollama**, 
 
 ## Set up voice input and output
 
+When you choose **In the browser**, the **Run on** and **Run speech output on** menus default to **WebGPU (GPU)** if the browser can open a WebGPU device. Otherwise they select **WASM (CPU)**. Each menu remembers its own saved choice when that backend is available. If a previously saved GPU is unavailable, apply the WASM selection to switch that service. Whisper Medium requires WebGPU. Choose Whisper Tiny, Base, or Small for WASM transcription.
+
 - **Speech to text** enables dictation and audio attachments. Choose **Local Whisper** with a model, device, and language, or configure a **Transcription API** with its endpoint, model, and key. **Download & apply** enables the local selection. Whisper comes in English and multilingual versions. A configured API receives the audio it transcribes. The OpenAI preset uses `gpt-transcribe`.
 - **Speech output** adds a speaker control to completed Chat replies. Choose **Local Chatterbox** with a device and language, or a **Realtime API** with a voice and key. **Download & enable** prepares Chatterbox, which shares one download under `/Models/Chatterbox/` across listed languages. Using a Realtime API sends the reply text to the configured endpoint.
+
+For CPU inference, select **In the browser → WASM (CPU)**. Whisper, Chatterbox, and WASM Chat models share a CPU runtime download of about 14 MiB. If you already have the older speech runtime, dictation and playback still work offline. To install the CPU runtime, choose **Download & apply** for Whisper or **Download & enable** for Chatterbox. Builder reuses the downloaded model weights. When you select a WASM speech model, the page shows how many threads it can request. On a cross-origin isolated page with shared memory, Whisper and Chatterbox request one thread per logical processor reported by the browser. For example, a browser reporting 20 logical processors requests 20 threads. Opening Builder from disk or without cross-origin isolation uses one thread. If the pool fails to start, Builder retries the same model with one thread.
+
+To enable shared memory locally, serve Builder on localhost with the response headers `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. On a Python installation where `python3 -m http.server --help` lists `--header`, run this from the repository root and open `http://127.0.0.1:8000/configuration_models.html`. The localhost address has its own workspace. Download the models there or restore a [workspace backup](06-configuration_workspace.md).
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory docs \
+  --header Cross-Origin-Opener-Policy same-origin \
+  --header Cross-Origin-Embedder-Policy require-corp
+```
+
+With a multilingual Whisper model, **Auto-detect** uses the first segment to identify the language and reuses the encoded audio to transcribe that segment. Selecting a known **Spoken language** skips detection. For longer replies, Chatterbox prepares the next part while the current part plays.
 
 If Chrome reports a speech API CORS error when Builder is opened from disk, the page has origin `null`. Chrome can read the response only if the endpoint allows that origin. Check the transcription request in the browser console. If it also shows **401 Unauthorized**, the endpoint rejected authentication. In the same tab, re-enter a valid key under **Speech to text → Transcription API** and choose **Save API settings**. Transcription uploads a recording to the configured endpoint. Speech output first requests a short-lived Realtime session credential, so a transcription error alone does not diagnose playback. To use speech from disk, choose **Local Whisper → Download & apply** for dictation or **Local Chatterbox → Download & enable** for playback. To use an API from a hosted or localhost copy, its endpoint must allow that copy’s origin.
 

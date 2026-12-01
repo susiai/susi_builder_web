@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Browser speech WASM benchmark</title>
+<h1>Browser speech WASM benchmark</h1>
+<p>Use the same browser and origin where you downloaded the speech models in Builder.
+Whisper uses automatic language detection. Chatterbox reads one short sentence with its default English voice.</p>
+<label>Whisper model <select id="model"></select></label>
+<label>Recording <input type="file" id="clip" accept="audio/*"></label>
+<button id="recognize">Time transcription</button>
+<button id="speak">Time synthesis</button>
+<pre id="result" role="status"></pre>
+<script src="../../docs/js/vfs.js"></script>
+<script src="../../docs/js/transformer-model-assets.js"></script>
+<script src="../../docs/js/stt.js"></script>
+<script src="../../docs/js/tts.js"></script>
+<script>
+"use strict";
+const picker = document.getElementById("model");
+const clip = document.getElementById("clip");
+const result = document.getElementById("result");
+for (const model of stt.models.filter(model => !model.webgpuOnly)) picker.add(new Option(model.label, model.id));
+
+// Intercept only this fixture's initialization message. A retry still selects one thread.
+let threadLimit, attempts;
+window.Worker = class extends Worker {
+	postMessage(message, transfer) {
+		if (message.modules) {
+			message = { ...message, wasmThreads: Math.min(threadLimit, message.wasmThreads) };
+			attempts.push(message.wasmThreads);
+		}
+		super.postMessage(message, transfer);
+	}
+};
+
+async function run(speechOutput) {
+	const buttons = document.querySelectorAll("button");
+	for (const button of buttons) button.disabled = true;
+	result.textContent = "";
+	const log = line => { result.textContent += line + "\n"; };
+	const controller = new AbortController();
+	const cancel = () => controller.abort();
+	window.addEventListener("pagehide", cancel, { once: true });
+	try {
+		const vfs = await VirtualFileSystem.open({ existingOnly: true });
+		if (!vfs) throw new Error("Open Builder and download a speech model on this origin first.");
+		const model = stt.models.find(model => model.id === picker.value);
+		const file = clip.files[0];
+		if (!speechOutput && !file) throw new Error("Select an audio recording.");
+		const missing = speechOutput ? await tts.missingAssets(vfs, "wasm", true) : await stt.missingAssets(vfs, model, "wasm", true);
+		if (missing.length) throw new Error("Download the selected model in Builder’s Models page first.");
+		log(`Cross-origin isolated: ${crossOriginIsolated}. Logical cores: ${navigator.hardwareConcurrency}.`);
+		let reference;
+		const [maximum] = transformerModelAssets.wasmThreadCounts("wasm");
+		const oldDefault = Math.min(4, Math.ceil(maximum / 2));
+		for (threadLimit of new Set([1, oldDefault, maximum])) {
+			attempts = [];
+			const mode = threadLimit === 1 ? "One thread" : threadLimit + " threads";
+			log(mode + " · warming up…");
+			for (let pass = 0; pass < 2; pass++) {
+				const start = performance.now();
+				let elapsed;
+				if (speechOutput) {
+					await tts.play(vfs, { provider: "browser", device: "wasm", language: "en" }, "Hi.", controller.signal, stage => {
+						if (stage === "Reading aloud…") elapsed = performance.now() - start;
+					});
+				} else {
+					const transcript = await stt.transcribe(vfs, { model, device: "wasm", language: "auto" }, file, undefined, controller.signal);
+					elapsed = performance.now() - start;
+					if (reference === undefined) { reference = transcript; log(transcript); }
+					else if (transcript !== reference) throw new Error("Transcript changed: " + transcript);
+				}
+				if (pass) log(`${mode} · warm ${speechOutput ? "time to first audio" : "transcription"}: ${(elapsed / 1000).toFixed(2)} s (worker setup: ${attempts.join(" → ")}).`);
+			}
+			stt.close();
+			tts.close();
+		}
+	} catch (error) {
+		log(error.message || String(error));
+	} finally {
+		window.removeEventListener("pagehide", cancel);
+		stt.close();
+		tts.close();
+		for (const button of buttons) button.disabled = false;
+	}
+}
+document.getElementById("recognize").onclick = () => run(false);
+document.getElementById("speak").onclick = () => run(true);
+</script>
+</html>

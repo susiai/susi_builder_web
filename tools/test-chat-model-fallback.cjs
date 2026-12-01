@@ -19,7 +19,7 @@ function browser({ webgpu = true, webgl2 = true, failedGeneration = [], isolated
 				loaded.push(this.device);
 				threads.push(payload.setup.wasmThreads);
 			}
-			const error = payload.setup ? rejectThreadPool && payload.setup.wasmThreads === 0 : failedGeneration.includes(this.device);
+			const error = payload.setup ? rejectThreadPool && payload.setup.wasmThreads > 1 : failedGeneration.includes(this.device);
 			const result = payload.setup || { message: { content: "reply" } };
 			queueMicrotask(() => this.onmessage({ data: error ? { error: "device lost" } : { result } }));
 		}
@@ -28,6 +28,7 @@ function browser({ webgpu = true, webgl2 = true, failedGeneration = [], isolated
 	const context = vm.createContext({
 		window: { addEventListener() {} }, vfsReady: {}, AbortController, AbortSignal, Blob, URL, performance,
 		setTimeout, clearTimeout, Worker: ModelWorker, DOMException,
+		document: { currentScript: { src: "https://susi.ai/js/transformer-model-assets.js" } },
 		crossOriginIsolated: isolated, navigator: { userAgentData: { mobile }, hardwareConcurrency: 8, gpu: webgpu && { requestAdapter: async () => ({
 			features: new Set(["shader-f16"]), limits: { maxBufferSize: 2 ** 28, maxStorageBufferBindingSize: 2 ** 28 }
 		}) } || undefined },
@@ -36,7 +37,7 @@ function browser({ webgpu = true, webgl2 = true, failedGeneration = [], isolated
 			return { getExtension() { return null; } };
 		},
 		createWebGLTextModel() {},
-		transformerModelAssets: {
+		mockModelAssets: {
 			runtime: { path: "/runtime/webgpu" }, cpuRuntime: [{ path: "/runtime/wasm" }, { path: "/runtime/factory" }],
 			missing: async () => [], loadModules: async () => ({ factory: file, transformers: file }),
 			read: async (_, manifest) => {
@@ -45,6 +46,8 @@ function browser({ webgpu = true, webgl2 = true, failedGeneration = [], isolated
 			}
 		}
 	});
+	vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs/js/transformer-model-assets.js"), "utf8"), context);
+	vm.runInContext("Object.assign(transformerModelAssets, mockModelAssets)", context);
 	vm.runInContext(source, context);
 	const send = extra => context.llmLocal.generate({
 		model, fallbackModel, messages: [{ role: "user", content: "Hello" }], ...extra
@@ -190,7 +193,7 @@ test("isolated WASM sessions use a thread pool and retry the selected build if i
 		const selected = "qwen3.5-0.8b-wasm";
 		assert.equal((await chat.send({ fallbackModel: selected })).model, selected);
 		assert.equal((await chat.send({ fallbackModel: selected })).model, selected);
-		assert.deepEqual(chat.threads, rejectThreadPool ? [0, 1] : [0]);
+		assert.deepEqual(chat.threads, rejectThreadPool ? [8, 1] : [8]);
 		assert.equal(Object.keys(chat.reads).length, 1);
 		chat.close();
 	}

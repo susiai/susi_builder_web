@@ -1208,11 +1208,8 @@ globalThis.llmLocal = (() => {
 			files: Object.fromEntries(manifest.slice(manifest.length - files.length).map(({ name }, index) => [name, files[index]])) };
 		const source = new Blob([webgl ? modelWebGLContext.toString() + "\n" + createWebGLTextModel.toString() + "\n" : "", `(${runWorker})(${createReply}, ${lfmToolFormat}, ${xmlToolFormat});`],
 			{ type: "text/javascript" });
-		const useWasmThreads = model.device === "wasm" && globalThis.crossOriginIsolated &&
-			typeof SharedArrayBuffer === "function" && navigator.hardwareConcurrency > 2;
-		// Zero lets ONNX Runtime size its CPU thread pool. If the pool cannot
-		// initialize, retry the same cached build in a fresh single-thread worker.
-		for (const wasmThreads of useWasmThreads ? [0, 1] : [1]) {
+		// Retry the same cached build in a fresh worker if the full CPU pool cannot start.
+		for (const wasmThreads of transformerModelAssets.wasmThreadCounts(model.device)) {
 			const url = URL.createObjectURL(source);
 			let session;
 			try {

@@ -105,5 +105,80 @@ const transformerModelAssets = (() => {
 		return moduleRequest;
 	}
 
-	return { runtime, cpuRuntime, read, missing, download, loadModules };
+	function speechAssets(files, device) {
+		return [...(device === "wasm" ? cpuRuntime : [runtime]), ...files];
+	}
+
+	async function missingSpeechAssets(vfs, files, device, allowSharedRuntime) {
+		const needed = await missing(vfs, speechAssets(files, device));
+		// Previously installed WASM speech models use the shared WebGPU runtime.
+		if (allowSharedRuntime && device === "wasm" && needed.some(file => cpuRuntime.includes(file)) &&
+			await stored(vfs, runtime)) return needed.filter(file => !cpuRuntime.includes(file));
+		return needed;
+	}
+
+	async function readSpeechRuntime(vfs, device) {
+		const runtimeFiles = device === "wasm" ? cpuRuntime : [runtime];
+		const [modules, [wasm, factory]] = await Promise.all([loadModules(), read(vfs, runtimeFiles)]);
+		if (device !== "wasm") return { modules, wasm };
+		if (wasm && factory) return { modules: { ...modules, factory: new Blob([factory], { type: "text/javascript" }) }, wasm };
+		const [shared] = await read(vfs, [runtime]);
+		return { modules, wasm: shared };
+	}
+
+	function wasmThreadCounts(device) {
+		if (device !== "wasm" || !globalThis.crossOriginIsolated || typeof SharedArrayBuffer !== "function") return [1];
+		const cores = navigator.hardwareConcurrency;
+		// ONNX Runtime's automatic setting caps the pool at four. The count includes the inference worker.
+		return Number.isSafeInteger(cores) && cores > 1 ? [cores, 1] : [1];
+	}
+
+	async function speechWorkerRequest(worker, data, signal, report, transfer = []) {
+		let abort;
+		try {
+			return await new Promise((resolve, reject) => {
+				signal.throwIfAborted();
+				abort = () => reject(signal.reason);
+				signal.addEventListener("abort", abort, { once: true });
+				worker.onerror = event => {
+					event.preventDefault();
+					reject(new Error(event.message || "The speech worker could not start."));
+				};
+				worker.onmessageerror = () => reject(new Error("Could not read the speech worker response."));
+				worker.onmessage = ({ data }) => {
+					if (data.error) reject(new Error(data.error));
+					else if (data.stage || data.progress) {
+						try { report(data); } catch (error) { reject(error); }
+					} else resolve(data);
+				};
+				worker.postMessage(data, transfer);
+			});
+		} finally {
+			signal.removeEventListener("abort", abort);
+			worker.onmessage = worker.onmessageerror = worker.onerror = null;
+		}
+	}
+
+	async function startSpeechWorker(runWorker, setup, signal, report) {
+		const url = URL.createObjectURL(new Blob([`(${runWorker})();`], { type: "text/javascript" }));
+		try {
+			for (const wasmThreads of wasmThreadCounts(setup.device)) {
+				signal.throwIfAborted();
+				const worker = new Worker(url);
+				try {
+					await speechWorkerRequest(worker, { ...setup, wasmThreads }, signal, report);
+					signal.throwIfAborted();
+					return worker;
+				} catch (error) {
+					worker.terminate();
+					signal.throwIfAborted();
+					if (wasmThreads === 1) throw error;
+					report({ stage: "Retrying speech model setup with one WASM thread…" });
+				}
+			}
+		} finally { URL.revokeObjectURL(url); }
+	}
+
+	return { runtime, cpuRuntime, read, missing, download, loadModules, wasmThreadCounts,
+		speechAssets, missingSpeechAssets, readSpeechRuntime, startSpeechWorker, speechWorkerRequest };
 })();

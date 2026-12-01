@@ -37,15 +37,16 @@ const tts = (() => {
 		name, size, digest, path: "/Models/Chatterbox/Multilingual/" + name,
 		url: `https://huggingface.co/${repositories[repo]}/${name}`
 	}));
-	const assets = [transformerModelAssets.runtime, ...manifest];
 	const defaultVoice = manifest.find(asset => asset.name === "voices/default.bin");
 	const inferenceFiles = manifest.filter(asset => asset !== defaultVoice);
 	let engine;
 
 	const validSettings = ({ language, device, voice = "default" }) => Object.hasOwn(languages, language) &&
 		["wasm", "webgpu"].includes(device) && Object.hasOwn(voices, voice);
-	const missingAssets = vfs => transformerModelAssets.missing(vfs, assets);
-	const download = (vfs, report, signal) => transformerModelAssets.download(vfs, assets, report, signal);
+	const missingAssets = (vfs, device, allowSharedRuntime = false) =>
+		transformerModelAssets.missingSpeechAssets(vfs, manifest, device, allowSharedRuntime);
+	const download = (vfs, report, signal, device) =>
+		transformerModelAssets.download(vfs, transformerModelAssets.speechAssets(manifest, device), report, signal);
 
 	function apiSettings(endpoint, model, voice) {
 		const url = new URL(endpoint.trim());
@@ -94,7 +95,7 @@ const tts = (() => {
 			if (readApiKey(api.endpoint)) return api;
 			return;
 		}
-		if (validSettings(settings) && !(await missingAssets(vfs)).length) {
+		if (validSettings(settings) && !(await missingAssets(vfs, settings.device, true)).length) {
 			const { language, device, voice = "default" } = settings;
 			return { provider: "browser", language, device, voice };
 		}
@@ -123,7 +124,7 @@ const tts = (() => {
 		const width = 1024, start = 6561, stop = 6562;
 		let sessions, tokenizer, voice, Tensor, penalty;
 
-		async function load({ device, modules, wasm, files }) {
+		async function load({ device, wasmThreads, modules, wasm, files }) {
 			const urls = [];
 			const urlFor = blob => {
 				const url = URL.createObjectURL(blob);
@@ -149,8 +150,11 @@ const tts = (() => {
 						return file instanceof Blob ? new Response(file) : new Response(null, { status: 404 });
 					}
 				});
+				// Keep the pthread entry point available for the lifetime of this worker.
+				const factoryUrl = URL.createObjectURL(modules.factory);
 				Object.assign(env.backends.onnx.wasm, {
-					numThreads: 1, proxy: false, wasmPaths: { mjs: urlFor(modules.factory) }, wasmBinary: await wasm.arrayBuffer()
+					numThreads: wasmThreads, initTimeout: wasmThreads > 1 ? 120000 : 0, proxy: false,
+					wasmPaths: { mjs: factoryUrl }, wasmBinary: await wasm.arrayBuffer()
 				});
 				tokenizer = await AutoTokenizer.from_pretrained("Chatterbox", { local_files_only: true });
 				env.fetch = async () => new Response(null, { status: 404 });
@@ -304,50 +308,28 @@ const tts = (() => {
 
 	function close() {
 		if (!engine) return;
-		const { worker, url, reject } = engine;
+		const { worker, controller } = engine;
 		engine = undefined;
+		controller.abort(stoppedError());
 		worker?.terminate();
-		if (url) URL.revokeObjectURL(url);
-		reject?.(stoppedError());
-	}
-
-	async function send(session, data, report) {
-		const { worker } = session;
-		try {
-			return await new Promise((resolve, reject) => {
-				session.reject = reject;
-				worker.onerror = event => reject(new Error(event.message || "The speech worker could not start."));
-				worker.onmessageerror = () => reject(new Error("Could not read the speech worker's response."));
-				worker.onmessage = ({ data: response }) => {
-					if (response.stage) report(response.stage);
-					else if (response.error) reject(new Error(response.error));
-					else resolve(response);
-				};
-				worker.postMessage(data);
-			});
-		} finally {
-			session.reject = undefined;
-			worker.onmessage = worker.onmessageerror = worker.onerror = null;
-		}
 	}
 
 	function prepareEngine(vfs, device) {
 		if (engine?.device === device) return engine;
 		close();
-		const session = engine = { device, stage: "Loading Chatterbox…", progress: new Set() };
+		const session = engine = { device, controller: new AbortController(), stage: "Loading Chatterbox…", progress: new Set() };
 		session.ready = (async () => {
-			const [modules, [wasm, ...files]] = await Promise.all([
-				transformerModelAssets.loadModules(), transformerModelAssets.read(vfs, [transformerModelAssets.runtime, ...inferenceFiles])
+			const [{ modules, wasm }, files] = await Promise.all([
+				transformerModelAssets.readSpeechRuntime(vfs, device), transformerModelAssets.read(vfs, inferenceFiles)
 			]);
 			if (engine !== session) throw stoppedError();
 			if (!wasm || files.some(file => !file)) throw new Error("Chatterbox files are missing. Download the model in Models.");
 			const modelFiles = Object.fromEntries(inferenceFiles.map(({ name }, index) => [name, files[index]]));
-			session.url = URL.createObjectURL(new Blob([`(${runWorker.toString()})();`], { type: "text/javascript" }));
-			session.worker = new Worker(session.url);
-			await send(session, { device, modules, wasm, files: modelFiles }, stage => {
-				session.stage = stage;
-				for (const report of session.progress) report(stage);
-			});
+			session.worker = await transformerModelAssets.startSpeechWorker(runWorker,
+				{ device, modules, wasm, files: modelFiles }, session.controller.signal, ({ stage }) => {
+					session.stage = stage;
+					for (const report of session.progress) report(stage);
+				});
 			session.stage = undefined;
 		})().catch(error => {
 			if (engine === session) close();
@@ -360,7 +342,9 @@ const tts = (() => {
 		signal.throwIfAborted();
 		const { device, language, voice = "default" } = settings;
 		if (!Object.hasOwn(voices, voice)) throw new Error("Unknown Chatterbox voice.");
+		if (engine?.busy) close();
 		const session = prepareEngine(vfs, device);
+		session.busy = true;
 		const abort = () => { if (engine === session) close(); };
 		signal.addEventListener("abort", abort, { once: true });
 		session.progress.add(report);
@@ -374,13 +358,15 @@ const tts = (() => {
 			signal.throwIfAborted();
 			if (engine !== session) throw stoppedError();
 			if (changeVoice && !voiceProfile) throw new Error("The Chatterbox voice is missing. Download the model in Models.");
-			const result = await send(session, { language, text, voiceProfile }, report);
+			const result = await transformerModelAssets.speechWorkerRequest(session.worker, { language, text, voiceProfile },
+				session.controller.signal, ({ stage }) => report(stage));
 			session.voice = voice;
 			return result;
 		} catch (error) {
 			if (engine === session) close();
 			throw error;
 		} finally {
+			session.busy = false;
 			session.progress.delete(report);
 			signal.removeEventListener("abort", abort);
 		}
@@ -522,6 +508,16 @@ const tts = (() => {
 			finished = new Promise(resolve => { source.onended = () => { source.disconnect(); resolve(); }; });
 			source.start(start);
 		}
+		async function waitForPlayback(part) {
+			signal.throwIfAborted();
+			let cancel;
+			try {
+				await Promise.race([part, new Promise((_, reject) => {
+					cancel = () => reject(signal.reason);
+					signal.addEventListener("abort", cancel, { once: true });
+				})]);
+			} finally { signal.removeEventListener("abort", cancel); }
+		}
 		try {
 			await context.resume();
 			for (const [index, part] of parts.entries()) {
@@ -531,24 +527,21 @@ const tts = (() => {
 				if (settings.provider === "api") {
 					report(generate);
 					await synthesizeApi(settings, part, signal, queue, reading);
+					await waitForPlayback(finished);
 				} else {
+					// Prepare one local part ahead while the previous audio plays.
+					const previous = finished;
 					const { audio, rate } = await synthesizeLocal(vfs, settings, part, signal, label => {
 						report(label === "Synthesizing speech…" ? generate : label);
 					});
 					if (!audio?.length) throw new Error("Chatterbox did not generate audio for this reply.");
 					queue(audio, rate);
+					if (previous) await waitForPlayback(previous);
 					reading();
 				}
 				signal.throwIfAborted();
-				// Closing the context stops queued audio. Release the wait immediately on cancellation.
-				let cancel;
-				try {
-					await Promise.race([finished, new Promise((_, reject) => {
-						cancel = () => reject(signal.reason);
-						signal.addEventListener("abort", cancel, { once: true });
-					})]);
-				} finally { signal.removeEventListener("abort", cancel); }
 			}
+			if (settings.provider !== "api") await waitForPlayback(finished);
 		} finally {
 			signal.removeEventListener("abort", stop);
 			if (context.state !== "closed") await stop();

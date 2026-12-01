@@ -2,7 +2,6 @@
 
 const stt = (() => {
 	const root = "/Models/Whisper/";
-	const { runtime } = transformerModelAssets;
 	const configFiles = ["config.json", "generation_config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json"];
 	const models = [
 		{
@@ -121,19 +120,19 @@ const stt = (() => {
 	function assets(model) {
 		const suffix = model.dtype === "q4" ? "q4" : "quantized";
 		const files = [...configFiles, `onnx/encoder_model_${suffix}.onnx`, `onnx/decoder_model_merged_${suffix}.onnx`];
-		return [runtime, ...files.map((name, index) => ({
+		return files.map((name, index) => ({
 			name, path: `${root}${model.id}/${model.revision}/${name}`,
 			url: `https://huggingface.co/Xenova/${model.id}/resolve/${model.revision}/${name}`,
 			size: model.sizes[index], digest: model.digests[index - configFiles.length]
-		}))];
+		}));
 	}
 
-	function missingAssets(vfs, model) {
-		return transformerModelAssets.missing(vfs, assets(model));
+	function missingAssets(vfs, model, device, allowSharedRuntime = false) {
+		return transformerModelAssets.missingSpeechAssets(vfs, assets(model), device, allowSharedRuntime);
 	}
 
-	function download(vfs, model, report, signal) {
-		return transformerModelAssets.download(vfs, assets(model), report, signal);
+	function download(vfs, model, report, signal, device) {
+		return transformerModelAssets.download(vfs, transformerModelAssets.speechAssets(assets(model), device), report, signal);
 	}
 
 	async function activeSettings(vfs) {
@@ -148,7 +147,7 @@ const stt = (() => {
 		const model = models.find(item => item.id === settings.model);
 		if (!model || !["wasm", "webgpu"].includes(settings.device)) return;
 		if (model.webgpuOnly && (settings.device !== "webgpu" || !navigator.gpu)) return;
-		if ((await missingAssets(vfs, model)).length) return;
+		if ((await missingAssets(vfs, model, settings.device, true)).length) return;
 		return { provider: "browser", model, device: settings.device, language: model.englishOnly ? "en" :
 			languages.has(settings.language) ? settings.language : "auto" };
 	}
@@ -156,15 +155,40 @@ const stt = (() => {
 	// A classic Blob worker can start from a file:// page, then import the bundled modules inside the worker.
 	function runWorker() {
 		let transcriber;
+		function enableLanguageDetection(model) {
+			const generation = model.generation_config;
+			const languages = new Map(Object.entries(generation.lang_to_id).map(([token, id]) => [id, token.slice(2, -2)]));
+			const suppress = Array.from({ length: model.config.vocab_size }, (_, id) => id).filter(id => !languages.has(id));
+			const generate = model.generate.bind(model);
+			// Transformers.js 4.3.2 accepts precomputed encoder outputs in generate()
+			// when the model includes them in its list of forwarded inputs.
+			model.forward_params.push("encoder_outputs");
+			model.generate = async ({ detection, ...options }) => {
+				if (!detection) return generate(options);
+				if (detection.language) return generate({ ...options, language: detection.language, task: "transcribe" });
+				self.postMessage({ stage: "Detecting speech language…" });
+				const encoded = await model._encode_input("model", { input_features: options.inputs }, "last_hidden_state");
+				try {
+					const tokens = await generate({ inputs: options.inputs, encoder_outputs: encoded,
+						decoder_input_ids: [generation.decoder_start_token_id], max_new_tokens: 1, do_sample: false,
+						return_timestamps: false, suppress_tokens: suppress });
+					detection.language = languages.get(Number(tokens.data.at(-1)));
+					tokens.dispose();
+					if (!detection.language) throw new Error("Whisper could not detect the speech language.");
+					return await generate({ ...options, encoder_outputs: encoded, language: detection.language, task: "transcribe" });
+				} finally { encoded.dispose(); }
+			};
+		}
+
 		self.onmessage = async ({ data }) => {
-			const { sampleRate, audio, device, dtype, modelId, modules, files, wasm } = data;
-			let { language } = data;
+			const { sampleRate, audio, language, device, dtype, modelId, modules, files, wasm, wasmThreads } = data;
 			try {
-				if (!transcriber) {
+				if (modules) {
 					if (device === "webgpu" && !await self.navigator.gpu?.requestAdapter()) {
 						throw new Error("WebGPU is unavailable. Select WASM in Models.");
 					}
 					const transformerUrl = URL.createObjectURL(modules.transformers);
+					// The worker owns the factory URL until termination so ORT can start more pthreads.
 					const factoryUrl = URL.createObjectURL(modules.factory);
 					try {
 						const { env, pipeline } = await import(transformerUrl);
@@ -180,41 +204,29 @@ const stt = (() => {
 							}
 						});
 						Object.assign(env.backends.onnx.wasm, {
-							numThreads: 1, proxy: false, wasmPaths: { mjs: factoryUrl }, wasmBinary: await wasm.arrayBuffer()
+							numThreads: wasmThreads, initTimeout: wasmThreads > 1 ? 120000 : 0, proxy: false,
+							wasmPaths: { mjs: factoryUrl }, wasmBinary: await wasm.arrayBuffer()
 						});
 						transcriber = await pipeline("automatic-speech-recognition", modelId, {
 							device, dtype, local_files_only: true
 						});
+						if (transcriber.model.generation_config?.is_multilingual) enableLanguageDetection(transcriber.model);
 						env.fetch = async () => new Response(null, { status: 404 });
 					} finally {
 						URL.revokeObjectURL(transformerUrl);
-						URL.revokeObjectURL(factoryUrl);
 					}
+					self.postMessage({ ready: true });
+					return;
 				}
 				const windowSeconds = 30, strideSeconds = 5;
-				const model = transcriber.model;
-				const generation = model.generation_config;
-				if (generation?.is_multilingual && !language) {
-					self.postMessage({ stage: "Detecting speech language…" });
-					// Whisper predicts a language token after its start token. Restrict this step to language tokens.
-					const languages = new Map(Object.entries(generation.lang_to_id).map(([token, id]) => [id, token.slice(2, -2)]));
-					const suppress = Array.from({ length: model.config.vocab_size }, (_, id) => id)
-						.filter(id => !languages.has(id));
-					const { input_features } = await transcriber.processor(audio.subarray(0, sampleRate * windowSeconds));
-					const tokens = await model.generate({
-						inputs: input_features, decoder_input_ids: [generation.decoder_start_token_id],
-						max_new_tokens: 1, do_sample: false, return_timestamps: false, suppress_tokens: suppress
-					});
-					language = languages.get(Number(tokens.tolist()[0].at(-1)));
-					if (!language) throw new Error("Whisper could not detect the speech language.");
-				}
 				const length = audio.length / sampleRate;
 				const total = Math.max(1, 1 + Math.ceil((length - windowSeconds) / (windowSeconds - 2 * strideSeconds)));
 				let completed = 0;
 				self.postMessage({ progress: { completed, total } });
 				const result = await transcriber(audio, {
 					chunk_length_s: windowSeconds, stride_length_s: strideSeconds,
-					...(language ? { language, task: "transcribe" } : {}),
+					...(language ? { language, task: "transcribe" } :
+						transcriber.model.generation_config?.is_multilingual ? { detection: {} } : {}),
 					streamer: {
 						put() {},
 						end() { self.postMessage({ progress: { completed: ++completed, total } }); }
@@ -229,11 +241,10 @@ const stt = (() => {
 
 	function close() {
 		if (!engine) return;
-		const { worker, url, reject } = engine;
+		const { worker, controller } = engine;
 		engine = undefined;
-		worker.terminate();
-		URL.revokeObjectURL(url);
-		reject?.(new DOMException("Transcription stopped.", "AbortError"));
+		controller.abort(new DOMException("Transcription stopped.", "AbortError"));
+		worker?.terminate();
 	}
 
 	async function decodeAudio(file, report, signal) {
@@ -335,41 +346,32 @@ const stt = (() => {
 		if (model.webgpuOnly && device !== "webgpu") throw new Error(`${model.label} requires WebGPU.`);
 		const samples = await decodeAudio(file, report, signal);
 		const key = `${model.id}:${device}`;
-		let setup = {};
-		if (engine?.key !== key) {
-			close();
-			report(`Loading ${model.label} with ${device.toUpperCase()}…`);
-			const files = assets(model);
-			const [modules, blobs] = await Promise.all([
-				transformerModelAssets.loadModules(), transformerModelAssets.read(vfs, files)
-			]);
-			signal.throwIfAborted();
-			if (blobs.some(blob => !blob)) throw new Error("Whisper files are missing. Download the model again in Models.");
-			const [wasm, ...weights] = blobs;
-			setup = { modules, wasm, files: Object.fromEntries(files.slice(1).map(({ name }, index) => [name, weights[index]])) };
-			const url = URL.createObjectURL(new Blob([`(${runWorker.toString()})();`], { type: "text/javascript" }));
-			try { engine = { key, url, worker: new Worker(url) }; }
-			catch (error) { URL.revokeObjectURL(url); throw error; }
+		if (engine && (engine.key !== key || engine.busy)) close();
+		const session = engine ??= { key, controller: new AbortController() };
+		const request = AbortSignal.any([signal, session.controller.signal]);
+		session.busy = true;
+		function reportProgress({ stage, progress }) {
+			if (stage) report(stage);
+			else {
+				const { completed, total } = progress;
+				report(`Transcribing ${completed} of ${total} audio segments…`, completed, total);
+			}
 		}
-		const session = engine;
 		try {
-			const text = await new Promise((resolve, reject) => {
-				session.reject = reject;
-				session.worker.onerror = event => reject(new Error(event.message || "The transcription worker could not start."));
-				session.worker.onmessageerror = () => reject(new Error("The transcription result could not be read."));
-				session.worker.onmessage = ({ data }) => {
-					if (data.progress) {
-						const { completed, total } = data.progress;
-						report(`Transcribing ${completed} of ${total} audio segments…`, completed, total);
-					} else if (data.stage) report(data.stage);
-					else if (data.error) reject(new Error(data.error));
-					else resolve(data.text);
-				};
-				signal.addEventListener("abort", close, { once: true });
-				session.worker.postMessage({ sampleRate, audio: samples, device, modelId: `Xenova/${model.id}`,
-					dtype: model.dtype ?? "q8", language: !model.englishOnly && languages.has(language) ? language : undefined,
-					...setup }, [samples.buffer]);
-			});
+			if (!session.worker) {
+				report(`Loading ${model.label} with ${device.toUpperCase()}…`);
+				const files = assets(model);
+				const [{ modules, wasm }, weights] = await Promise.all([
+					transformerModelAssets.readSpeechRuntime(vfs, device), transformerModelAssets.read(vfs, files)
+				]);
+				request.throwIfAborted();
+				if (!wasm || weights.some(blob => !blob)) throw new Error("Whisper files are missing. Download the model again in Models.");
+				const setup = { modules, wasm, device, modelId: `Xenova/${model.id}`, dtype: model.dtype ?? "q8",
+					files: Object.fromEntries(files.map(({ name }, index) => [name, weights[index]])) };
+				session.worker = await transformerModelAssets.startSpeechWorker(runWorker, setup, request, reportProgress);
+			}
+			const { text } = await transformerModelAssets.speechWorkerRequest(session.worker, { sampleRate, audio: samples,
+				language: !model.englishOnly && languages.has(language) ? language : undefined }, request, reportProgress, [samples.buffer]);
 			if (!text) throw new Error("No speech was recognized.");
 			return text;
 		} catch (error) {
@@ -377,9 +379,7 @@ const stt = (() => {
 			if (error?.name === "AbortError" || error?.name === "TimeoutError") throw error;
 			throw new Error(`${model.label} (${device.toUpperCase()}) · ${error?.message || String(error)}`, { cause: error });
 		} finally {
-			session.reject = undefined;
-			session.worker.onmessage = session.worker.onmessageerror = session.worker.onerror = null;
-			signal.removeEventListener("abort", close);
+			session.busy = false;
 		}
 	}
 
@@ -612,7 +612,8 @@ const stt = (() => {
 		}
 	}
 
-	const modelPaths = new Set(models.flatMap(model => assets(model).map(asset => asset.path.slice(1))));
+	const modelPaths = new Set([transformerModelAssets.runtime, ...transformerModelAssets.cpuRuntime, ...models.flatMap(assets)]
+		.map(asset => asset.path.slice(1)));
 	return { models, modelPaths, languages, missingAssets, activeSettings, download, transcribe, close, audioMimeType,
 		apiDefaults, readApiKey, saveApiSettings, clearApiKey,
 		createDictation: createSpeechDictation, transcribeWithProgress,

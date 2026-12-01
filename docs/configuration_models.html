@@ -281,7 +281,7 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 										<div class="info-panel" id="browser-model-guide" popover="hint" role="region" aria-labelledby="browser-model-guide-title">
 											<strong id="browser-model-guide-title">Choose a browser model</strong>
 											<p>Chat tries <b>Primary · WebGPU</b> first, then <b>Second · WebGL2</b>. Both default to <b>LFM3 1.7B</b> on phones and desktops. If WebGL2 replies are slow, try <b>LFM2.5 350M</b>, the smallest model. You can also choose <b>Qwen3.5 0.8B</b> or <b>Llama 3.2 1B Instruct</b>. All four WebGL2 models process prompts and generate replies on your GPU. WebGL2 reuses files downloaded for WebGPU. If both GPU options fail, Chat uses your selected <b>WASM</b> model on the CPU.</p>
-											<p>For faster follow-ups with WebGPU or WASM, keep the chat tab open. Chat can reuse the part of your prompt it has already processed, including images on vision models. Editing earlier text or replacing an image can make Chat read the prompt again. WASM also uses multiple CPU threads when the browser allows shared memory on this page.</p>
+											<p>For faster follow-ups with WebGPU or WASM, keep the chat tab open. Chat can reuse the part of your prompt it has already processed, including images on vision models. Editing earlier text or replacing an image can make Chat read the prompt again. On a cross-origin isolated page with shared memory, WASM requests one thread per logical processor reported by the browser.</p>
 											<p>Selecting a model saves your choice for that backend. Use <b>Run test</b> to check that it replies.</p>
 										</div>
 										<p id="browser-model-help">Run local AI models in your browser with WebGPU, WebGL2, or WASM.
@@ -405,6 +405,8 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 								</div>
 							</div>
 							<p id="speech-model-info"></p>
+							<p>For a new setup, <b>Run on</b> selects WebGPU if the browser can open a GPU device, or WASM otherwise. Whisper Medium requires WebGPU.</p>
+							<p>Choose the spoken language if you know it. With Auto-detect, Whisper uses the first audio segment to identify the language. On a cross-origin isolated page with shared memory, WASM transcription requests all available CPU threads. Opening Builder from disk uses one thread.</p>
 						</fieldset>
 						<fieldset id="speech-api-settings" hidden disabled>
 							<legend>Transcription API</legend>
@@ -469,6 +471,8 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 								</div>
 							</div>
 							<p id="speech-output-info"></p>
+							<p>For a new setup, <b>Run speech output on</b> selects WebGPU if the browser can open a GPU device, or WASM otherwise.</p>
+							<p>Chatterbox prepares the next part of a reply while the current part plays. On a cross-origin isolated page with shared memory, WASM speech output requests all available CPU threads. Opening Builder from disk uses one thread.</p>
 						</fieldset>
 						<fieldset id="speech-output-api-settings" hidden disabled>
 							<legend>Realtime API</legend>
