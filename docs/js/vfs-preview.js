@@ -450,7 +450,7 @@ function startVfsPreview(id, origin, policy, observe) {
 }
 
 function createVfsPreview(frame, snapshot, {
-	onNavigate = () => {}, onError = () => {}, onDiagnostic = () => {}, allowRemoteResources = false, projectFiles, projectWorkspace, localModel, observe, onObservation
+	onNavigate = () => {}, onError = () => {}, onDiagnostic = () => {}, allowRemoteResources = false, projectFiles, projectWorkspace, localModel, observe, onObservation, onProjectFile
 } = {}) {
 	let current;
 	let pending;
@@ -494,6 +494,10 @@ function createVfsPreview(frame, snapshot, {
 						if (data.method === "read") file = await projectFiles?.readFile(data.path);
 						else if (data.method === "write") file = await projectFiles?.writeFile(data.path, data.value, data.previous, operation);
 						else throw new Error("Unknown project file operation.");
+						if (file && onProjectFile && !operation.aborted) {
+							try { await onProjectFile(data.method, data.path, file); }
+							catch (error) { console.warn("Could not track preview file:", error); }
+						}
 					}
 					if (!operation.aborted) connection.postMessage({ id: data.id, file });
 				} catch (error) {

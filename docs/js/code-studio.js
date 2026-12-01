@@ -502,6 +502,7 @@ async function mountStudio(workspace) {
 	async function undoChatEdit() {
 		const file = active, undo = lastEdit;
 		if (!undo || undo.path !== file?.path || chatRun || chatUnavailable()) return;
+		const attempt = globalThis.questJournal?.captureAttempt();
 		const controller = chatRun = new AbortController();
 		openRequest++;
 		lockForChat(true);
@@ -523,7 +524,7 @@ async function mountStudio(workspace) {
 			updateDirty(file);
 			rememberEdit(undefined);
 			showMessage("Last AI edit undone.");
-			globalThis.questJournal?.signal?.("undone", { file: file.path });
+			void globalThis.questJournal?.reportAttempt(attempt, "undone", { file: file.path });
 		} catch (error) {
 			showMessage(error?.message || "Unable to undo the last AI edit.", true);
 		} finally {
@@ -539,6 +540,7 @@ async function mountStudio(workspace) {
 		event.preventDefault();
 		if (chatRun || chatForm.hidden || chatUnavailable() || !chatPrompt.value.trim()) return;
 		const file = active;
+		const attempt = globalThis.questJournal?.captureAttempt();
 		const instruction = chatPrompt.value.trim();
 		const selection = selectedPassage(file);
 		const controller = chatRun = new AbortController();
@@ -591,7 +593,7 @@ async function mountStudio(workspace) {
 					throw error;
 				}
 				finally { pendingWrites.delete(write); }
-				await globalThis.questJournal?.signal?.("edited", { file: file.path, selected: Boolean(selection) });
+				await globalThis.questJournal?.reportAttempt(attempt, "edited", { file: file.path, selected: Boolean(selection) });
 			}
 			const after = committed ?? before;
 			const ranges = StudioFileChat.addedRanges(before, after);
@@ -831,6 +833,7 @@ async function mountStudio(workspace) {
 	async function saveFile(file) {
 		if (chatRun || !file?.dirty || file.saving || isBusy(file.path)) return;
 		const value = file.session.getValue();
+		const attempt = globalThis.questJournal?.captureAttempt();
 		file.saving = true;
 		file.close.disabled = true;
 		if (active === file) {
@@ -844,6 +847,7 @@ async function mountStudio(workspace) {
 			file.source = await write;
 			file.savedValue = value;
 			file.error = "";
+			void globalThis.questJournal?.reportAttempt(attempt, "studio-saved", { file: file.path, value });
 			if (lastEdit?.path === file.path) rememberEdit(undefined);
 		} catch (error) {
 			file.error = error?.message || "Unable to save the file.";

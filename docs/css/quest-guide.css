@@ -120,3 +120,5 @@
 @media (prefers-reduced-motion: reduce) {
 	.quest-award, .quest-award-card, .quest-award-crest::before, .quest-award-crest::after { animation: none; }
 }
+
+.quest-guide .qg-command { display: block; overflow-wrap: anywhere; user-select: all; }

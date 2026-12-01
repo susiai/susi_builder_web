@@ -92,12 +92,13 @@
 			download.append(icon);
 			download.addEventListener("click", async () => {
 				if (download.getAttribute("aria-disabled") === "true") return;
+				const attempt = globalThis.questJournal?.captureAttempt();
 				download.setAttribute("aria-disabled", "true");
 				download.title = "Preparing ZIP…";
 				try {
 					const { name, blob } = await vfs.archive.exportFolder(project);
 					downloadVfsBlob(blob, name);
-					globalThis.questJournal?.signal?.("exported", { project });
+					void globalThis.questJournal?.reportAttempt(attempt, "exported", { project });
 				} catch (error) {
 					notice(`Could not download ${project} as ZIP. ${error?.message || error}`, true);
 				} finally {

@@ -65,6 +65,12 @@
             await susiLinuxClient.shell(workspace, terminal.cols, terminal.rows, {
                 signal, status, onOpen({ output, kernelRelease, notice }, send) {
                     active.send = send;
+                    active.lines = terminal.onLineFeed(() => {
+                        if (globalThis.questJournal?.state.active !== "worlds") return;
+                        const buffer = terminal.buffer.active;
+                        const line = buffer.getLine(buffer.baseY + buffer.cursorY - 1);
+                        globalThis.questJournal.terminalLine?.(line?.translateToString(true));
+                    });
                     const linux = kernelRelease ? "Linux " + kernelRelease : "Linux";
                     status([linux + " is running", "SUSI workspace mounted at ~/susi", notice].filter(Boolean).join(" · "));
                     updateControls();
@@ -86,6 +92,7 @@
             if (!leaving && !maintenance && !workspace.wasReset) status(error.message || String(error));
         } finally {
             await active.output;
+            active.lines?.dispose();
             active.controller.abort();
             await active.history?.close();
             session = undefined;

@@ -1,12 +1,12 @@
 "use strict";
 
 // Only build_linux.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
-const shellCache = "susi-linux-page-v9";
+const shellCache = "susi-linux-page-v10";
 const shell = new Set([
     "build_linux.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
     "fonts/geist-latin.woff2", "fonts/barlow-condensed-800.woff2", "fonts/barlow-condensed-800-italic.woff2",
     "js/vendor/xterm-6.0.0.css", "js/vendor/xterm-6.0.0.js", "js/vendor/xterm-addon-fit-0.11.0.js",
-    "js/quest-journal.js", "js/script-loader.js",
+    "js/quest-journal.js", "js/quests.js", "css/quest-guide.css", "assets/quest-firefly.webp", "js/script-loader.js",
     "js/context-help.js", "js/vendor/interestfor-1.0.14.min.js",
     "js/vfs.js", "js/console-chat.js", "js/console-terminal.js", "js/linux.js", "js/linux-runtime.js", "js/linux-scrollback.js",
     "js/linux-client.js", "js/linux-host.js", "js/linux-worker.js", "js/vfs-projects.js", "js/susi-unkernel-fs.js", "js/navigation-frame.js", "navigation.html", "js/navigation.js",
@@ -27,6 +27,8 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
     await caches.delete("susi-linux-page-v5");
     await caches.delete("susi-linux-page-v6");
     await caches.delete("susi-linux-page-v7");
+    await caches.delete("susi-linux-page-v8");
+    await caches.delete("susi-linux-page-v9");
     await self.clients.claim();
 })()));
 self.addEventListener("fetch", event => {

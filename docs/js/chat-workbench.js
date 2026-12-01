@@ -108,7 +108,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			const vfs = await window.vfsReady;
 			const saved = await new WorkspaceConfigStore(vfs).read();
 			const prompts = systemPromptSettings.resolve(saved);
-			await notebookEntry.open(vfs, workspace.notebookContext(snapshot, prompts, saved), snapshot.config);
+			await notebookEntry.open(vfs, workspace.notebookContext(snapshot, prompts, saved), snapshot.config, timeline ? snapshot.project : undefined);
 		} catch (error) {
 			setStatus("Could not open Interaction Notebook. " + (error.message || error), true);
 		} finally {
@@ -1519,6 +1519,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	}
 
 	async function startReply(turn, view) {
+		const questAttempt = globalThis.questJournal?.captureAttempt();
 		const key = historyKey();
 		const config = currentConfig;
 		const project = activeProject;
@@ -1576,9 +1577,15 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					reply.update(draft);
 				},
 				onRestart: reply.restart,
-				onMessage(message, results) {
+				async onMessage(message, results) {
 					reply.finish(message.content || "");
-					results.forEach((result, index) => appendToolResult(view.replies, message.tool_calls[index], result));
+					for (const [index, result] of results.entries()) {
+						const call = message.tool_calls[index];
+						if (["search_manual", "search_notebook"].includes(call.function.name)) {
+							await globalThis.questJournal?.reportAttempt(questAttempt, "library-result", { tool: call.function.name, result: result.content, project });
+						}
+						appendToolResult(view.replies, call, result);
+					}
 				},
 				onInterrupted: reply.finish,
 				onSettled() {
@@ -1588,6 +1595,9 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					followLatest();
 				}
 			});
+			if (timeline && completed && !session.history.unsaved) {
+				await globalThis.questJournal?.reportAttempt(questAttempt, "decision", { chat: project });
+			}
 			if (timeline && completed && !session.history.unsaved && turn === session.turns[0]) {
 				void workspace.generateTitle(key, turn, config).then(title => {
 					if (title && pageActive) {

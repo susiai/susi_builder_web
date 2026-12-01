@@ -8,9 +8,10 @@
 	const $ = selector => document.querySelector(selector);
 	const headline = "Everyone can make something.";
 	const skill = "/Library/Skills/accessibility-review.md";
+	const viewChapter = "/Library/Manual/10-reference/02-view.md";
 	const skillSwitch = `input[data-library-file="${skill}"]`;
 	const pages = { template: "Create App", configuration_models: "Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
-		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codestudio: "Code Studio", configuration_workspace: "Workspace" };
+		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codingagent: "Coding Agent", build_codestudio: "Code Studio", build_linux: "Linux Terminal", configuration_workspace: "Workspace" };
 
 	function step(page, event, target, text, extra = {}) { return { page, event, target, text, ...extra }; }
 	const chooseApp = step("apps", "project", "#project-list", "Choose an existing app below, or create a fresh practice app for this run.");
@@ -20,49 +21,74 @@
 			step("template", "landing", "#template-name", "Enter Maker Night as the app name, or choose your own name. Under Give it a purpose, choose Landing page."),
 			step("template", "design", "#template-designs", "Pick a design for the landing page. Select its swatch to see it in the live preview."),
 			step("template", "phone", "#template-phone", "Choose Phone view in the live preview to see how your design fits a narrow screen."),
-			step("template", "created", "#template-create", "Choose Create App to save your app in the workspace."), viewApp
+			step("template", "created", "#template-create", "Choose Create App to save your landing page in the workspace.", { purpose: "landing" }), viewApp
+		]},
+		manual: { title: "Ask the Manual", medal: "Wayfinder", steps: [
+			step("chat", "manual-search", "#chat-input", "Ask Chat where to see a saved change. On your first visit, wait for the model to be ready, then use the quest prompt.", { prompt: () => "Search the Builder Manual for ‘View and saved app preview’. Where can I see the changes Coding Agent makes to my app?" }),
+			step("library_editor", "open-source", "#studio-editor", "Expand Manual search in the reply and open “View and saved app preview”. Find out how to see an edit after it is saved.", { file: viewChapter }),
+			step("apps", "manual-view", '#project-list a[data-action="play"]', "In Apps, choose View on a saved app. Its preview opens in a new tab. After a later edit, reload that tab to see the change.")
+		]},
+		remember: { title: "Remember Why", medal: "Memory Keeper", steps: [
+			step("chat", "empty-chat", "#chat-project-new", "Choose New chat in the Timeline to give this decision its own conversation. An empty chat is ready to use."),
+			step("chat", "decision", "#chat-input", "Tell Chat why visitors need written directions when they are offline, then wait for its reply.", { prompt: () => "For Maker Night we chose written directions because visitors may arrive offline. What should our venue page include?" }),
+			step("chat", "notebook-saved", "#chat-create-notebook", "In the same conversation, choose Create Notebook Entry. Wait in Interaction Notebook while the entry is written and named."),
+			step("library_editor", "studio-saved", "#studio-editor", "Choose Edit in Library Editor. Add “Use the north entrance.” below the title and save the file. Leave its Library checkbox checked."),
+			step("build_codingagent", "empty-agent", "#chat-project-new", "Select a project with an empty conversation, or choose New project to create a practice project for the lookup.", { profile: "chat" }),
+			step("build_codingagent", "notebook-search", "#chat-input", "Ask Coding Agent to search your Notebook for the decision. Expand the result to check the directions and the entrance.", { profile: "chat", prompt: run => "Search my Interaction Notebook for “" + run.file.split("/").pop().replace(/\.md$/i, "") + "”. Why did we choose written directions for Maker Night, and which entrance should visitors use?" }),
+			step("library_editor", "open-source", "#studio-editor", "Open your entry from the Notebook search result. Compare the returned passage with your saved decision and entrance.")
 		]},
 		say: { title: "Say It, Build It", medal: "Wordsmith", steps: [
 			chooseApp,
 			step("configuration_models", "browser-model", "#chat-provider-options", "Choose Browser model and Save settings. The first chat may need time to download the model."),
-			step("chat", "headline", "#chat-input", run => 'Choose the Builder profile. Ask Chat to set the main heading in index.html to “' + run.headline + '”. Send the request and wait for the edit.', { profile: "builder", prompt: run => 'Set the main heading (h1) in index.html to “' + run.headline + '”. Add the heading if needed.' }),
+			step("build_codingagent", "headline", "#chat-input", run => 'In Coding Agent, choose Builder and use the workspace default browser model. Ask it to set the main heading in index.html to “' + run.headline + '”. Send the request and wait for the edit.', { profile: "builder", prompt: run => 'Set the main heading (h1) in index.html to “' + run.headline + '”. Add the heading if needed.' }),
 			step("view", "headline-view", "#preview-frame", "Open View to reveal the new headline. If View was already open, reload it.")
 		]},
 		power: { title: "Power Up with Ollama", medal: "Local Legend", steps: [
 			step("configuration_models", "external", "#ollama-setup", "Open the Ollama setup instructions. Install Ollama, download a model with tool support, and allow browser connections. A compatible engine already running on your computer works too.", { confirm: "My local engine is ready" }),
-			step("configuration_models", "connected", "#chat-provider-options", "Choose API endpoint and select your inference engine. Ollama checks localhost on port 11434 by default. For another engine, enter its address and port to load its models."),
+			step("configuration_models", "connected", "#chat-provider-options", "Choose API endpoint and select your inference engine. Ollama checks localhost on port 11434 by default. Use Check connection or Refresh list if your engine is already selected."),
 			step("configuration_models", "tested", "#model-list", "Select a coding model from Available models, or enter its model ID. Choose Run test. Wait for its reply."),
 			step("configuration_models", "saved", "#save-chat-model", "Choose Save settings to use the tested model in Chat. If you select a different model, test it first.")
 		]},
 		operator: { title: "Give the Agent the Controls", medal: "Mission Control", steps: [
 			step("configuration_browser", "practice", "#browser-practice-start", "Choose Open practice tab. Keep Browser Connector open for approvals."),
 			step("browser-lab", "shared", "#lab-permission", "In the practice tab, choose Read and request actions, then Share with SUSI Builder."),
-			step("chat", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask Builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
-			step("configuration_browser", "approved", "#browser-pending", "Return to the original Browser Connector tab. Review the Mark complete request and choose Approve once. The practice tab will mark the item complete. If the request expires or you deny it, ask Chat to try again.")
+			step("build_codingagent", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask Builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
+			step("configuration_browser", "approved", "#browser-pending", "Return to the original Browser Connector tab. Review the Mark complete request and choose Approve once. The practice tab will mark the item complete. If the request expires or you deny it, ask Coding Agent to try again.")
 		]},
 		ship: { title: "Ship It", medal: "Launch Captain", steps: [
 			chooseApp, step("apps", "exported", ".app-download", "Choose Download as ZIP on your selected app’s card."),
 			step("apps", "external", null, "Unzip the downloaded app on your computer. Open its index.html in a fresh browser tab, then return here.", { confirm: "I opened my exported app" })
 		]},
 		arcade: { title: "One-Room Arcade", medal: "Crystal Scout", steps: [
-			step("template", "created", "#template-purpose", "Choose the 2D game template, keep its playfield, name your game, and choose Create App.", { purpose: "game" }), viewApp,
+			step("template", "created", "#template-purpose", "Open a saved game below, or create a 2D game with a playfield and a reachable crystal.", { purpose: "game", reuse: true }), viewApp,
 			step("view", "crystal", "#preview-frame", "Focus the game board and use the arrow keys, WASD, or the on-screen pad to collect a crystal.")
 		]},
 		crew: { title: "Teach the Crew", medal: "Guild Mentor", steps: [
 			step("library_editor", "skill-preview", "#studio-explorer", "Open accessibility-review.md under Skills. If it is missing, choose Add default skills in Skill Creator."),
-			step("library_editor", "skill-enabled", skillSwitch, "Open Explorer if needed, then check the box beside accessibility-review.md so Chat can find this skill."),
-			step("chat", "reviewed", "#chat-input", "Select a project and the Planner profile. Ask Planner to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "planner", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
+			step("library_editor", "skill-enabled", skillSwitch, "Open Explorer if needed, then check the box beside accessibility-review.md so Planner can find this skill."),
+			step("build_codingagent", "reviewed", "#chat-input", "Select a project and the Planner profile. Ask Planner to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "planner", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
 		]},
 		undo: { title: "The Undo Button", medal: "Time Tinkerer", steps: [
 			chooseApp, step("build_codestudio", "selected", "#studio-editor", "Select a passage of text in the saved index.html, then open File chat. Look for Selection included."),
 			step("build_codestudio", "edited", "#studio-chat-prompt", "In File chat, check that Selection included is visible. Ask it to shorten the passage, then review the saved edit.", { prompt: () => "Shorten this passage while keeping its meaning." }),
-			step("build_codestudio", "undone", "#studio-chat-undo", "Choose Undo AI edit to restore the passage you started with.")
+			step("build_codestudio", "undone", "#studio-chat-undo", "If File chat shows a reply, choose Continue to editor. Then choose Undo AI edit to restore the passage.")
 		]},
 		data: { title: "Data Detective", medal: "Signal Sleuth", steps: [
-			step("template", "created", "#template-purpose", "Choose Dashboard with its sample chart and table. Name the dashboard and choose Create App.", { purpose: "dashboard" }), viewApp,
+			step("template", "created", "#template-purpose", "Open a saved dashboard below, or create a Dashboard with the sample weekly chart and Community visitor table.", { purpose: "dashboard", reuse: true }), viewApp,
 			step("view", "chart-answer", "#preview-frame", "Read the chart A signal over time. Which day has the highest value for This week?", { answers: ["Day 4","Day 6","Day 7"], correct: "Day 7" }),
 			step("view", "filtered", "#preview-frame", "Scroll inside the preview to The details. Type Community into Filter entries to isolate that channel."),
 			step("view", "table-answer", "#preview-frame", "How many visitors came from Community? Read the Visitors column.", { answers: ["1,610","2,410","4,820"], correct: "2,410" })
+		]},
+		worlds: { title: "A File in Two Worlds", medal: "Shell Traveler", steps: [
+			step("build_linux", "shell-file", "#console-output", "At the Bash prompt, run this command to create your practice file. Then choose Check shared file.", { command: run => "echo 'Hello from Debian' > ~/susi" + run.file }),
+			step("build_codestudio", "studio-saved", "#studio-editor", "Replace Hello from Debian with Hello from Studio on its own line. Save the file, then return to your Linux Terminal tab."),
+			step("build_linux", "shell-read", "#console-output", "Read the same file back in Bash. The extra echo finishes the line even if you saved it without a newline.", { command: run => "cat ~/susi" + run.file + "; echo" })
+		]},
+		card: { title: "Move One Card", medal: "Board Keeper", steps: [
+			step("template", "created", "#template-purpose", "Open a saved board below, or create a Kanban board with Backlog and Done columns.", { purpose: "kanban", reuse: true }),
+			step("view", "card-created", "#preview-frame", "In Backlog, choose Add card. Title it “Test the RSVP link”. Add two checklist items, such as “Open the form” and “Submit a test RSVP”, then save the card."),
+			step("view", "card-done", "#preview-frame", "Open your card and check both items. Choose Done under Move to column and save, or save the checks and drag the card into Done."),
+			step("view", "card-reopened", "#preview-frame", "Reopen the board to see your card and its completed checklist in Done.")
 		]},
 		save: { title: "Save Point", medal: "Vault Keeper", steps: [
 			step("configuration_workspace", "backup", "#backup-export", "Choose Download workspace backup and keep the ZIP on your computer."),
@@ -71,18 +97,23 @@
 		]}
 	};
 	const rewards = {
-		maker: "Your landing page is open in View. Take it to Chat for the next build.",
+		maker: "Your landing page is saved and open in View.",
+		manual: "You followed the Builder Manual from a search result to a running preview of a saved app.",
+		remember: "Coding Agent retrieved the decision you saved in Chat, including your edit to the Notebook entry.",
 		say: "Your new headline is live in the preview. You just edited an app with the browser’s coding agent.",
 		power: "Your local model answered, and its settings are saved for your next chat.",
 		operator: "Your agent checked off mobile navigation with your approval.",
 		ship: "Your exported app runs on its own. That ZIP is yours to keep or share.",
 		arcade: "First crystal collected! Keep playing to find the rest and open the exit.",
-		crew: "Chat found your skill and used its instructions for a review.",
+		crew: "Planner found your skill and used its instructions for a review.",
 		undo: "The original passage is back. You can try another edit with confidence.",
 		data: "Case solved. Community brought in 2,410 visitors.",
+		worlds: "Bash printed the line you saved in Code Studio. Both tools used the same workspace file.",
+		card: "Your RSVP card and its completed checklist are still in Done on the reopened board.",
 		save: "You have a workspace backup, and Builder successfully read its contents."
 	};
-	const main = ["maker", "say", "power", "operator", "ship"];
+	const main = ["maker", "ship", "manual", "say", "remember", "operator", "power"];
+	const totalQuests = Object.keys(quests).length;
 	const runOf = state => state.runs[state.active];
 	const currentStep = state => quests[state.active]?.steps[runOf(state)?.step];
 	const textFor = (item, run) => typeof item.text === "function" ? item.text(run) : item.text;
@@ -114,20 +145,27 @@
 		const target = item.page;
 		const query = new URLSearchParams();
 		if (target === "view" && run.project) query.set("path", run.project);
-		if (target === "chat" && run.project) query.set("project", run.project);
-		if (target === "chat" && run.hub) query.set("browserSession", run.hub);
+		if (target === "build_codingagent" && run.project) query.set("project", run.project);
+		if (target === "build_codingagent" && run.hub) query.set("browserSession", run.hub);
 		if (item.profile) query.set("profile", item.profile);
-		if (target === "build_codestudio" && run.project) query.set("file", run.project + "index.html");
-		if (target === "library_editor") query.set("file", skill);
+		if (target === "build_codestudio") query.set("file", run.file || run.project + "index.html");
+		if (target === "library_editor") query.set("file", item.file || run.file || skill);
+		if (target === "chat" && run.chat) query.set("conversation", run.chat);
 		return target + ".html" + (query.size ? "?" + query : "");
 	}
 	function isHere(item, run) {
+		if (page === "library_notebook" && item.event === "notebook-saved" && $("#notebook-draft:not([hidden])")) return true;
+		if (item.event === "manual-view" && page === "view") {
+			return isVfsProjectIndex((params.get("path") || "").slice(1) + "index.html") && $("#preview-frame")?.hidden === false;
+		}
 		if (page !== item.page) return false;
+		if (page === "chat" && run.chat) return $("button[data-project-path][aria-current=true]")?.dataset.projectPath === run.chat;
+		if (page === "library_editor" && (item.file || run.file)) return $("#studio-path")?.textContent === (item.file || run.file).slice("/Library".length);
 		if (item.event === "approved") return $("#browser-chat")?.href && new URL($("#browser-chat").href).searchParams.get("browserSession") === run.hub;
 		if (page === "view") return params.get("path") === run.project;
-		if (page === "chat" && run.hub) return params.get("browserSession") === run.hub;
-		if (page === "chat" && run.project) return $("#chat-project-path")?.textContent === run.project;
-		if (page === "build_codestudio" && run.project) return $("#studio-path")?.textContent === run.project + "index.html";
+		if (page === "build_codingagent" && run.hub) return params.get("browserSession") === run.hub;
+		if (page === "build_codingagent" && run.project) return $("#chat-project-path")?.textContent === run.project;
+		if (page === "build_codestudio") return $("#studio-path")?.textContent === (run.file || run.project + "index.html");
 		return true;
 	}
 
@@ -159,7 +197,9 @@
 		return journal.change(state => {
 			const run = state.runs[id];
 			if (!run || fresh || run.step >= quests[id].steps.length) {
-				state.runs[id] = { attempt: crypto.getRandomValues(new Uint32Array(4)).join("-"), step: 0 };
+				const attempt = crypto.getRandomValues(new Uint32Array(4)).join("-");
+				state.runs[id] = { attempt, step: 0 };
+				if (id === "worlds") state.runs[id].file = "/two-worlds-" + attempt.split("-")[0] + ".txt";
 			}
 			state.active = id;
 			state.collapsed = false;
@@ -198,6 +238,18 @@
 	journal.signal = async (event, data = {}) => {
 		const state = journal.state, run = runOf(state), item = currentStep(state);
 		if (!item) return;
+		if (data.attempt !== undefined && data.attempt !== run.attempt) return;
+		if (event === "library-result") {
+			const tool = item.event === "manual-search" ? "search_manual" : item.event === "notebook-search" ? "search_notebook" : null;
+			if (!tool || data.tool !== tool || page !== item.page || (run.project && data.project !== run.project)) return;
+			const file = tool === "search_manual" ? viewChapter : run.file;
+			let matches;
+			try { matches = JSON.parse(data.result).matches; } catch { /* Tool errors can be plain text. */ }
+			if (!Array.isArray(matches) || !matches.some(match => match.path === file)) {
+				return hint("Try the quest prompt again. Check that the source file is enabled in Library Editor.");
+			}
+			return advance({ file });
+		}
 		if (event === "created") {
 			if (data.attempt !== run.attempt) return;
 			const id = state.active, steps = quests[id].steps;
@@ -205,16 +257,17 @@
 			if (checkpoint < run.step) return;
 			const required = steps[checkpoint].purpose;
 			if (required && data.purpose !== required) return hint(textFor(steps[checkpoint], run));
-			if (required === "game" && !data.blocks.includes("playfield")) return hint("Choose 2D game with its playfield, then create your quest app.");
-			if (required === "dashboard" && (!data.blocks.includes("table") ||
-				templateCatalog.dataAssets.blocks.some(id => data.blocks.includes(id)) ||
-				!data.libraries.some(id => ["plotly", "uplot"].includes(id)))) return hint("Choose Dashboard with its sample chart and searchable table, then create your quest app.");
+			let sample;
+			if (steps[checkpoint].reuse) {
+				sample = await savedSample(await window.vfsReady, data.project, required);
+				if (!sample) return hint("This app does not have the sample needed for this quest. " + textFor(steps[checkpoint], run));
+			}
 			return journal.change(latest => {
 				const active = runOf(latest);
 				if (latest.active !== id || active?.attempt !== data.attempt || active.step > checkpoint) return false;
 				// The saved app also covers setup steps performed in a different order.
-				if (id === "maker" && active.step < checkpoint && !(data.purpose === "landing" && data.phonePreview)) return false;
-				active.project = data.project;
+				if (id === "maker" && active.step < checkpoint && !data.phonePreview) return false;
+				Object.assign(active, sample, { project: data.project });
 				active.step = checkpoint;
 				move(latest, active);
 				return true;
@@ -248,7 +301,18 @@
 		if (event === "saved" && item.event === "browser-model" && data.provider === "browser") return advance();
 		if (item.event !== event) return;
 		switch (event) {
-		case "saved": if (data.provider !== "api" || data.model !== run.model || data.host !== run.host) return; break;
+		case "decision":
+			if (page !== "chat" || run.chat !== data.chat) return;
+			break;
+		case "notebook-saved":
+			if (page !== "library_notebook" || data.chat !== run.chat) return;
+			return advance({ file: data.file });
+		case "studio-saved":
+			if (page !== item.page || data.file !== run.file) return;
+			if (state.active === "remember" && !/north entrance/i.test(data.value)) return;
+			if (state.active === "worlds" && data.value.trim() !== "Hello from Studio") return hint("Save Hello from Studio on its own line.");
+			break;
+		case "saved": if (data.provider !== "api" || data.model !== run.model || data.host !== run.host) return hint("Run the test again with the current endpoint and model, then save those settings."); break;
 		case "practice": return advance({ hub: data.hub });
 		case "shared":
 			if (data.hub !== run.hub || data.permission !== "interact" || !data.practice) return;
@@ -257,7 +321,8 @@
 			if (data.hub !== run.hub || data.tab !== run.tab || !data.agent || data.label !== "Mark complete: Check mobile navigation") return;
 			break;
 		case "headline":
-			if (data.project !== run.project || data.provider !== "browser" || data.profile !== "builder") return;
+			if (data.project !== run.project) return;
+			if (data.provider !== "browser" || data.profile !== "builder") return hint("In Coding Agent, select Builder and the workspace default browser model, then send the quest prompt again.");
 			try {
 				const source = await (await window.vfsReady).getasync(run.project + "index.html");
 				const title = new DOMParser().parseFromString(source, "text/html").querySelector("h1")?.textContent.trim();
@@ -266,13 +331,27 @@
 			} catch { return; }
 			break;
 		case "reviewed":
-			if (!data.usedSkill) return hint("Ask Chat to search for accessibility-review and use the returned checklist in its reply.");
+			if (data.profile !== "planner" || !data.usedSkill) return hint("Choose Planner, then ask it to find the accessibility-review skill and use it to review your project.");
 			break;
 		case "edited": case "undone": if (data.file !== run.project + "index.html" || (event === "edited" && !data.selected)) return; break;
 		case "exported": if (data.project !== run.project) return; break;
 		}
 		return advance();
 	};
+
+	// Only live PTY lines are reported here. Restoring scrollback does not count as a read.
+	journal.terminalLine = line => {
+		if (currentStep(journal.state)?.event === "shell-read" && line === "Hello from Studio") void advance();
+	};
+
+	async function checkSharedFile(run) {
+		try {
+			const vfs = await window.vfsReady;
+			const contents = await vfs.getasync(run.file);
+			if (typeof contents !== "string" || contents.trim() !== "Hello from Debian") throw new Error();
+			if (runOf(journal.state)?.attempt === run.attempt && currentStep(journal.state)?.event === "shell-file") await advance();
+		} catch { hint("Run the command in Bash, wait for the prompt to return, then check the file again."); }
+	}
 
 	function hint(message) {
 		const status = $("#quest-guide-status");
@@ -292,11 +371,21 @@
 		}
 		let done = false;
 		switch (item.event) {
+		case "empty-chat": case "empty-agent": {
+			const selected = $("button[data-project-path][aria-current=true]")?.dataset.projectPath;
+			if (selected && $("#chat-input:enabled") && !$(".chat-user")) {
+				void advance(item.event === "empty-chat" ? { chat: selected } : { project: selected });
+			}
+			return;
+		}
+		case "open-source": done = true; break; // isHere verified the open editor path.
 		case "landing":
 			if ($("#template-purpose")?.value === "landing" && name.value.trim() && name.value !== name.defaultValue)
 				void advance({ appName: name.value.trim() });
 			return;
+		case "connected": done = !!$("#refresh-models[data-connected]:not([hidden]):enabled"); break;
 		case "phone": done = $("#template-phone")?.getAttribute("aria-pressed") === "true"; break;
+		case "manual-view": done = page === "view"; break;
 		case "view": done = $("#preview-frame")?.hidden === false; break;
 		case "crystal": case "filtered": case "headline-view":
 			done = previewCheckpoint?.attempt === run.attempt && previewCheckpoint.event === item.event;
@@ -380,6 +469,97 @@
 	function link(text, url) {
 		const node = element("a", text); node.href = url; return node;
 	}
+	// The gate stays closed until every crystal is collected, so only floor tiles
+	// are traversable when looking for the first crystal.
+	function hasReachableCrystal(level) {
+		const map = level.join("\n"), stride = level[0].length + 1;
+		const pending = [map.indexOf("S")], seen = new Set(pending);
+		while (pending.length) {
+			const pos = pending.pop();
+			for (const next of [pos - 1, pos + 1, pos - stride, pos + stride]) {
+				if (map[next] === "*") return true;
+				if (map[next] === "." && !seen.has(next)) { seen.add(next); pending.push(next); }
+			}
+		}
+		return false;
+	}
+
+	// Dashboard templates embed the seven daily values in js/app.js. Read the
+	// numeric array as data so a changed chart cannot teach the wrong answer.
+	function hasQuestChart(source) {
+		const match = /\bconst current\s*=\s*(?:coverage\s*\?[^;]+?:\s*)?(\[[\d.,\s-]+\])/.exec(source);
+		if (!match) return false;
+		const values = JSON.parse(match[1]);
+		return values.length === 7 && values.slice(0, 6).every(value => value < values[6]);
+	}
+
+	async function savedSample(vfs, project, purpose) {
+		try {
+			// Inspect the saved page without running its scripts or fetching its resources.
+			const template = document.createElement("template");
+			template.innerHTML = await vfs.getasync(project + "index.html");
+			const doc = template.content;
+			if (purpose === "game") {
+				if (!doc.querySelector("#game-board") || !doc.querySelector("#game-crystals") || !doc.querySelector('script[src="js/game.js"]') ||
+					!doc.querySelector('script[src="js/game-data.js"]')) return;
+				await vfs.fileSystem.stat(project + "js/game.js");
+				const script = await vfs.getasync(project + "js/game-data.js");
+				const match = /^\s*const\s+gameData\s*=\s*([\s\S]*?})\s*;?\s*$/.exec(script);
+				if (match && hasReachableCrystal(templateEngine.gameData(JSON.parse(match[1])).level)) return {};
+			}
+			if (purpose === "dashboard") {
+				if (!doc.querySelector('#sample-chart[aria-label="Sample weekly activity: this week and last week"]') ||
+					!doc.querySelector("#table-filter") || doc.querySelector("#data-workspace")) return;
+				const chartScript = doc.querySelector('script[src*="plotly"], script[src*="uPlot"], script[src*="uplot"]');
+				if (!chartScript || !doc.querySelector('script[src="js/app.js"]')) return;
+				await vfs.fileSystem.stat(project + chartScript.getAttribute("src"));
+				if (!hasQuestChart(await vfs.getasync(project + "js/app.js"))) return;
+				const table = doc.querySelector("#table-section table");
+				const visitors = Array.from(table?.tHead?.rows[0]?.cells || [], cell => cell.textContent.trim()).indexOf("Visitors");
+				if (Array.from(table?.tBodies[0]?.rows || []).some(row =>
+					row.cells[0]?.textContent.trim() === "Community" && row.cells[visitors]?.textContent.trim() === "2,410")) return {};
+			}
+			if (purpose === "kanban" && doc.querySelector("#kanban-app") && doc.querySelector('script[src="js/kanban.js"]')) {
+				await vfs.fileSystem.stat(project + "js/kanban.js");
+				const { version, columns } = JSON.parse(await vfs.getasync(project + "kanban.json"));
+				if (version !== 1 || !Array.isArray(columns) || !["Backlog", "Done"].every(name =>
+					columns.some(column => column.id === name.toLowerCase() && column.name === name))) return;
+				const existingCardIds = columns.flatMap(column => column.cards.filter(card => card.title === "Test the RSVP link").map(card => card.id));
+				return { existingCardIds };
+			}
+		} catch { /* Missing or edited sample files can make a saved app unsuitable. */ }
+	}
+
+	async function offerTemplateApps(actions, item, run) {
+		try {
+			const vfs = await window.vfsReady, catalog = new ProjectCatalog(vfs);
+			const paths = await catalog.listPaths();
+			const matches = await Promise.all(paths.map(path => savedSample(vfs, path, item.purpose)));
+			if (!actions.isConnected) return;
+			const picker = element("select");
+			picker.setAttribute("aria-label", "Saved app for this quest");
+			paths.forEach((path, index) => { if (matches[index]) picker.add(new Option(path, path)); });
+			if (!picker.length) {
+				actions.append(element("p", "No matching saved app yet. Use Create App to make one."));
+				return;
+			}
+			actions.append(picker, button("Open saved app", async () => {
+				const project = picker.value;
+				const sample = await savedSample(vfs, project, item.purpose);
+				if (!actions.isConnected) return;
+				if (!sample) return hint("This app has changed. Choose another saved app or create a fresh one.");
+				const state = await atStep((latest, active, current) => {
+					if (active.attempt !== run.attempt || current !== item) return false;
+					Object.assign(active, sample, { project });
+					move(latest, active);
+					return true;
+				});
+				const selected = state && runOf(state);
+				if (selected?.attempt === run.attempt && selected.project === project && currentStep(state)?.page === "view") goToStep(state);
+			}));
+			reposition();
+		} catch (error) { journal.problem(error); }
+	}
 	async function offerSavedApp(actions, run) {
 		// An earlier version could save the project and leave its quest at Create App.
 		if (!run.appName) return;
@@ -388,7 +568,7 @@
 			if (!project) return;
 			const vfs = await window.vfsReady;
 			const manifest = await new ProjectCatalog(vfs).readManifest(project);
-			if (manifest?.name !== run.appName || !manifest.purpose) return;
+			if (manifest?.name !== run.appName || manifest.purpose !== "landing") return;
 			await vfs.fileSystem.stat(project + "index.html");
 			if (actions.isConnected) actions.append(button("Continue with saved app " + project, () => advance({ project })));
 		} catch { /* A deleted or moved project is no longer a continuation option. */ }
@@ -427,7 +607,8 @@
 	function updateBoard(state) {
 		if (!board) return;
 		const tally = Object.keys(quests).filter(id => state.cleared[id]).length;
-		$("#quest-tally").textContent = tally + " / 10 cleared";
+		$("#quest-tally").textContent = tally + " / " + totalQuests + " cleared";
+		$("#quest-meter").max = totalQuests;
 		$("#quest-meter").value = tally;
 		for (const card of board.querySelectorAll("[data-quest]")) {
 			const id = card.dataset.quest, quest = quests[id], run = state.runs[id];
@@ -457,7 +638,7 @@
 	function reposition() {
 		if (!guide || board || guide.hidden) return;
 		const rect = marker?.getBoundingClientRect();
-		if (page === "chat") {
+		if (page === "chat" || page === "build_codingagent") {
 			const transcript = $(".chat-transcript")?.getBoundingClientRect();
 			if (transcript) {
 				guide.style.setProperty("--guide-left", (transcript.left + 8) + "px");
@@ -466,7 +647,7 @@
 		}
 		guide.removeAttribute("data-position");
 		if (journal.state.collapsed) return;
-		const sidebar = page === "chat" && $("#chat-projects");
+		const sidebar = $("#chat-projects");
 		if (sidebar?.offsetWidth && getComputedStyle(sidebar).position === "absolute") {
 			guide.dataset.position = "bottom";
 			return;
@@ -548,6 +729,7 @@
 				progress.setAttribute("aria-label", "Quest steps completed");
 				body.append(progress);
 				body.append(element("p", textFor(item, run)));
+				if (item.command) body.append(element("code", item.command(run), "qg-command"));
 				if (run.project) body.append(element("div", run.project, "qg-project"));
 				const actions = element("div", null, "qg-actions"); body.append(actions);
 				if (!here) {
@@ -557,9 +739,16 @@
 
 					} else {
 						const open = link("Open " + pages[item.page] + " ↗", locationFor(item, run));
-						if (state.active === "operator" && item.page === "chat") { open.target = "_blank"; open.rel = "noopener"; }
+						if (state.active === "worlds" && page === "build_codestudio" && item.page === "build_linux") {
+							actions.append(element("p", "Switch back to your terminal tab, or open it here if you closed it."));
+						}
+						if ((state.active === "operator" && item.page === "build_codingagent") || (page === "build_linux" && item.page === "build_codestudio")) { open.target = "_blank"; open.rel = "noopener"; }
 						actions.append(open);
 					}
+				} else if (item.event === "shell-file") {
+					actions.append(button("Check shared file", () => checkSharedFile(run)));
+				} else if (item.event === "card-reopened") {
+					actions.append(link("Reopen board", locationFor(item, run)));
 				} else if (item === chooseApp) {
 					void projectChoice(actions, state, run);
 				} else if (item.confirm) {
@@ -570,12 +759,12 @@
 				} else if (item.answers) {
 					for (const answer of item.answers) actions.append(button(answer, () => {
 						if (answer === item.correct) void advance();
-						else $("#quest-guide-status").textContent = "Take another look at the " + (item.event === "chart-answer" ? "last point on the This week line." : "Community row.");
+						else $("#quest-guide-status").textContent = item.retry || "Take another look at the " + (item.event === "chart-answer" ? "last point on the This week line." : "Community row.");
 					}));
 				} else {
 					if (item.prompt) actions.append(button("Use quest prompt", () => {
 						const prompt = $(item.target);
-						if (!prompt) return;
+						if (!prompt || prompt.disabled) { hint("Wait for the chat or editor to be ready, then use the quest prompt."); return; }
 						if (prompt.value.trim()) { $("#quest-guide-status").textContent = "Clear your draft first, or send your own request."; return; }
 						prompt.value = item.prompt(run); prompt.dispatchEvent(new Event("input", { bubbles: true })); prompt.focus();
 					}));
@@ -586,6 +775,7 @@
 						reposition();
 					}));
 				}
+				if (here && item.reuse) void offerTemplateApps(actions, item, run);
 				if (here && state.active === "maker" && item.event === "created") void offerSavedApp(actions, run);
 				if (state.active === "operator" && run.step > 0) {
 					const recovery = element("details", null, "qg-recovery");
@@ -603,7 +793,7 @@
 				const status = element("p"); status.id = "quest-guide-status"; status.setAttribute("role", "status"); body.append(status);
 			} else {
 				body.append(element("p", rewards[state.active]));
-				body.append(element("small", Object.keys(state.cleared).length + " / 10 quests cleared"));
+				body.append(element("small", Object.keys(state.cleared).length + " / " + totalQuests + " quests cleared"));
 				const next = main[main.indexOf(state.active) + 1];
 				const actions = element("div", null, "qg-actions");
 				if (main.includes(state.active) && next) actions.append(button("Next main quest →", () => start(next)));
@@ -661,17 +851,46 @@
 		updateBoard(journal.state); render(); checkPage(); claimAward();
 		observer.disconnect();
 		if (journal.state.active && !board) observer.observe(document.body, { subtree: true, childList: true, characterData: true,
-			attributes: true, attributeFilter: ["hidden", "aria-pressed", "aria-current", "data-projects-open", "disabled"] });
+			attributes: true, attributeFilter: ["hidden", "aria-pressed", "aria-current", "data-projects-open", "data-connected", "disabled"] });
 	}
 	window.addEventListener("quest-journal-update", refresh);
 	window.addEventListener("resize", syncPage);
 	document.addEventListener("scroll", syncPage, { capture: true, passive: true });
 
-	// These self-contained observers run only in the selected quest's sandboxed
-	// preview. Only milestone names cross back through the existing preview bridge.
+	// Check the committed project file. A new View must read the same card to earn the medal.
+	function kanbanFileObserver(run, reopening) {
+		return async (method, path, file) => {
+			if (path !== "kanban.json" || (method === "read" && !reopening)) return;
+			const { columns } = JSON.parse(await file.text());
+			if (!Array.isArray(columns)) return;
+			await atStep((state, active, item) => {
+				if (state.active !== "card" || active.attempt !== run.attempt || active.project !== run.project) return false;
+				for (const column of columns) {
+					const card = column.cards.find(c => !c.archived && c.checklist.length >= 2 &&
+						(active.cardId ? c.id === active.cardId : c.title === "Test the RSVP link" && !active.existingCardIds?.includes(c.id)));
+					if (!card) continue;
+					if (item.event === "card-created") {
+						if (method !== "write" || column.id !== "backlog") continue;
+						active.cardId = card.id;
+					} else {
+						const expectedMethod = { "card-done": "write", "card-reopened": "read" }[item.event];
+						if (method !== expectedMethod || column.id !== "done" || !card.checklist.every(check => check.done)) continue;
+					}
+					move(state, active);
+					return true;
+				}
+				return false;
+			});
+		};
+	}
+
 	journal.previewOptions = folder => {
 		const state = journal.state, run = runOf(state);
 		if (run?.project !== folder) return {};
+		if (state.active === "card") {
+			return { onProjectFile: kanbanFileObserver(run, currentStep(state)?.event === "card-reopened") };
+		}
+		// These observers run inside the sandboxed preview and report only milestone names.
 		let observe;
 		if (state.active === "arcade") observe = function (report) {
 			const count = document.getElementById("game-crystals");

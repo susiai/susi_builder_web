@@ -7,14 +7,15 @@ const notebookEntry = (() => {
 
 	// Keep large conversations out of URL and session storage. Only this tab gets
 	// the ticket and model selection. The destination consumes the snapshot once.
-	async function open(vfs, messages, config) {
+	async function open(vfs, messages, config, sourceChat) {
+		const attempt = sourceChat && await globalThis.questJournal?.captureAttempt();
 		const previous = JSON.parse(sessionStorage.getItem(pendingKey));
 		if (previous && /^[a-f0-9]{32}$/.test(previous.id)) await vfs.rm(requestPath(previous.id));
 		const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
 		const path = requestPath(id);
 		await vfs.put(path, JSON.stringify(messages), { exclusive: true });
 		try {
-			sessionStorage.setItem(pendingKey, JSON.stringify({ id, timestamp: chatTimestamp(), options: llmClient.requestOptions(config) }));
+			sessionStorage.setItem(pendingKey, JSON.stringify({ id, sourceChat, attempt, timestamp: chatTimestamp(), options: llmClient.requestOptions(config) }));
 			location.assign("library_notebook.html?create=" + id);
 		} catch (error) {
 			await vfs.rm(path);
@@ -66,7 +67,7 @@ const notebookEntry = (() => {
 	}
 
 	async function create(vfs, id) {
-		const { timestamp, options, messages } = await takeRequest(vfs, id);
+		const { timestamp, options, messages, sourceChat, attempt } = await takeRequest(vfs, id);
 		const draft = document.getElementById("notebook-draft");
 		const field = document.getElementById("notebook-text");
 		const status = document.getElementById("notebook-progress");
@@ -110,6 +111,7 @@ const notebookEntry = (() => {
 				signal.throwIfAborted();
 				notice = "The entry kept its timestamp filename. " + (error.message || error);
 			}
+			await globalThis.questJournal?.reportAttempt(attempt, "notebook-saved", { chat: sourceChat, file: root + name });
 			selectSavedFile(name, true);
 			if (finishReason === "length") notice += " The model reached its output limit.";
 			draft.hidden = true;

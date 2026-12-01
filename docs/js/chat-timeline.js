@@ -303,6 +303,7 @@ async function mountTimelineChat() {
 	const status = document.getElementById("chat-opening");
 	try {
 		const timeline = createChatTimeline(await window.vfsReady);
+		timeline.launch = { project: new URLSearchParams(location.search).get("conversation") };
 		mountChatWorkbench({ workspace: timeline, timeline: true, notebook: true, conversationStore: timeline.store, fixedProfile: "chat" });
 		status.remove();
 	} catch (error) {

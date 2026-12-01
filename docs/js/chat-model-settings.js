@@ -142,6 +142,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		const local = isBrowser();
 		const locked = demo || !config || Boolean(operation);
 		const hasHost = Boolean(host.value.trim());
+		refresh.toggleAttribute("data-connected", Boolean(apiCatalog.connected));
 		const refreshLabel = apiCatalog.connected ? "Refresh list" : "Check connection";
 		if (refresh.textContent !== refreshLabel) refresh.textContent = refreshLabel;
 		for (const setup of engineSetups) {
@@ -317,7 +318,6 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			showApiList(sortedModels, models.size ?
 				`${models.size} model${models.size === 1 ? "" : "s"} available.` :
 				emptyMessage, { connected: true });
-			globalThis.questJournal?.signal?.("connected");
 		} catch (error) {
 			if (request.signal.aborted) return;
 			showApiList([], `Could not load models. ${error.message || error}`, { error: true });
@@ -477,6 +477,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 
 	async function saveSettings({ modelOnly = false, focus = save } = {}) {
 		if (save.disabled) return;
+		const attempt = globalThis.questJournal?.captureAttempt();
 		operation = { kind: "save" };
 		notice(saveStatus, "Saving…");
 		render();
@@ -495,7 +496,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 				catch { notice(saveStatus, "Settings saved. This browser could not store the session key.", true); return; }
 			}
 			notice(saveStatus, modelOnly ? "Default chat model saved." : "Chat model settings saved.");
-			globalThis.questJournal?.signal?.("saved", { provider: config.chatProvider, model: config.model, host: config.apihost });
+			void globalThis.questJournal?.reportAttempt(attempt, "saved", { provider: config.chatProvider, model: config.model, host: config.apihost });
 		} catch (error) {
 			notice(saveStatus, error.message || String(error), true);
 		} finally {
@@ -520,6 +521,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		if (!text) { notice(testStatus, "Enter a test prompt.", true); return; }
 		const controller = new AbortController();
 		const local = isBrowser();
+		const attempt = globalThis.questJournal?.captureAttempt();
 		operation = { controller, kind: "test" };
 		cancelLocalCheck();
 		clearTest();
@@ -552,7 +554,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			testReply.hidden = false;
 			const outcome = finishReason === "length" ? "Test reached the output limit with" : "Test complete with";
 			notice(testStatus, `${outcome} ${localStatus?.label || model || settings.model}.`);
-			globalThis.questJournal?.signal?.("tested", { provider: settings.chatProvider, model: settings.model, host: settings.apihost });
+			void globalThis.questJournal?.reportAttempt(attempt, "tested", { provider: settings.chatProvider, model: settings.model, host: settings.apihost });
 			if (local && model === chatLocalPrimary && matchesSavedPair(settings)) {
 				const saved = await readConfig().catch(() => null);
 				if (!controller.signal.aborted && matchesSavedPair(settings, saved)) {

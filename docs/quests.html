@@ -5,13 +5,13 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta name="color-scheme" content="dark" />
 	<title>Quests · Guided App-Building Tutorials · SUSI Builder</title>
-	<meta name="description" content="Play ten guided quests in SUSI Builder. Create and share an app, code with local AI, connect Ollama, and explore games, skills, and workspace backups." />
+	<meta name="description" content="Play fourteen guided quests in SUSI Builder. Build an app, search your Notebook, edit a Linux file in Code Studio, and track work on a Kanban board." />
 	<link rel="canonical" href="https://susi.ai/quests.html" />
 	<meta property="og:site_name" content="SUSI Builder" />
 	<meta property="og:type" content="website" />
 	<meta property="og:url" content="https://susi.ai/quests.html" />
 	<meta property="og:title" content="Quests · Guided App-Building Tutorials · SUSI Builder" />
-	<meta property="og:description" content="Play ten guided quests in SUSI Builder. Create and share an app, code with local AI, connect Ollama, and explore games, skills, and workspace backups." />
+	<meta property="og:description" content="Play fourteen guided quests in SUSI Builder. Build an app, search your Notebook, edit a Linux file in Code Studio, and track work on a Kanban board." />
 	<meta property="og:image" content="https://susi.ai/assets/quest-outpost.webp" />
 	<meta property="og:image:type" content="image/webp" />
 	<meta property="og:image:width" content="1752" />
@@ -30,7 +30,7 @@
 			<div class="journal-intro">
 				<h1>Quest journal</h1>
 				<p>Pick a quest and play through a real task in Builder. (This is the tutorial 😉)</p>
-				<div class="journal-progress"><strong id="quest-tally">0 / 10 cleared</strong><progress id="quest-meter" max="10" value="0" aria-label="Quests completed"></progress></div>
+				<div class="journal-progress"><strong id="quest-tally">0 / 14 cleared</strong><progress id="quest-meter" max="14" value="0" aria-label="Quests completed"></progress></div>
 			</div>
 		</header>
 		<p id="quest-board-status" role="status"></p>
@@ -53,49 +53,8 @@
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="maker" aria-label="Start Hello, Maker Night" disabled>Start quest</button></div>
 					</li>
-					<li class="quest-card" data-quest="say">
-						<span class="quest-emblem" aria-hidden="true">02</span>
-						<div class="quest-copy"><small>Models · Chat · View</small><h3>Say It, Build It</h3>
-							<p>Give the browser’s coding agent one sentence and reveal the new headline in your app.</p>
-							<details><summary>Briefing</summary><p>A first browser-model download takes time. For a live audience, try the model once beforehand.</p>
-								<ol>
-									<li>Pick an app and save Browser model in Models.</li>
-									<li>Choose the Builder profile in Chat and ask it to change the main headline.</li>
-									<li>Open View so your audience can see the edit.</li>
-								</ol>
-							</details>
-						</div>
-						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="say" aria-label="Start Say It, Build It" disabled>Start quest</button></div>
-					</li>
-					<li class="quest-card" data-quest="power">
-						<span class="quest-emblem" aria-hidden="true">03</span>
-						<div class="quest-copy"><small>Models · Ollama</small><h3>Power Up with Ollama</h3>
-							<p>Install a local engine, select a coding model, and see it answer on your own computer.</p>
-							<details><summary>Briefing</summary><p>Install Ollama and download a tool-capable model ahead of a short demo, or walk through setup together.</p>
-								<ol>
-									<li>Follow the Models setup instructions for Ollama, or start another compatible local engine.</li>
-									<li>Choose API endpoint and check the connection. Select a coding model, run a test prompt, and save the settings.</li>
-								</ol>
-							</details>
-						</div>
-						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="power" aria-label="Start Power Up with Ollama" disabled>Start quest</button></div>
-					</li>
-					<li class="quest-card" data-quest="operator">
-						<span class="quest-emblem" aria-hidden="true">04</span>
-						<div class="quest-copy"><small>Browser Connector · Chat</small><h3>Give the Agent the Controls</h3>
-							<p>Share a practice checklist. Watch Chat request a click and decide when it happens.</p>
-							<details><summary>Briefing</summary><p>Use a model with tool support. Keep the practice tab and Browser Connector open for the live approval.</p>
-								<ol>
-									<li>From Browser Connector, open the practice tab and share it with permission to request actions.</li>
-									<li>In the connected Coding Agent, ask Builder to complete the mobile navigation check.</li>
-									<li>Review the requested click in Browser Connector and approve it. Watch the checklist change.</li>
-								</ol>
-							</details>
-						</div>
-						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="operator" aria-label="Start Give the Agent the Controls" disabled>Start quest</button></div>
-					</li>
 					<li class="quest-card" data-quest="ship">
-						<span class="quest-emblem" aria-hidden="true">05</span>
+						<span class="quest-emblem" aria-hidden="true">02</span>
 						<div class="quest-copy"><small>Apps · ZIP export</small><h3>Ship It</h3>
 							<p>Pack an app into a ZIP and open your finished work in its own browser tab.</p>
 							<details><summary>Briefing</summary><p>Use the app from Maker Night, choose another app, or start with a fresh practice app.</p>
@@ -107,36 +66,106 @@
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="ship" aria-label="Start Ship It" disabled>Start quest</button></div>
 					</li>
+					<li class="quest-card" data-quest="manual">
+						<span class="quest-emblem" aria-hidden="true">03</span>
+						<div class="quest-copy"><small>Chat · Builder Manual · View</small><h3>Ask the Manual</h3>
+							<p>Where can you see an edit after Coding Agent saves it? Ask Chat, read the source, then open a saved app.</p>
+							<details><summary>Briefing</summary><p>On your first visit, wait for the model to be ready. If the search is missing, check Manual search for Chat in Tools and the View chapter’s checkbox in Library Editor.</p>
+								<ol>
+									<li>Ask Chat to search the Builder Manual for “View and saved app preview”.</li>
+									<li>Expand the result and read the View chapter in Library Editor.</li>
+									<li>In Apps, choose View on a saved app. Reload the preview after a later edit to see the change.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="manual" aria-label="Start Ask the Manual" disabled>Start quest</button></div>
+					</li>
+					<li class="quest-card" data-quest="say">
+						<span class="quest-emblem" aria-hidden="true">04</span>
+						<div class="quest-copy"><small>Models · Coding Agent · View</small><h3>Say It, Build It</h3>
+							<p>Give the browser’s coding agent one sentence and reveal the new headline in your app.</p>
+							<details><summary>Briefing</summary><p>A first browser-model download takes time. For a live audience, try the model once beforehand.</p>
+								<ol>
+									<li>Pick an app and save Browser model in Models.</li>
+									<li>In Coding Agent, choose Builder and the workspace default browser model. Send the quest prompt to change the headline.</li>
+									<li>Open View so your audience can see the edit.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="say" aria-label="Start Say It, Build It" disabled>Start quest</button></div>
+					</li>
+					<li class="quest-card" data-quest="remember">
+						<span class="quest-emblem" aria-hidden="true">05</span>
+						<div class="quest-copy"><small>Chat · Interaction Notebook · Coding Agent</small><h3>Remember Why</h3>
+							<p>Save a venue decision in Chat, add the entrance in Library Editor, and let Coding Agent find both in your Notebook.</p>
+							<details><summary>Briefing</summary><p>Use a tool-capable model with Notebook search enabled for the Coding Agent profile you choose.</p>
+								<ol>
+									<li>Start a new chat about written directions for visitors arriving offline. After the reply, choose Create Notebook Entry.</li>
+									<li>Wait for the entry to finish. Choose Edit in Library Editor, add “Use the north entrance.” below the title, and save.</li>
+									<li>In a fresh Coding Agent conversation, ask it to search your Notebook for the decision. Open the matching source to check the reason and the entrance.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="remember" aria-label="Start Remember Why" disabled>Start quest</button></div>
+					</li>
+					<li class="quest-card" data-quest="operator">
+						<span class="quest-emblem" aria-hidden="true">06</span>
+						<div class="quest-copy"><small>Browser Connector · Coding Agent</small><h3>Give the Agent the Controls</h3>
+							<p>Share a practice checklist. Watch Coding Agent request a click and decide when it happens.</p>
+							<details><summary>Briefing</summary><p>Use a model with tool support. Keep the practice tab and Browser Connector open for the live approval.</p>
+								<ol>
+									<li>From Browser Connector, open the practice tab and share it with permission to request actions.</li>
+									<li>In the connected Coding Agent, ask Builder to complete the mobile navigation check.</li>
+									<li>Review the requested click in Browser Connector and approve it. Watch the checklist change.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="operator" aria-label="Start Give the Agent the Controls" disabled>Start quest</button></div>
+					</li>
+					<li class="quest-card" data-quest="power">
+						<span class="quest-emblem" aria-hidden="true">07</span>
+						<div class="quest-copy"><small>Models · Ollama</small><h3>Power Up with Ollama</h3>
+							<p>Install a local engine, select a coding model, and see it answer on your own computer.</p>
+							<details><summary>Briefing</summary><p>Install Ollama and download a tool-capable model ahead of a short demo, or walk through setup together.</p>
+								<ol>
+									<li>Follow the Models setup instructions for Ollama, or start another compatible local engine.</li>
+									<li>Choose API endpoint and check the connection. Select a coding model, run a test prompt, and save the settings.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="power" aria-label="Start Power Up with Ollama" disabled>Start quest</button></div>
+					</li>
 				</ol>
 			</section>
 			<section class="quest-track side-track" aria-labelledby="side-title">
 				<header><h2 id="side-title">Side quests</h2><p>Take a detour and try something new.</p></header>
 				<ol class="quest-list">
+					<li class="quest-card" data-quest="worlds">
+						<span class="quest-emblem" aria-hidden="true">⌘</span>
+						<div class="quest-copy"><small>Linux Terminal · Code Studio</small><h3>A File in Two Worlds</h3>
+							<p>Write one line in Bash, edit it in Code Studio, and read the change back in your terminal.</p>
+							<details><summary>Briefing</summary><p>The first session downloads Debian. Its shared folder <code>~/susi</code> holds the same files you see in Code Studio.</p>
+								<ol>
+									<li>Run the command in the guide to create a practice file, then choose Check shared file.</li>
+									<li>Open that file in Code Studio, change its contents to “Hello from Studio”, and save.</li>
+									<li>Return to Bash and use the guide’s <code>cat</code> command to print the edited line.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="worlds" aria-label="Start A File in Two Worlds" disabled>Start quest</button></div>
+					</li>
 					<li class="quest-card" data-quest="arcade">
 						<span class="quest-emblem" aria-hidden="true">✦</span>
 						<div class="quest-copy"><small>2D game</small><h3>One-Room Arcade</h3>
-							<p>Build a tiny game and collect your first crystal.</p>
+							<p>Open a tiny game and collect your first crystal.</p>
 							<details><summary>Briefing</summary><p>Try the arrow keys or the on-screen pad.</p>
 								<ol>
-									<li>Create a 2D game with its playfield and open it in View.</li>
+									<li>Choose a saved game with a reachable crystal in the guide, or create a 2D game with its playfield.</li>
 									<li>Walk over a crystal and watch the counter change.</li>
 								</ol>
 							</details>
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="arcade" aria-label="Start One-Room Arcade" disabled>Start quest</button></div>
-					</li>
-					<li class="quest-card" data-quest="crew">
-						<span class="quest-emblem" aria-hidden="true">✎</span>
-						<div class="quest-copy"><small>Library Editor</small><h3>Teach the Crew</h3>
-							<p>Give Chat a reusable checklist for reviewing keyboard accessibility.</p>
-							<details><summary>Briefing</summary><p>The bundled accessibility-review.md skill is a ready-made example.</p>
-								<ol>
-									<li>Open accessibility-review.md in Library Editor and enable it for Chat.</li>
-									<li>In Coding Agent, use Planner to find the skill and review your project’s keyboard accessibility.</li>
-								</ol>
-							</details>
-						</div>
-						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="crew" aria-label="Start Teach the Crew" disabled>Start quest</button></div>
 					</li>
 					<li class="quest-card" data-quest="undo">
 						<span class="quest-emblem" aria-hidden="true">↶</span>
@@ -145,11 +174,38 @@
 							<details><summary>Briefing</summary><p>Use a practice app to make the before-and-after easy to see.</p>
 								<ol>
 									<li>Open an app’s index.html in Code Studio and select a passage.</li>
-									<li>Open File chat, request a shorter version, and compare the edit. Choose Undo AI edit to restore the original.</li>
+									<li>Open File chat, request a shorter version, and compare the edit. If a reply dialog appears, choose Continue to editor. Then choose Undo AI edit to restore the original.</li>
 								</ol>
 							</details>
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="undo" aria-label="Start The Undo Button" disabled>Start quest</button></div>
+					</li>
+					<li class="quest-card" data-quest="crew">
+						<span class="quest-emblem" aria-hidden="true">✎</span>
+						<div class="quest-copy"><small>Library Editor · Coding Agent</small><h3>Teach the Crew</h3>
+							<p>Give Planner a reusable checklist for reviewing keyboard accessibility.</p>
+							<details><summary>Briefing</summary><p>The bundled accessibility-review.md skill is a ready-made example.</p>
+								<ol>
+									<li>Open accessibility-review.md in Library Editor and check its box to enable it for Library search.</li>
+									<li>In Coding Agent, use Planner to find the skill and review your project’s keyboard accessibility.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="crew" aria-label="Start Teach the Crew" disabled>Start quest</button></div>
+					</li>
+					<li class="quest-card" data-quest="card">
+						<span class="quest-emblem" aria-hidden="true">▦</span>
+						<div class="quest-copy"><small>Kanban board · View</small><h3>Move One Card</h3>
+							<p>Take an RSVP test from Backlog to Done, then reopen the board to see what it saved.</p>
+							<details><summary>Briefing</summary><p>The Kanban app saves cards and checklists in the project’s <code>kanban.json</code> file.</p>
+								<ol>
+									<li>Choose a saved board with Backlog and Done in the guide, or create a Kanban board app.</li>
+									<li>Add “Test the RSVP link” in Backlog with two checklist items. Check both and move the card to Done.</li>
+									<li>Reopen the board and find your completed card in Done.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="card" aria-label="Start Move One Card" disabled>Start quest</button></div>
 					</li>
 					<li class="quest-card" data-quest="data">
 						<span class="quest-emblem" aria-hidden="true">⌕</span>
@@ -157,7 +213,7 @@
 							<p>Read a sample dashboard and find the visitor count for one channel.</p>
 							<details><summary>Briefing</summary><p>Use the Dashboard template’s sample chart and table.</p>
 								<ol>
-									<li>Create a Dashboard with its sample chart and searchable table.</li>
+									<li>Choose a saved dashboard with the weekly chart and Community visitor table, or create one with the Dashboard template.</li>
 									<li>Find the peak on the weekly activity chart. Filter the table to Community and report its visitor count.</li>
 								</ol>
 							</details>

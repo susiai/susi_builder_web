@@ -98,6 +98,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 
 	async function runReply({ turn, turns, signal, stop, onRound, onToken, onRestart, onMessage }, context) {
 		const { config, project, defaultProfile, onStatus, onProgress, onToolStart, afterToolResults, prepare } = context;
+		const attempt = globalThis.questJournal?.captureAttempt();
 		const fileReview = activeReview = createChatFileReview(vfs, project);
 		let usedReviewSkill = false;
 		let heartbeat;
@@ -170,9 +171,9 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				}
 			});
 			if (turn.state === "complete") {
-				globalThis.questJournal?.signal?.("headline", { project, provider: config.chatProvider, profile: profile.id });
+				await globalThis.questJournal?.reportAttempt(attempt, "headline", { project, provider: config.chatProvider, profile: profile.id });
 				if (globalThis.questJournal?.state.active === "crew") {
-					globalThis.questJournal.signal?.("reviewed", { usedSkill: Boolean(usedReviewSkill && turn.messages.at(-1)?.content?.trim()) });
+					await globalThis.questJournal.reportAttempt(attempt, "reviewed", { profile: profile.id, usedSkill: Boolean(usedReviewSkill && turn.messages.at(-1)?.content?.trim()) });
 				}
 			}
 		} finally {
