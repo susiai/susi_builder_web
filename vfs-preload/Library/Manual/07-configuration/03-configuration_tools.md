@@ -1,0 +1,34 @@
+# Tools, function calling, and agent profiles
+
+[Configuration → Tools](https://susi.ai/configuration_tools.html) controls which functions a model can request and describes them to the model. A tool call asks Builder to do something outside text generation, such as calculating a value, reading an attachment, searching files, or running code.
+
+## Enable a tool for the right profile
+
+Find the tool in **Tool definitions**, use the checkbox for the intended profile, and choose **Save settings**. A dash means the tool is outside that profile’s scope.
+
+- **Chat** serves general conversations and Basic Chat. Its supported tools can include a calculator, a date and time lookup, web fetching, and, in Builder’s Chat page, attachments and Library searches.
+- **Planner** can read and search a selected project and review it. When configured, it can read a shared browser app. Use it for inspection and planning.
+- **Builder** can change project files and run enabled tools such as Bash, Python, and JavaScript. Workbench Chat, Code Studio File chat, Linux Terminal Console Chat, and Table Chat use a subset of the Builder tools appropriate to their screen.
+
+A tool may also need a ready runtime, a selected project, an active connector, or approval. **Browser Connector** controls permission for interactive browser actions. **MCP connectors** controls which external tools the servers expose to the agent. The file and folder checkboxes in [Library Editor](../06-library/02-library_editor.md) control which documents each Library search can return.
+
+## Search the Library in Chat and Coding Agent
+
+All four Library searches are on by default for Chat, Planner, and Builder. The **Chat** column controls both the Chat page and the Chat profile in Coding Agent. Choose a checkbox in **Planner** or **Builder** to change that profile independently. The tool description helps the model choose a shelf.
+
+| Tool | When to use it | Example query |
+| --- | --- | --- |
+| `search_skills` | Find a saved procedure to follow for the current task. | `accessibility review` |
+| `search_manual` | Find SUSI Builder controls, setup instructions, and troubleshooting in the Builder Manual. | `restore workspace backup` |
+| `search_notebook` | Recall a decision or explanation saved as an Interaction Notebook entry. | `offline storage decision` |
+| `search_archive` | Look up a fact in uploaded reference material. Supply the optional `topic` argument to limit the search to one Archive folder. | `battery capacity` with topic `Hardware` |
+
+Skill search returns up to three matching procedures. The other searches return up to three document titles, Library paths, and matching passages. Manual and Notebook search Markdown. Archive also searches plain text, including CSV and extracted document text. Expand a search result to see its matching passages. Select a title to open its source in Library Editor. Clearing its checkbox excludes the file from the next lookup.
+
+Try [four worked examples of Library search](../10-reference/05-library-search.md), including a Notebook lookup from a fresh conversation and an Archive lookup restricted to one topic.
+
+## Descriptions and maximum calls
+
+Tools send the model their names, saved descriptions, and argument schemas. Edit a description to clarify when a function is useful. For example, describe file search as a way to locate the source of a UI label before editing it. The model still needs tool-calling support, and the tool’s schema and actual access determine what it can do.
+
+**Maximum tool calls per reply** defaults to **100**. Every requested call counts, including calls batched together. At the limit, the model can still produce a final answer. If calls are missing or a reply cannot complete a multi-step task, check the limit, selected profile, supported tools, and model first. New chat apps copy relevant tool selections at creation. Use the generated app’s own Tools page to change that copy.

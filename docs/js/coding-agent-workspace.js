@@ -4,7 +4,7 @@
 function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPreview, readApiKey }) {
 	const params = new URLSearchParams(location.search);
 	const browserClient = createBrowserClient({ session: params.get("browserSession") });
-	const services = createChatServices(() => vfs, { modelPreferences: "codingAgentModels", readApiKey });
+	const services = createChatServices(() => vfs, { modelPreferences: "codingAgentModels", libraryLinks: !projectsRoot, readApiKey });
 	let vfs, catalog, workstationStore, activeRun, activeReview;
 
 	async function initialize() {
@@ -19,7 +19,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		if (!showProjectPreview || !project || file.kind === "Deleted") return;
 		try {
 			const path = createVfsProjectPathResolver(project).filePath(file.path);
-			return "code-studio.html?" + new URLSearchParams({ file: path });
+			return "build_codestudio.html?" + new URLSearchParams({ file: path });
 		} catch { /* A stored path can still be displayed when it cannot be opened. */ }
 	}
 
@@ -47,9 +47,11 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		"Use search_files to locate text in the project. " +
 		"Tooling policy: read the current file and use edit_file with exact, unique oldText matches to edit it. " +
 		"Use write_file to create files, fill empty starter files such as index.html, or when explicitly asked for a complete overwrite.";
-	function buildContext(config, systemPrompt, turn, turns, project, profile, hasConnectors, browserAvailable, enabledTools) {
+	function buildContext({ config, systemPrompt, turn, turns, project, profile, hasConnectors, browserAvailable, enabledTools,
+		wholeConversation = false }) {
 		// Keep the latest images available for follow-up prompts within the request size limit.
-		const imageTurn = services.supportsImages(config) ? turns.findLast(item =>
+		const includeImages = services.supportsImages(config);
+		const imageTurn = includeImages ? turns.findLast(item =>
 			(item === turn || item.messages.length) && item.attachments?.some(file => file.imageUrl)) : undefined;
 		const projectGuidance = `Selected project: ${JSON.stringify(project)}. ` +
 			"Your working directory (./) is already the root of this project. Use paths such as ./index.html and ./assets/style.css.";
@@ -75,19 +77,20 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		const system = guidance.join("\n\n");
 		const messages = [{ role: "system", content: system }];
 		for (const item of turns) {
-			if (item === turn || item.messages.length) {
+			if (wholeConversation || item === turn || item.messages.length) {
 				let content = item.prompt;
 				if (item.attachments?.length) {
 					const files = item.attachments.map(({ name, mimeType }) => ({ name, mimeType }));
 					content += (item === turn ? "\n\nAttached files: " :
 						"\n\nFiles attached to this earlier message: ") + JSON.stringify(files);
 				}
-				if (item === imageTurn) {
+				if (item === imageTurn || (wholeConversation && includeImages && item.attachments?.some(file => file.imageUrl))) {
 					const images = item.attachments.filter(file => file.imageUrl);
 					content = [{ type: "text", text: content },
 						...images.map(file => ({ type: "image_url", image_url: { url: file.imageUrl } }))];
 				}
 				messages.push({ role: "user", content }, ...item.messages);
+				if (wholeConversation && item.draft) messages.push({ role: "assistant", content: item.draft });
 			}
 		}
 		return messages;
@@ -125,7 +128,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				readApiKey: apiKey === undefined ? readLLMApiKey : () => apiKey,
 				normalizeMessages: WorkstationToolRegistry.normalizeMessages
 			});
-			const registry = new WorkstationToolRegistry({ attachments: textAttachments, skillsVfs: vfs, profile, enabledTools,
+			const registry = new WorkstationToolRegistry({ attachments: textAttachments, libraryVfs: vfs, libraryPage: services.libraryPage, profile, enabledTools,
 				vfs: context => createProjectVfs(vfs, project, { guard: { ...fence, signal: context.signal }, review: fileReview }),
 				runBash: !projectsRoot && isVfsPreviewFolder(project) && project !== "/" && vfs.fileSystem?.openFile ?
 					(command, context) => fileReview.trackProject(async () => {
@@ -144,7 +147,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				workstationStore.heartbeat(run.id).catch(error => stop(error.message));
 			}, 15000);
 			await runAgent({ client, registry, config, tools,
-				messages: buildContext(config, systemPrompt, turn, turns, project, profile, mcp?.tools.length, browserAvailable, enabledTools),
+				messages: buildContext({ config, systemPrompt, turn, turns, project, profile, hasConnectors: mcp?.tools.length, browserAvailable, enabledTools }),
 				refreshTools: mcp?.tools.length ? mcp.filterTools : undefined,
 				maxToolCalls: settings.maxToolCalls, signal, context: { id: run.id, project, profile: profile.name, fence },
 				onRound, onToken, onStatus, onProgress, onRestart,
@@ -201,6 +204,11 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 
 	return Object.assign(services, {
 		initialize, runReply, finishReply, readPreferences, watchRunStop,
+		notebookContext({ turns, config, project, profile }, prompts, saved) {
+			const summary = { prompt: prompts.chatSummary, messages: [] };
+			return buildContext({ config, systemPrompt: prompts.chat, turn: summary, turns: [...turns, summary], project,
+				profile: agentProfiles(saved)[profile], wholeConversation: true });
+		},
 		savePreferences: changes => pageSettings.save("chat", changes),
 		launch: { profile: params.get("profile"), project: params.get("project"), task: params.get("task") },
 		listEntries: async () => projectsRoot ? { paths: await vfs.listProjectFolders(projectsRoot) }
@@ -210,7 +218,6 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		entryTitle: path => vfs.baseName(path),
 		projectPreview: path => showProjectPreview ? createProjectPreviewLink(path) : undefined,
 		findTask: async id => (await workstationStore.read()).tasks.find(task => task.id === id),
-		skillPage: path => projectsRoot ? undefined : "skill_library.html?" + new URLSearchParams({ file: path }),
 		previewFile
 	});
 }

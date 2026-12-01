@@ -124,7 +124,7 @@ const documentAttachments = (() => {
 			});
 		} catch (error) {
 			if (/LIMIT_EXCEEDED$/.test(error?.officeIssue?.code)) {
-				throw new Error("This document is too large to read in Chat.");
+				throw new Error("This document is too large for the document reader.");
 			}
 			if (isPdf && error?.name === "AbortError") throw new Error("Reading this PDF timed out.");
 			const type = isPdf ? "PDF" : "Office file";
@@ -133,7 +133,7 @@ const documentAttachments = (() => {
 			if (workerUrl) URL.revokeObjectURL(workerUrl);
 		}
 		if (parsed.warnings.some(issue => /LIMIT_EXCEEDED$/.test(issue.code))) {
-			throw new Error("This document is too large to read in Chat.");
+			throw new Error("This document is too large for the document reader.");
 		}
 		// Only include document content. Markdown generation otherwise adds file properties as YAML front matter.
 		parsed.metadata = {};
@@ -152,19 +152,24 @@ const documentAttachments = (() => {
 		const markdown = value.replace(/^---\n+/, "");
 		if (!markdown.replace(/^---$/gm, "").trim()) {
 			throw new Error(isPdf
-				? "This PDF contains no readable text. Scanned pages need OCR before you attach the file."
+				? "This PDF contains no readable text. Run OCR on the scanned pages first."
 				: "This document contains no readable text.");
 		}
 		return markdown;
 	}
 
-	async function readText(file, mimeType) {
+	async function decodeText(file) {
 		const data = new Uint8Array(await file.arrayBuffer());
 		const charset = file.type.match(/;\s*charset\s*=\s*["']?([^;"'\s]+)/i)?.[1];
 		const encoding = charset || (data[0] === 0xff && data[1] === 0xfe ? "utf-16le" :
 			data[0] === 0xfe && data[1] === 0xff ? "utf-16be" : "utf-8");
 		const text = new TextDecoder(encoding, { fatal: true }).decode(data);
 		if (text.includes("\0")) throw new Error("Invalid text.");
+		return text;
+	}
+
+	async function readText(file, mimeType) {
+		const text = await decodeText(file);
 		if (mimeType === "text/markdown" || /\.(md|markdown)$/i.test(file.name)) return text;
 		return literalMarkdown(text);
 	}
@@ -178,5 +183,5 @@ const documentAttachments = (() => {
 		return `${fence}text\n${text}${lineBreak}${fence}\n`;
 	}
 
-	return { findFormat, read, readText, literalMarkdown, isImage, readImage };
+	return { findFormat, read, decodeText, readText, literalMarkdown, isImage, readImage };
 })();

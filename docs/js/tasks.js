@@ -29,7 +29,7 @@
 	function element(tag, text) { const node = document.createElement(tag); node.textContent = text; return node; }
 	function link(label, url) { const node = element("a", label); node.href = url; return node; }
 	function badge(value) { const node = element("span", value); node.className = "workspace-status"; node.dataset.status = value; return node; }
-	function chatLink(project, task) { return "coding_agent.html?" + new URLSearchParams(task ? { project, task } : { project }); }
+	function chatLink(project, task) { return "build_codingagent.html?" + new URLSearchParams(task ? { project, task } : { project }); }
 	async function showRun() {
 		const host = $("tasks-run-detail");
 		const token = ++detailRequest;

@@ -40,6 +40,15 @@ html:has(#studio-page) {
 	background: linear-gradient(105deg, var(--color-secondary), var(--color-background-box));
 }
 
+#studio-explorer > header:has(> .studio-explorer-help) { display: block; }
+
+.studio-explorer-help {
+	margin-block-start: 0.25rem;
+	color: var(--color-muted);
+	font-size: 0.8rem;
+	line-height: 1.4;
+}
+
 #studio-tree-scroll {
 	overflow: auto;
 	scrollbar-width: thin;
@@ -55,6 +64,10 @@ html:has(#studio-page) {
 #studio-empty {
 	color: var(--color-muted);
 }
+
+#studio-tree :is(input[data-library-file], input[data-library-folder]) { flex: none; margin: 0; }
+#studio-tree input[data-library-file] { margin-inline-start: 1.2rem; }
+#studio-tree input[data-library-file] + .studio-filename { padding-inline-start: 0.4rem; }
 
 #studio-tree-empty {
 	margin: 0.35rem;
@@ -389,7 +402,8 @@ html:has(#studio-page) {
 	min-height: 0;
 }
 
-#studio-editor[hidden] { display: none; }
+#studio-editor[hidden],
+#studio-chat-toggle[hidden] { display: none; }
 
 #studio-chat-selection {
 	padding-inline-start: 0.5rem;

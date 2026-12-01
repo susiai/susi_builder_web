@@ -7,66 +7,67 @@
 	const params = new URLSearchParams(location.search);
 	const $ = selector => document.querySelector(selector);
 	const headline = "Everyone can make something.";
-	const skill = "accessibility-review.md";
-	const pages = { create_app: "Create App", models: "Models", chat: "Chat", view: "View", apps: "Apps", browser: "Browser Connector",
-		"browser-lab": "the practice tab", skill_library: "Skill Library", "code-studio": "Code Studio", workspace: "Workspace" };
+	const skill = "/Library/Skills/accessibility-review.md";
+	const skillSwitch = `input[data-library-file="${skill}"]`;
+	const pages = { template: "Create App", configuration_models: "Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
+		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codestudio: "Code Studio", configuration_workspace: "Workspace" };
 
 	function step(page, event, target, text, extra = {}) { return { page, event, target, text, ...extra }; }
 	const chooseApp = step("apps", "project", "#project-list", "Choose an existing app below, or create a fresh practice app for this run.");
 	const viewApp = step("view", "view", "#preview-frame", "Open View for your saved app and wait for its first page to appear.");
 	const quests = {
 		maker: { title: "Hello, Maker Night", medal: "Beacon Keeper", steps: [
-			step("create_app", "landing", "#template-name", "Enter Maker Night as the app name, or choose your own name. Under Give it a purpose, choose Landing page."),
-			step("create_app", "design", "#template-designs", "Pick a design for the landing page. Select its swatch to see it in the live preview."),
-			step("create_app", "phone", "#template-phone", "Choose Phone view in the live preview to see how your design fits a narrow screen."),
-			step("create_app", "created", "#template-create", "Choose Create App to save your app in the workspace."), viewApp
+			step("template", "landing", "#template-name", "Enter Maker Night as the app name, or choose your own name. Under Give it a purpose, choose Landing page."),
+			step("template", "design", "#template-designs", "Pick a design for the landing page. Select its swatch to see it in the live preview."),
+			step("template", "phone", "#template-phone", "Choose Phone view in the live preview to see how your design fits a narrow screen."),
+			step("template", "created", "#template-create", "Choose Create App to save your app in the workspace."), viewApp
 		]},
 		say: { title: "Say It, Build It", medal: "Wordsmith", steps: [
 			chooseApp,
-			step("models", "browser-model", "#chat-provider-options", "Choose Browser model and Save settings. The first chat may need time to download the model."),
+			step("configuration_models", "browser-model", "#chat-provider-options", "Choose Browser model and Save settings. The first chat may need time to download the model."),
 			step("chat", "headline", "#chat-input", run => 'Choose the Builder profile. Ask Chat to set the main heading in index.html to “' + run.headline + '”. Send the request and wait for the edit.', { profile: "builder", prompt: run => 'Set the main heading (h1) in index.html to “' + run.headline + '”. Add the heading if needed.' }),
 			step("view", "headline-view", "#preview-frame", "Open View to reveal the new headline. If View was already open, reload it.")
 		]},
 		power: { title: "Power Up with Ollama", medal: "Local Legend", steps: [
-			step("models", "external", "#ollama-setup", "Open the Ollama setup instructions. Install Ollama, download a model with tool support, and allow browser connections. A compatible engine already running on your computer works too.", { confirm: "My local engine is ready" }),
-			step("models", "connected", "#chat-provider-options", "Choose API endpoint and select your inference engine. Ollama checks localhost on port 11434 by default. For another engine, enter its address and port to load its models."),
-			step("models", "tested", "#model-list", "Select a coding model from Available models, or enter its model ID. Choose Run test. Wait for its reply."),
-			step("models", "saved", "#save-chat-model", "Choose Save settings to use the tested model in Chat. If you select a different model, test it first.")
+			step("configuration_models", "external", "#ollama-setup", "Open the Ollama setup instructions. Install Ollama, download a model with tool support, and allow browser connections. A compatible engine already running on your computer works too.", { confirm: "My local engine is ready" }),
+			step("configuration_models", "connected", "#chat-provider-options", "Choose API endpoint and select your inference engine. Ollama checks localhost on port 11434 by default. For another engine, enter its address and port to load its models."),
+			step("configuration_models", "tested", "#model-list", "Select a coding model from Available models, or enter its model ID. Choose Run test. Wait for its reply."),
+			step("configuration_models", "saved", "#save-chat-model", "Choose Save settings to use the tested model in Chat. If you select a different model, test it first.")
 		]},
 		operator: { title: "Give the Agent the Controls", medal: "Mission Control", steps: [
-			step("browser", "practice", "#browser-practice-start", "Choose Open practice tab. Keep Browser Connector open for approvals."),
+			step("configuration_browser", "practice", "#browser-practice-start", "Choose Open practice tab. Keep Browser Connector open for approvals."),
 			step("browser-lab", "shared", "#lab-permission", "In the practice tab, choose Read and request actions, then Share with SUSI Builder."),
 			step("chat", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask Builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
-			step("browser", "approved", "#browser-pending", "Return to the original Browser Connector tab. Review the Mark complete request and choose Approve once. The practice tab will mark the item complete. If the request expires or you deny it, ask Chat to try again.")
+			step("configuration_browser", "approved", "#browser-pending", "Return to the original Browser Connector tab. Review the Mark complete request and choose Approve once. The practice tab will mark the item complete. If the request expires or you deny it, ask Chat to try again.")
 		]},
 		ship: { title: "Ship It", medal: "Launch Captain", steps: [
 			chooseApp, step("apps", "exported", ".app-download", "Choose Download as ZIP on your selected app’s card."),
 			step("apps", "external", null, "Unzip the downloaded app on your computer. Open its index.html in a fresh browser tab, then return here.", { confirm: "I opened my exported app" })
 		]},
 		arcade: { title: "One-Room Arcade", medal: "Crystal Scout", steps: [
-			step("create_app", "created", "#template-purpose", "Choose the 2D game template, keep its playfield, name your game, and choose Create App.", { purpose: "game" }), viewApp,
+			step("template", "created", "#template-purpose", "Choose the 2D game template, keep its playfield, name your game, and choose Create App.", { purpose: "game" }), viewApp,
 			step("view", "crystal", "#preview-frame", "Focus the game board and use the arrow keys, WASD, or the on-screen pad to collect a crystal.")
 		]},
 		crew: { title: "Teach the Crew", medal: "Guild Mentor", steps: [
-			step("skill_library", "skill-preview", "#skill-list", "Select accessibility-review.md and read its preview. If it is missing, choose Add default skills."),
-			step("skill_library", "skill-enabled", 'input[data-skill="accessibility-review.md"]', "Check the box beside accessibility-review.md so Chat can find this skill."),
+			step("library_editor", "skill-preview", "#studio-explorer", "Open accessibility-review.md under Skills. If it is missing, choose Add default skills in Skill Creator."),
+			step("library_editor", "skill-enabled", skillSwitch, "Open Explorer if needed, then check the box beside accessibility-review.md so Chat can find this skill."),
 			step("chat", "reviewed", "#chat-input", "Select a project and the Planner profile. Ask Planner to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "planner", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
 		]},
 		undo: { title: "The Undo Button", medal: "Time Tinkerer", steps: [
-			chooseApp, step("code-studio", "selected", "#studio-editor", "Select a passage of text in the saved index.html, then open File chat. Look for Selection included."),
-			step("code-studio", "edited", "#studio-chat-prompt", "In File chat, check that Selection included is visible. Ask it to shorten the passage, then review the saved edit.", { prompt: () => "Shorten this passage while keeping its meaning." }),
-			step("code-studio", "undone", "#studio-chat-undo", "Choose Undo AI edit to restore the passage you started with.")
+			chooseApp, step("build_codestudio", "selected", "#studio-editor", "Select a passage of text in the saved index.html, then open File chat. Look for Selection included."),
+			step("build_codestudio", "edited", "#studio-chat-prompt", "In File chat, check that Selection included is visible. Ask it to shorten the passage, then review the saved edit.", { prompt: () => "Shorten this passage while keeping its meaning." }),
+			step("build_codestudio", "undone", "#studio-chat-undo", "Choose Undo AI edit to restore the passage you started with.")
 		]},
 		data: { title: "Data Detective", medal: "Signal Sleuth", steps: [
-			step("create_app", "created", "#template-purpose", "Choose Dashboard with its sample chart and table. Name the dashboard and choose Create App.", { purpose: "dashboard" }), viewApp,
+			step("template", "created", "#template-purpose", "Choose Dashboard with its sample chart and table. Name the dashboard and choose Create App.", { purpose: "dashboard" }), viewApp,
 			step("view", "chart-answer", "#preview-frame", "Read the chart A signal over time. Which day has the highest value for This week?", { answers: ["Day 4","Day 6","Day 7"], correct: "Day 7" }),
 			step("view", "filtered", "#preview-frame", "Scroll inside the preview to The details. Type Community into Filter entries to isolate that channel."),
 			step("view", "table-answer", "#preview-frame", "How many visitors came from Community? Read the Visitors column.", { answers: ["1,610","2,410","4,820"], correct: "2,410" })
 		]},
 		save: { title: "Save Point", medal: "Vault Keeper", steps: [
-			step("workspace", "backup", "#backup-export", "Choose Download workspace backup and keep the ZIP on your computer."),
-			step("workspace", "backup-file", "#backup-file", "Under Restore a workspace backup, choose the ZIP you just downloaded."),
-			step("workspace", "inspected", "#backup-inspect", "Choose Inspect backup and read the summary. If you returned to this page, choose your saved ZIP again first.")
+			step("configuration_workspace", "backup", "#backup-export", "Choose Download workspace backup and keep the ZIP on your computer."),
+			step("configuration_workspace", "backup-file", "#backup-file", "Under Restore a workspace backup, choose the ZIP you just downloaded."),
+			step("configuration_workspace", "inspected", "#backup-inspect", "Choose Inspect backup and read the summary. If you returned to this page, choose your saved ZIP again first.")
 		]}
 	};
 	const rewards = {
@@ -86,7 +87,7 @@
 	const currentStep = state => quests[state.active]?.steps[runOf(state)?.step];
 	const textFor = (item, run) => typeof item.text === "function" ? item.text(run) : item.text;
 	const boardUrl = "quests.html";
-	const keepPageOpen = ["browser", "browser-lab", "code-studio"].includes(page);
+	const keepPageOpen = ["configuration_browser", "browser-lab", "build_codestudio"].includes(page);
 	const practicePage = `<!doctype html>
 <html lang="en">
 <head>
@@ -116,7 +117,8 @@
 		if (target === "chat" && run.project) query.set("project", run.project);
 		if (target === "chat" && run.hub) query.set("browserSession", run.hub);
 		if (item.profile) query.set("profile", item.profile);
-		if (target === "code-studio" && run.project) query.set("file", run.project + "index.html");
+		if (target === "build_codestudio" && run.project) query.set("file", run.project + "index.html");
+		if (target === "library_editor") query.set("file", skill);
 		return target + ".html" + (query.size ? "?" + query : "");
 	}
 	function isHere(item, run) {
@@ -125,7 +127,7 @@
 		if (page === "view") return params.get("path") === run.project;
 		if (page === "chat" && run.hub) return params.get("browserSession") === run.hub;
 		if (page === "chat" && run.project) return $("#chat-project-path")?.textContent === run.project;
-		if (page === "code-studio" && run.project) return $("#studio-path")?.textContent === run.project + "index.html";
+		if (page === "build_codestudio" && run.project) return $("#studio-path")?.textContent === run.project + "index.html";
 		return true;
 	}
 
@@ -264,7 +266,7 @@
 			} catch { return; }
 			break;
 		case "reviewed":
-			if (!data.usedSkill) return hint("Ask Chat to search for accessibility-review in the Skill Library and use the returned checklist in its reply.");
+			if (!data.usedSkill) return hint("Ask Chat to search for accessibility-review and use the returned checklist in its reply.");
 			break;
 		case "edited": case "undone": if (data.file !== run.project + "index.html" || (event === "edited" && !data.selected)) return; break;
 		case "exported": if (data.project !== run.project) return; break;
@@ -280,7 +282,7 @@
 	function checkPage() {
 		const state = journal.state, item = currentStep(state), run = runOf(state);
 		if (!item || document.visibilityState === "hidden" || !isHere(item, run)) return;
-		const name = page === "create_app" && $("#template-name");
+		const name = page === "template" && $("#template-name");
 		if (name && state.active === "maker" && run.appName && restoredAttempt !== run.attempt) {
 			restoredAttempt = run.attempt;
 			if (name.value === name.defaultValue) {
@@ -299,12 +301,12 @@
 		case "crystal": case "filtered": case "headline-view":
 			done = previewCheckpoint?.attempt === run.attempt && previewCheckpoint.event === item.event;
 			break;
-		case "skill-preview": done = !$("#skill-preview")?.hidden && $("#skill-list a[aria-current]")?.textContent === skill; break;
+		case "skill-preview": done = $("#studio-path")?.textContent === skill.slice("/Library".length); break;
 		case "shared":
 			if ($("#lab-permission")?.disabled && $("#lab-permission").value !== "interact")
 				hint("This checklist is read-only. Use Lost the connection? below to start a fresh practice session with actions enabled.");
 			break;
-		case "skill-enabled": done = !!$('#skill-list input[data-skill="accessibility-review.md"]:checked:enabled'); break;
+		case "skill-enabled": done = !!$(skillSwitch + ":checked:enabled"); break;
 		case "selected": done = !!$("#studio-chat:not([hidden]) #studio-chat-selection:not([hidden])"); break;
 		case "backup-file": {
 			const file = $("#backup-file")?.files[0];
@@ -634,11 +636,11 @@
 		if (trigger) void start(trigger.dataset.track);
 	});
 	document.addEventListener("click", event => {
-		if (currentStep(journal.state)?.event === "design" && page === "create_app" && event.target.closest('input[name="design"]')) void advance();
+		if (currentStep(journal.state)?.event === "design" && page === "template" && event.target.closest('input[name="design"]')) void advance();
 	});
 	document.addEventListener("change", event => {
 		const state = journal.state;
-		if (event.target.id === "template-name" && state.active === "maker" && currentStep(state)?.page === "create_app") {
+		if (event.target.id === "template-name" && state.active === "maker" && currentStep(state)?.page === "template") {
 			const value = event.target.value.trim(), run = runOf(state);
 			if (run.step > 0 && value && value !== run.appName) {
 				void atStep((latest, activeRun) => { activeRun.appName = value; return true; });

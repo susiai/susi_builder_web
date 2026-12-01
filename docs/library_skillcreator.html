@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>SUSI Builder Skill Creator</title>
+		<meta name="robots" content="noindex" />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<link rel="stylesheet" href="css/skill-creator.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/page-settings.js"></script>
+		<script defer src="js/skills.js"></script>
+		<script defer src="js/webfetch.js"></script>
+		<script defer src="js/llm-client.js"></script>
+		<script defer src="js/model-progress.js"></script>
+		<script defer src="js/llm.js"></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/lfm3-webgl2.js"></script>
+		<script defer src="js/llm-local.js"></script>
+		<script defer src="js/browser-tab-capture.js"></script>
+		<script defer src="js/skill-creator.js"></script>
+		<script defer src="js/select-picker.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body id="skill-creator-page">
+		<iframe id="site-menu" title="Pages" src="navigation.html#skill-creator"></iframe>
+		<header>
+			<h1>Skill Creator</h1>
+			<p>Create reusable Markdown instructions for your Chat agents.</p>
+		</header>
+		<main id="layout">
+			<section aria-labelledby="skill-source-title">
+				<header class="skill-source-header">
+					<h2 id="skill-source-title">Create Skill from Web Page</h2>
+					<div class="skill-creator-actions">
+						<div class="with-info">
+							<span>Write a skill</span>
+							<button type="button" class="info-button" interestfor="skill-write-help" aria-label="How to write a skill"><span aria-hidden="true">ⓘ</span></button>
+						</div>
+						<div class="with-info">
+							<span>View skills</span>
+							<button type="button" class="info-button" interestfor="skill-view-help" aria-label="How to view skills"><span aria-hidden="true">ⓘ</span></button>
+						</div>
+					</div>
+				</header>
+				<div id="skill-write-help" class="info-panel" popover="hint" role="region" aria-labelledby="skill-write-help-title">
+					<strong id="skill-write-help-title">Write a skill</strong>
+					<p>Open Skills in Library Editor. Use the folder’s context menu to create a Markdown file, then write and save your instructions.</p>
+					<a href="library_editor.html">Open Library Editor</a>
+				</div>
+				<div id="skill-view-help" class="info-panel" popover="hint" role="region" aria-labelledby="skill-view-help-title">
+					<strong id="skill-view-help-title">View skills</strong>
+					<p>Open a file under Skills in Library Editor to read or edit it. Check its box to make it available to Chat.</p>
+					<a href="library_editor.html">Open Library Editor</a>
+				</div>
+				<p id="skill-creator-model"></p>
+				<div id="skill-model-loading" class="model-loading" hidden>
+					<progress aria-label="Browser chat model loading"></progress>
+					<span role="status"></span>
+				</div>
+				<p id="skill-creator-model-warning" class="model-required" role="alert" hidden>
+					<strong>No model active.</strong>
+					<a href="configuration_models.html">Select and save a model in Models</a> to generate a skill.
+				</p>
+				<form id="skill-source-form">
+					<label for="skill-source-url">Web page URL</label>
+					<input id="skill-source-url" type="url" placeholder="https://example.com/guide"
+						aria-describedby="skill-source-help" />
+					<p id="skill-source-help">Generate from a URL or capture an open tab. The URL is optional for screenshots.</p>
+					<div class="skill-creator-actions">
+						<button id="skill-generate" type="submit" disabled>Generate from URL</button>
+						<button id="skill-capture" type="button" aria-describedby="skill-capture-help" disabled>Capture tab</button>
+						<button id="skill-cancel" type="button" hidden>Cancel</button>
+					</div>
+					<p id="skill-capture-help">Capture the visible part of an open tab. Generating from a screenshot requires a vision-capable model.</p>
+					<p id="skill-source-status" role="status" data-vfs-open-status>Opening the workspace…</p>
+					<div id="skill-screenshot-preview" hidden>
+						<img id="skill-screenshot-image" alt="Captured browser tab for review" />
+						<p>Review this image before sending it to your configured model.</p>
+						<div class="skill-creator-actions">
+							<button id="skill-generate-screenshot" type="submit" disabled>Generate from screenshot</button>
+							<button id="skill-discard-screenshot" type="button">Discard screenshot</button>
+						</div>
+					</div>
+				</form>
+				<a id="skill-open-library" hidden>Open skill in Library Editor</a>
+				<details id="skill-prompt-settings">
+					<summary>Generation prompts</summary>
+					<form id="skill-prompts-form">
+						<label for="skill-body-prompt">Skill text prompt</label>
+						<textarea id="skill-body-prompt" rows="6" maxlength="8000" required></textarea>
+						<label for="skill-name-prompt">Skill name prompt</label>
+						<textarea id="skill-name-prompt" rows="4" maxlength="8000" required></textarea>
+						<button id="skill-save-prompts" type="submit" disabled>Save prompts</button>
+						<p id="skill-prompts-status" role="status"></p>
+					</form>
+				</details>
+				<div class="skill-creator-actions">
+					<button id="skill-restore" type="button" disabled>Add default skills</button>
+				</div>
+				<p id="skill-restore-status" role="status"></p>
+			</section>
+		</main>
+	</body>
+</html>

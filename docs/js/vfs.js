@@ -53,8 +53,62 @@
   const vfsChatTerminalRoot = '/Apps/chat-terminal/';
   const vfsChatTerminalSeed = 'bundled-chat-terminal';
   const vfsChatTerminalVersion = 4;
+  const skillDirectory = '/Library/Skills/';
+  const skillFolderMigration = 'skills-in-library';
+  const editorLibrarySeed = 'library-editor-folders';
+  const editorChapter = '/Library/Manual/06-library/02-library_editor.md';
+  const isEditorDefault = path => editorChapter.startsWith(path) || [skillDirectory, '/Library/Notebook/', '/Library/Archive/'].includes(path);
   const vfsSkillsSeed = 'bundled-skills';
+  // Install the ordered chapter tree in workspaces that already received the flat manual.
+  const vfsLibrarySeed = 'bundled-library-chapters';
+  const manualRoot = '/Library/Manual/';
+  const manualEditionKey = 'bundled-manual-edition';
+  const bundledManualEdition = 1; // Set by tools/sync-vfs-preload.py.
+  const manualRoutesMigration = 'manual-page-names-v4';
+  // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
+  const renamedManualChapters = new Map([
+    ['06-library/06-library_notebook.md', '06-library/05-library_notebook.md'],
+    ['06-library/05-library_skillcreator.md', '06-library/06-library_skillcreator.md'],
+    ['06-library/06-library_archive.md', '06-library/03-library_archive.md'],
+    ['06-library/03-library_manual.md', '06-library/04-library_manual.md'],
+    ['06-library/04-library_skillcreator.md', '06-library/06-library_skillcreator.md'],
+    ['06-library/07-library_editor.md', '06-library/02-library_editor.md'],
+    ['06-library/02-library_manual.md', '06-library/04-library_manual.md'],
+    ['06-library/03-library_skillcreator.md', '06-library/06-library_skillcreator.md'],
+  ]);
+  const renamedBuilderPages = new Map();
+  for (const [prefix, oldStem, newStem, newPrefix = prefix] of [
+    ['04-', 'create_app', 'template'],
+    ['05-build-tools/01-', 'coding_agent', 'build_codingagent'],
+    ['05-build-tools/02-', 'linux', 'build_linux'],
+    ['05-build-tools/03-', 'code-studio', 'build_codestudio'],
+    ['05-build-tools/04-', 'explorer', 'build_explorer'],
+    ['05-build-tools/05-', 'table', 'build_table'],
+    ['06-library/03-', 'skill_creator', 'library_skillcreator', '06-library/06-'],
+    ['06-library/07-', 'library-editor', 'library_editor', '06-library/02-'],
+    ['07-configuration/01-', 'models', 'configuration_models'],
+    ['07-configuration/02-', 'system_prompts', 'configuration_systemprompts'],
+    ['07-configuration/03-', 'tools', 'configuration_tools'],
+    ['07-configuration/04-', 'mcp', 'configuration_mcp'],
+    ['07-configuration/05-', 'browser', 'configuration_browser'],
+    ['07-configuration/06-', 'workspace', 'configuration_workspace'],
+  ]) {
+    renamedManualChapters.set(prefix + oldStem + '.md', newPrefix + newStem + '.md');
+    renamedBuilderPages.set(oldStem + '.html', newStem + '.html');
+  }
+  const retiredSkillChapters = new Set(['06-library/04-library_skills.md', '06-library/04-skill_library.md']);
+  const manualChapterPath = path => retiredSkillChapters.has(path)
+    ? editorChapter.slice(manualRoot.length) : renamedManualChapters.get(path) ?? path;
+  const manualPageFilename = filename => filename === 'library_skills.html' || filename === 'skill_library.html'
+    ? 'library_editor.html' : renamedBuilderPages.get(filename) ?? filename;
+  const archiveChapter = '/Library/Manual/06-library/03-library_archive.md';
+  const manualHeadingRenames = new Map([
+    [archiveChapter, [/^# Archive reference documents by topic(?=\r?\n|$)/, '# Document Archive']],
+    [manualRoot + '06-library/05-library_notebook.md', [/^# Notebook and conversation notes(?=\r?\n|$)/, '# Interaction Notebook']],
+  ]);
+  const archiveChapterSeed = 'bundled-archive-manual';
   const vfsPythonExamplesSeed = 'bundled-python-examples';
+  const isVfsLibraryEntry = path => path.startsWith('/Library/') && !path.startsWith(skillDirectory);
   const isVfsPythonExample = path => /^\/bin\/python_example_[^/]+\.py$/.test(path);
   const vfsStandaloneApp = typeof document !== 'undefined' &&
     document.currentScript?.hasAttribute('data-vfs-standalone');
@@ -214,7 +268,7 @@
     // Opening an existing workspace can reuse its initialized state.
     const [opened, path] = await vfsTransaction(database, 'readonly', readState);
     checkVfsGeneration(vfsSessions.get(database), opened);
-    const seedChatTerminal = loadDefaults === loadVfsPreload && !vfsPreloadOverride;
+    const packagedWorkspace = loadDefaults === loadVfsPreload && !vfsPreloadOverride && !vfsStandaloneApp;
     let state;
     if (opened?.initialized && !workspace) {
       state = opened;
@@ -232,10 +286,20 @@
         if (existingPath === undefined && current?.generation === opened?.generation) {
           for (const { path, value } of defaults) await vfsRequest(store.add({ id: path, value }));
           if (loadDefaults === loadVfsPreload) await vfsRequest(metadata.put(true, vfsSkillsSeed));
+          if (loadDefaults === loadVfsPreload && defaults.some(({ path }) => isVfsLibraryEntry(path))) {
+            await vfsRequest(metadata.put(true, vfsLibrarySeed));
+            if (packagedWorkspace) await vfsRequest(metadata.put(bundledManualEdition, manualEditionKey));
+            await vfsRequest(metadata.put(true, manualRoutesMigration));
+            if (defaults.some(({ path }) => path === editorChapter)) {
+              await vfsRequest(metadata.put(true, editorLibrarySeed));
+            }
+            if (defaults.some(({ path }) => path === skillDirectory)) await vfsRequest(metadata.put(true, skillFolderMigration));
+            if (defaults.some(({ path }) => path === archiveChapter)) await vfsRequest(metadata.put(true, archiveChapterSeed));
+          }
           if (loadDefaults === loadVfsPreload && defaults.some(({ path }) => isVfsPythonExample(path))) {
             await vfsRequest(metadata.put(true, vfsPythonExamplesSeed));
           }
-          if (seedChatTerminal && defaults.some(entry => entry.path === vfsChatTerminalRoot + 'index.html')) {
+          if (packagedWorkspace && defaults.some(entry => entry.path === vfsChatTerminalRoot + 'index.html')) {
             await vfsRequest(metadata.put(vfsChatTerminalVersion, vfsChatTerminalSeed));
           }
         }
@@ -244,19 +308,318 @@
     }
     vfsSessions.set(database, { generation: state.generation, stale: false });
     if (loadDefaults === loadVfsPreload) {
+      await migrateSkillFolder(database);
+      await migrateManualPaths(database);
       for (const [label, marker, include] of [
-        ['skills', vfsSkillsSeed, path => path.startsWith('/Skills/')],
+        ['skills', vfsSkillsSeed, path => path === '/Library/' || path.startsWith(skillDirectory)],
+        ['Library editor', editorLibrarySeed, isEditorDefault],
+        ['Library', vfsLibrarySeed, isVfsLibraryEntry],
+        // Add the new chapter to existing Libraries without restoring other deleted chapters.
+        ['Archive manual', archiveChapterSeed, path => path === archiveChapter || (path.endsWith('/') && archiveChapter.startsWith(path))],
         ['Python examples', vfsPythonExamplesSeed, isVfsPythonExample]
       ]) {
         try { await seedVfsDefaults(database, marker, include); }
         catch (error) { console.warn(`Unable to install bundled ${label}:`, error); }
       }
     }
-    if (seedChatTerminal) {
+    if (packagedWorkspace) {
+      try { await updateBundledManual(database); }
+      catch (error) { console.warn('Unable to update the Builder Manual:', error); }
       // Keep an existing workspace usable if its bundled app cannot be installed yet.
       try { await seedVfsChatTerminal(database); }
       catch (error) { console.warn('Unable to install bundled Chat Terminal:', error); }
     }
+  }
+
+  async function migrateManualPaths(database) {
+    if (await vfsTransaction(database, 'readonly', (_store, meta) => vfsRequest(meta.get(manualRoutesMigration)))) return;
+    await vfsTransaction(database, 'readwrite', async (store, meta) => {
+      if (await vfsRequest(meta.get(manualRoutesMigration))) return;
+      const moved = new Map();
+      for (const [previous, renamed] of renamedManualChapters) {
+        const from = manualRoot + previous;
+        const to = manualRoot + renamed;
+        const record = await vfsRequest(store.get(from));
+        if (!record || await vfsRequest(store.getKey(to)) !== undefined ||
+            await vfsRequest(store.getKey(vfsDirectoryRange(to + '/'))) !== undefined) continue;
+        const heading = manualHeadingRenames.get(to);
+        const value = heading && typeof record.value === 'string' ? record.value.replace(...heading) : record.value;
+        await vfsRequest(store.add({ ...record, id: to, value }));
+        await vfsRequest(store.delete(from));
+        moved.set(from, to);
+      }
+      if (moved.size) await updateManualFileReferences(store, moved);
+      await vfsRequest(meta.put(true, manualRoutesMigration));
+    });
+  }
+
+  async function updateManualFileReferences(store, moved) {
+    const record = await vfsRequest(store.get('/config.json'));
+    if (!record) return;
+    let config;
+    try { config = JSON.parse(record.value); } catch { return; }
+    if (!config || typeof config !== 'object') return;
+    let changed = false;
+    for (const session of [config.codeStudio, ...Object.values(config.studioSessions ?? {})]) {
+      if (moved.has(session?.activePath)) {
+        session.activePath = moved.get(session.activePath);
+        changed = true;
+      }
+      if (Array.isArray(session?.tabs)) for (const tab of session.tabs) {
+        if (!moved.has(tab?.path)) continue;
+        tab.path = moved.get(tab.path);
+        changed = true;
+      }
+    }
+    const selected = changeLibrarySelection(config, choices => {
+      for (const [previous, renamed] of moved) {
+        if (!choices.has(previous)) continue;
+        choices.set(renamed, choices.get(previous));
+        choices.delete(previous);
+      }
+    });
+    if (changed || selected) await vfsRequest(store.put({ ...record, value: JSON.stringify(selected ?? config, null, 2),
+      mtime: Math.max(Date.now(), (record.mtime || 0) + 1) }));
+  }
+
+  // Move the old skill tree and its editor tabs together. Enabled skill names are relative
+  // to the skill directory, so the same approvals continue to refer to the same documents.
+  async function migrateSkillFolder(database) {
+    if (await vfsTransaction(database, 'readonly', (_store, meta) => vfsRequest(meta.get(skillFolderMigration)))) return;
+    await vfsTransaction(database, 'readwrite', async (store, meta) => {
+      if (await vfsRequest(meta.get(skillFolderMigration))) return;
+      const legacy = '/Skills/';
+      const oldKeys = await vfsRequest(store.getAllKeys(vfsDirectoryRange(legacy)));
+      if (oldKeys.length) {
+        for (const folder of ['/Library/', skillDirectory]) {
+          if (await vfsRequest(store.getKey(folder.slice(0, -1)))) {
+            // Keep the workspace accessible so the user can rename the conflicting file and retry.
+            console.warn('Cannot move existing skills. A file occupies ' + folder);
+            return;
+          }
+          if (!await vfsRequest(store.getKey(folder))) await vfsRequest(store.add({ id: folder, value: '' }));
+        }
+        const keys = await vfsRequest(store.getAllKeys(vfsDirectoryRange(skillDirectory, true)));
+        const firstPart = relative => relative.split('/')[0];
+        const oldNames = new Set(oldKeys.map(key => firstPart(key.slice(legacy.length))).filter(Boolean));
+        const names = new Set([...oldNames, ...keys.map(key => firstPart(key.slice(skillDirectory.length)))]);
+        const renamed = new Map();
+        for (const key of keys) {
+          const relative = key.slice(skillDirectory.length);
+          const name = firstPart(relative);
+          if (!oldNames.has(name)) continue;
+          // Preserve pre-existing Library content on a collision, including an entire matching subfolder.
+          if (!renamed.has(name)) {
+            const dot = relative === name ? name.lastIndexOf('.') : -1;
+            const stem = dot > 0 ? name.slice(0, dot) : name;
+            let number = 2, candidate;
+            do { candidate = stem + ' (' + number++ + ')' + name.slice(stem.length); } while (names.has(candidate));
+            names.add(candidate);
+            renamed.set(name, candidate);
+          }
+          const existing = await vfsRequest(store.get(key));
+          await vfsRequest(store.add({ ...existing, id: skillDirectory + renamed.get(name) + relative.slice(name.length) }));
+          await vfsRequest(store.delete(key));
+        }
+        for (const key of oldKeys) {
+          const record = await vfsRequest(store.get(key));
+          await vfsRequest(store.put({ ...record, id: skillDirectory + record.id.slice(legacy.length) }));
+        }
+        await vfsRequest(store.delete(vfsDirectoryRange(legacy)));
+        await moveSkillEditorTabs(store, legacy, renamed);
+      }
+      await vfsRequest(meta.put(true, skillFolderMigration));
+    });
+  }
+
+  async function moveSkillEditorTabs(store, legacy, renamed) {
+    const config = await vfsRequest(store.get('/config.json'));
+    let parsed;
+    try { parsed = JSON.parse(config?.value); } catch { return; }
+    const state = parsed?.codeStudio;
+    if (!state || typeof state !== 'object') return;
+    let changed = false;
+    function move(path) {
+      if (typeof path !== 'string') return path;
+      if (path.startsWith(legacy)) {
+        changed = true;
+        return skillDirectory + path.slice(legacy.length);
+      }
+      if (!path.startsWith(skillDirectory)) return path;
+      const name = path.slice(skillDirectory.length).split('/')[0];
+      if (!renamed.has(name)) return path;
+      changed = true;
+      return skillDirectory + renamed.get(name) + path.slice(skillDirectory.length + name.length);
+    }
+    if (Array.isArray(state.tabs)) {
+      for (const tab of state.tabs) if (typeof tab?.path === 'string') tab.path = move(tab.path);
+    }
+    if (state.activePath) state.activePath = move(state.activePath);
+    if (Array.isArray(state.expandedFolders)) state.expandedFolders = state.expandedFolders.map(move);
+    if (changed) await vfsRequest(store.put({ ...config, value: JSON.stringify(parsed, null, 2), mtime: Math.max(Date.now(), (config.mtime || 0) + 1) }));
+  }
+
+  const libraryRoot = '/Library/';
+  function isLibraryFile(path) {
+    return typeof path === 'string' && path.startsWith(libraryRoot) && !path.endsWith('/') &&
+      !/[\\\x00-\x1f\x7f]|\/\/|\/\.{1,2}(?:\/|$)/.test(path);
+  }
+
+  const defaultEnabledShelves = [manualRoot, '/Library/Notebook/', '/Library/Archive/'];
+  const libraryEnabledByDefault = path => typeof path === 'string' && defaultEnabledShelves.some(root => path.startsWith(root));
+
+  function setLibraryChoice(choices, path, enabled) {
+    if (enabled === undefined || enabled === libraryEnabledByDefault(path)) choices.delete(path);
+    else choices.set(path, enabled);
+  }
+
+  function librarySelection(config) {
+    const saved = config.pages?.library?.enabled;
+    const legacy = config.pages?.skills?.enabled;
+    const enabled = saved === undefined && Array.isArray(legacy)
+      ? legacy.filter(path => typeof path === 'string' && /\.md$/i.test(path)).map(path => skillDirectory + path)
+      : saved;
+    const disabled = config.pages?.library?.disabled;
+    const choices = new Map();
+    for (const path of Array.isArray(enabled) ? enabled : []) if (isLibraryFile(path)) choices.set(path, true);
+    for (const path of Array.isArray(disabled) ? disabled : []) if (isLibraryFile(path)) choices.set(path, false);
+    return choices;
+  }
+
+  // Store overrides by full path. New files can pick up shelf defaults without a config write.
+  function changeLibrarySelection(config, edit) {
+    const current = librarySelection(config);
+    const next = new Map(current);
+    edit(next);
+    if (next.size === current.size && [...next].every(([path, enabled]) => current.get(path) === enabled)) return;
+    const enabled = [], disabled = [];
+    for (const [path, active] of next) (active ? enabled : disabled).push(path);
+    const pages = { ...config.pages, library: { ...config.pages?.library, enabled } };
+    if (disabled.length) pages.library.disabled = disabled;
+    else delete pages.library.disabled;
+    if (pages.skills && Object.hasOwn(pages.skills, 'enabled')) {
+      pages.skills = { ...pages.skills };
+      delete pages.skills.enabled;
+    }
+    return { ...config, pages };
+  }
+
+  async function editLibrarySelection(store, edit) {
+    const record = await vfsRequest(store.get('/config.json'));
+    if (!record) return;
+    let config;
+    try { config = JSON.parse(record.value); } catch { return; }
+    if (!config || typeof config !== 'object') return;
+    const updated = changeLibrarySelection(config, edit);
+    if (updated) await vfsRequest(store.put({ ...record, value: JSON.stringify(updated, null, 2),
+      mtime: Math.max(Date.now(), (record.mtime || 0) + 1) }));
+  }
+
+  // Accept the same storage adapter as WorkspaceConfigStore, including app-scoped Chat workspaces.
+  class LibraryFileActivation {
+    #vfs;
+    #root;
+    constructor(vfs, root = libraryRoot) {
+      this.#vfs = vfs;
+      this.#root = root;
+    }
+
+    async #enabled(config) {
+      const choices = librarySelection(config);
+      const enabled = new Set();
+      for (const [path, active] of choices) if (active && path.startsWith(this.#root)) enabled.add(path);
+      if (defaultEnabledShelves.some(shelf => shelf.startsWith(this.#root) || this.#root.startsWith(shelf))) {
+        for (const entry of await this.#vfs.ls(this.#root)) {
+          const path = this.#root + entry;
+          if (isLibraryFile(path) && libraryEnabledByDefault(path) && !choices.has(path)) enabled.add(path);
+        }
+      }
+      return enabled;
+    }
+
+    async readEnabled() {
+      return this.#enabled(await new WorkspaceConfigStore(this.#vfs).read());
+    }
+
+    async #change(path, enabled, file) {
+      if (!isLibraryFile(path)) throw new TypeError('Choose a file inside /Library/.');
+      const storage = file ? { update: (key, edit) => this.#vfs.fileSystem.updateWithFile(key, edit, file) } : this.#vfs;
+      return new WorkspaceConfigStore(storage).update(current =>
+        changeLibrarySelection(current, choices => setLibraryChoice(choices, path, enabled)));
+    }
+
+    async setEnabled(path, enabled) {
+      if (typeof enabled !== 'boolean') throw new TypeError('Choose an on/off setting.');
+      const needsFile = enabled || libraryEnabledByDefault(path);
+      const config = await this.#change(path, enabled, needsFile ? { action: 'require', path } : undefined);
+      return this.#enabled(config);
+    }
+
+    async setFolderEnabled(path, enabled) {
+      await this.#vfs.fileSystem.setLibraryFolderEnabled(path, enabled);
+    }
+
+    async createFile(path, value, { enabled = libraryEnabledByDefault(path) } = {}) {
+      if (typeof enabled !== 'boolean') throw new TypeError('Choose an on/off setting.');
+      await this.#change(path, enabled, { action: 'create', path, value });
+    }
+
+    async removeFile(path) {
+      const config = await this.#change(path, undefined, { action: 'remove', path });
+      return this.#enabled(config);
+    }
+  }
+
+  async function addMissingDefaults(store, entries) {
+    // Defaults list parents first. Keep user files even when one occupies a bundled folder's path.
+    const blockedFolders = [];
+    for (const { path, value } of entries) {
+      if (blockedFolders.some(folder => path.startsWith(folder))) continue;
+      const directory = path.endsWith('/');
+      const conflict = directory ? path.slice(0, -1) : vfsDirectoryRange(path + '/');
+      if (await vfsRequest(store.getKey(conflict)) !== undefined) {
+        if (directory) blockedFolders.push(path);
+        continue;
+      }
+      if (await vfsRequest(store.getKey(path)) === undefined) await vfsRequest(store.add({ id: path, value }));
+    }
+  }
+
+  async function updateBundledManual(database) {
+    const readEdition = async metadata => (await vfsRequest(metadata.get(manualEditionKey))) ?? 0;
+    if (await vfsTransaction(database, 'readonly', (_store, meta) => readEdition(meta)) >= bundledManualEdition) return;
+    const url = new URL('manual-editions.js', vfsPreloadIndexURL);
+    url.searchParams.set('edition', bundledManualEdition);
+    const editions = await readInstalledResource(url);
+    if (!Array.isArray(editions) || editions.length <= bundledManualEdition) throw new Error('Incomplete manual edition history.');
+    const chapters = new Map();
+    for (let edition = 0; edition <= bundledManualEdition; edition++) {
+      for (const [name, text] of Object.entries(editions[edition])) {
+        const path = manualRoot + name;
+        const chapter = chapters.get(path) ?? { first: edition, versions: new Set() };
+        if (text !== null) chapter.versions.add(text);
+        Object.assign(chapter, { edition, text });
+        chapters.set(path, chapter);
+      }
+    }
+    await vfsTransaction(database, 'readwrite', async (store, meta) => {
+      // Recheck the edition and the actual file under the same lock as the writes.
+      const installed = await readEdition(meta);
+      if (installed >= bundledManualEdition) return;
+      const additions = [];
+      for (const [path, { first, edition, text, versions }] of chapters) {
+        if (edition <= installed || text === null) continue;
+        const record = await vfsRequest(store.get(path));
+        if (!record) {
+          if (first > installed) additions.push({ path, value: text });
+        } else if (record.value !== text && versions.has(record.value)) {
+          const mtime = Math.max(Date.now(), (record.mtime ?? 0) + 1);
+          await vfsRequest(store.put({ ...record, value: text, mtime }));
+        }
+      }
+      await addMissingDefaults(store, validateVfsPreload(additions));
+      await vfsRequest(meta.put(bundledManualEdition, manualEditionKey));
+    });
   }
 
   async function seedVfsDefaults(database, marker, include) {
@@ -266,18 +629,7 @@
     if (!entries.length) return;
     await vfsTransaction(database, 'readwrite', async (store, metadata) => {
       if (await vfsRequest(metadata.get(marker))) return;
-      // Defaults list parents first. Keep user files even when one occupies a bundled folder's path.
-      const blockedFolders = [];
-      for (const { path, value } of entries) {
-        if (blockedFolders.some(folder => path.startsWith(folder))) continue;
-        const directory = path.endsWith('/');
-        const conflict = directory ? path.slice(0, -1) : vfsDirectoryRange(path + '/');
-        if (await vfsRequest(store.getKey(conflict)) !== undefined) {
-          if (directory) blockedFolders.push(path);
-          continue;
-        }
-        if (await vfsRequest(store.getKey(path)) === undefined) await vfsRequest(store.add({ id: path, value }));
-      }
+      await addMissingDefaults(store, entries);
       // Respect later deletions. Reset Default Files can reinstall these files on request.
       await vfsRequest(metadata.put(true, marker));
     });
@@ -849,7 +1201,8 @@
       }
       async function encodeBackup(snapshot, { local = vfs.databaseName === vfsDatabaseName ? collectVfsBackupLocal() : [] } = {}) {
         validateVfsBackupLocal(local);
-        const manifest = { format: "webstation-backup", version: 2, createdAt: new Date().toISOString(), entries: [], local };
+        const manifest = { format: "webstation-backup", version: 2, createdAt: new Date().toISOString(),
+          manualEdition: snapshot.manualEdition, entries: [], local };
         if (snapshot.entries.length > maxEntries) throw new Error("Backup exceeds 20,000 file entries.");
         const zip = await loadVfsZipLibrary();
         const writer = new zip.ZipWriter(new zip.BlobWriter("application/zip"), { useWebWorkers: false });
@@ -940,7 +1293,7 @@
           if (files.size) throw new Error("Unreferenced backup data.");
           // Validation is deliberately completed before touching either storage system.
           validateVfsPreload(entries.map(item => ({ ...item, path: "/" + item.path })));
-          return { version: 1, project: "/", entries, local: manifest.local };
+          return { version: 1, project: "/", entries, local: manifest.local, manualEdition: manifest.manualEdition };
         } finally { await reader.close(); }
       }
 
@@ -953,7 +1306,8 @@
         return vfsTransaction(database, 'readonly', async (store, metadata) => {
           const rows = await vfsRequest(store.getAll(vfsDirectoryRange('/', true)));
           const state = await vfsRequest(metadata.get('state'));
-          return { version: 1, project: '/', generation: state.generation, revision: state.revision || 0,
+          const manualEdition = (await vfsRequest(metadata.get(manualEditionKey))) ?? 0;
+          return { version: 1, project: '/', generation: state.generation, revision: state.revision || 0, manualEdition,
             entries: rows.map(({ id, value }) => ({ path: id.slice(1), value })) };
         });
       }
@@ -989,6 +1343,14 @@
           if (safety) await vfsRequest(metadata.put({ ...safety, savedAt: Date.now() }, 'restore-safety'));
           await vfsRequest(store.delete(vfsDirectoryRange('/')));
           for (const { path, value } of entries) await vfsRequest(store.put({ id: path, value, mtime: Date.now() }));
+          const legacySkills = entries.some(({ path }) => path.startsWith('/Skills/'));
+          if (legacySkills) await vfsRequest(metadata.delete(skillFolderMigration));
+          await vfsRequest(metadata.delete(manualRoutesMigration));
+          // Legacy backups predate edition tracking. New backups retain intentional chapter deletions.
+          const edition = snapshot.manualEdition ?? 0;
+          if (!Number.isSafeInteger(edition) || edition < 0) throw new Error('Invalid manual edition in backup.');
+          await vfsRequest(metadata.put(edition, manualEditionKey));
+          if (legacySkills || !entries.some(({ path }) => path.startsWith('/Library/'))) await vfsRequest(metadata.delete(editorLibrarySeed));
           // An explicit workspace replacement also discards legacy project history.
           await vfsRequest(metadata.delete(IDBKeyRange.bound('checkpoint-', 'checkpoint;', false, true)));
           await vfsRequest(metadata.put({ initialized: true, generation }, 'state'));
@@ -1157,7 +1519,8 @@
         const children = isDirectory ? await vfsRequest(store.getAll(directoryRange(original.id, true))) : [];
         // Snapshot before moving. A legacy tree merge can move children up into their own ancestor.
         if (move) await vfsRequest(store.delete(isDirectory ? directoryRange(original.id) : original.id));
-        for (const record of [original, ...children]) {
+        const entries = [original, ...children];
+        for (const record of entries) {
           const id = targetKey + record.id.slice(original.id.length);
           const directory = id.endsWith('/');
           const path = directory ? id.slice(0, -1) : id;
@@ -1167,6 +1530,23 @@
           const copy = { ...record, id, mtime };
           if (!move) delete copy.fileId;
           await vfsRequest(store.put(copy));
+        }
+        if ([source, target].some(path => path === '/Library' || path.startsWith(libraryRoot))) {
+          await editLibrarySelection(store, choices => {
+            const previous = new Map(choices);
+            for (const record of entries) {
+              if (record.id.endsWith('/')) continue;
+              const dest = targetKey + record.id.slice(original.id.length);
+              if (move) choices.delete(record.id);
+              choices.delete(dest);
+            }
+            if (move) for (const { id } of entries) {
+              const dest = targetKey + id.slice(original.id.length);
+              if (!isLibraryFile(id) || !isLibraryFile(dest)) continue;
+              const active = previous.get(id) ?? libraryEnabledByDefault(id);
+              if (active !== libraryEnabledByDefault(dest)) choices.set(dest, active);
+            }
+          });
         }
       }, guard);
     }
@@ -1359,10 +1739,12 @@
             }
           }
           // Removals are ordered children first, then additions are ordered parents first.
-          for (const { path: relative, after } of changes) {
+          const resetSelections = [];
+          for (const { path: relative, before, after } of changes) {
             signal?.throwIfAborted();
             const key = root + relative;
             const directory = key.endsWith('/');
+            if ((!before || !after) && isLibraryFile(key)) resetSelections.push(key);
             if (!after) {
               if (directory && await vfsRequest(store.getKey(directoryRange(key, true))) !== undefined) {
                 throw new Error(`Workspace directory changed while ${label} was running: ${relative}`);
@@ -1376,6 +1758,9 @@
                 mode: after.mode, mtime: after.mtime }));
             }
           }
+          if (resetSelections.length) await editLibrarySelection(store, paths => {
+            for (const path of resetSelections) paths.delete(path);
+          });
         }, guard, signal);
       },
 
@@ -1390,6 +1775,28 @@
       update(path, updater, options = {}) {
         const key = resolvePath('/', path);
         return write(store => changeEntry(store, key, updater, { ...options, skipUnchanged: true }), options.guard);
+      },
+
+      setLibraryFolderEnabled(folder, enabled) {
+        if (typeof folder !== 'string' || !folder.endsWith('/') ||
+            !isLibraryFile(folder.slice(0, -1)) || typeof enabled !== 'boolean') {
+          throw new TypeError('Choose a folder inside /Library/ and an on/off setting.');
+        }
+        return write(async store => {
+          const { id } = await requireDirectory(store, folder.slice(0, -1));
+          const files = (await vfsRequest(store.getAllKeys(directoryRange(id, true)))).filter(isLibraryFile);
+          if (!files.length) return;
+          await changeEntry(store, '/config.json', source => {
+            const config = JSON.parse(source ?? '{}');
+            if (!config || typeof config !== 'object' || Array.isArray(config)) {
+              throw new TypeError('config.json must contain a JSON object.');
+            }
+            const updated = changeLibrarySelection(config, choices => {
+              for (const path of files) setLibraryChoice(choices, path, enabled);
+            });
+            return updated ? JSON.stringify(updated, null, 2) : source ?? '{}';
+          }, { skipUnchanged: true });
+        });
       },
 
       // Commit a manifest edit together with its associated file, including all checks and directory creation.
@@ -1491,6 +1898,11 @@
             if (await vfsRequest(store.getKey(range)) !== undefined) fail('ENOTEMPTY', key);
           }
           await vfsRequest(store.delete(isDirectory ? directoryRange(record.id, key === '/') : record.id));
+          if (key === '/Library' || key.startsWith(libraryRoot)) {
+            await editLibrarySelection(store, paths => {
+              for (const path of paths.keys()) if (path === key || (isDirectory && path.startsWith(record.id))) paths.delete(path);
+            });
+          }
         }, guard);
       },
 
@@ -1990,7 +2402,8 @@
   }
 
   // Workstation scripts also use these compatibility entry points. Storage internals stay private.
-  Object.assign(globalThis, { VirtualFileSystem, openVfs, clearVfsWorkspace, vfsSnapshotDigest,
+  Object.assign(globalThis, { VirtualFileSystem, LibraryFileActivation, manualChapterPath, manualPageFilename,
+    isRetiredManualChapter: path => retiredSkillChapters.has(path), openVfs, clearVfsWorkspace, vfsSnapshotDigest,
     newVfsGeneration, readInstalledResource, isWorkspaceRecovering, isVfsProjectIndex, VFS_APPS_DIRECTORY });
 
   if (vfsSkipPreload || globalThis.document?.currentScript?.hasAttribute('data-vfs-workspace') ||

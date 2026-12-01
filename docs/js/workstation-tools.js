@@ -67,6 +67,15 @@ globalThis.WorkstationToolRegistry = (() => {
             .replace(/\bvfs\b/gi, 'file system');
     }
 
+    const librarySearchDescriptions = {
+        Manual: 'Search enabled SUSI Builder manual chapters for how to use Builder pages, controls, settings, and troubleshooting steps.',
+        Notebook: 'Recall decisions, explanations and lessons saved from earlier conversations in enabled Interaction Notebook entries.',
+        Archive: 'Search enabled user-supplied reference documents, including imported manuals, specifications and slides. Optionally limit the search to one topic folder.'
+    };
+    const librarySearchName = shelf => 'search_' + shelf.toLowerCase();
+
+    const librarySearchTools = new Set(['search_skills', ...Object.keys(librarySearchDescriptions).map(librarySearchName)]);
+
     function normalizeAgentToolDescriptions(descriptions) {
         const current = { ...descriptions };
         for (const [legacy, name] of renamedTools) {
@@ -78,7 +87,7 @@ globalThis.WorkstationToolRegistry = (() => {
             if (!Object.hasOwn(current, name) && Object.hasOwn(current, legacy)) current[name] = current[legacy];
             delete current[legacy];
         }
-        for (const name of ['get_datetime', 'calculator', 'search_skills', 'webfetch', 'read_attachments',
+        for (const name of ['get_datetime', 'calculator', ...librarySearchTools, 'webfetch', 'read_attachments',
             'run_bash', 'run_python', 'run_javascript', ...FILE_TOOL_NAMES,
             ...BROWSER_TOOL_SCHEMAS.map(tool => tool.name)]) {
             if (typeof current[name] === 'string') current[name] = agentToolDescription(current[name]);
@@ -155,7 +164,17 @@ globalThis.WorkstationToolRegistry = (() => {
     }
 
     function builtinTools(options) {
+        const libraryVfs = () => options.libraryVfs ?? options.skillsVfs ?? window.vfsReady;
         const resolveVfs = context => typeof options.vfs === 'function' ? options.vfs(context) : options.vfs ?? window.vfsReady;
+
+        async function searchShelf(shelf, args, context) {
+            if (typeof searchLibraryDocuments === 'undefined') await loadBuilderScript('library-search.js');
+            const result = await searchLibraryDocuments(await libraryVfs(), shelf, args, context.signal);
+            if (options.libraryPage) {
+                for (const match of result.matches) match.source = options.libraryPage(librarySearchName(shelf), match.path);
+            }
+            return result;
+        }
 
         function toolPath(value, fallback = '') {
             if (options.filePath !== undefined && value === options.filePath) return value;
@@ -270,13 +289,26 @@ globalThis.WorkstationToolRegistry = (() => {
                         }
                     }
                 },
-                handler: async (args, context) => {
-                    if (typeof SkillLibrary === 'undefined') await loadBuilderScript('skills.js');
-                    const vfs = await (options.skillsVfs ?? window.vfsReady);
-                    context.signal?.throwIfAborted();
-                    return new SkillLibrary(vfs).search(args.query, context.signal);
-                }
+                handler: (args, context) => searchShelf('Skills', args, context)
             },
+            ...Object.entries(librarySearchDescriptions).map(([shelf, description]) => ({
+                definition: {
+                    type: 'function',
+                    function: {
+                        name: librarySearchName(shelf),
+                        description: description + ' Returns source paths and matching passages for reference.',
+                        parameters: {
+                            type: 'object',
+                            properties: {
+                                query: { type: 'string', description: 'Keywords to find in document titles, paths or text.', maxLength: 200 },
+                                ...(shelf === 'Archive' && { topic: { type: 'string', description: 'Exact name of an Archive topic folder.' } })
+                            },
+                            required: ['query'], additionalProperties: false
+                        }
+                    }
+                },
+                handler: (args, context) => searchShelf(shelf, args, context)
+            })),
             {
                 capability: "files.write",
                 available: Boolean(options.runBash),
@@ -769,6 +801,8 @@ globalThis.WorkstationToolRegistry = (() => {
         static configurableTools() {
             return structuredClone([...codingTools.map(tool => tool.definition), ...tableTools]);
         }
+
+        static isLibrarySearch(name) { return librarySearchTools.has(name); }
 
         static tableTools() { return structuredClone(tableTools); }
         static isCodingTool(name, { readOnly = false } = {}) {

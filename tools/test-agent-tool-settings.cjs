@@ -47,7 +47,8 @@ test("three profiles enforce conversation, read-only and editing scopes", async 
 	for (const name of ["run_bash", "run_python", "edit_file", "write_file", "browser_click", "browser_fill", "propose_cells"]) {
 		assert.ok(!plannerTools.has(name), name);
 	}
-	assert.deepEqual([...agentEnabledTools(chat, settings, "coding")], ["calculator", "read_attachments"]);
+	assert.deepEqual([...agentEnabledTools(chat, settings, "coding")], ["calculator", "read_attachments",
+		"search_skills", "search_manual", "search_notebook", "search_archive"]);
 	assert.deepEqual([...agentEnabledTools(chat, settings, "basic")], ["calculator"]);
 	assert.deepEqual([...agentEnabledTools(builder, settings, "terminal")], []);
 	assert.deepEqual([...agentEnabledTools(builder, settings, "file")], ["read_file", "edit_file"]);
@@ -60,6 +61,27 @@ test("three profiles enforce conversation, read-only and editing scopes", async 
 	assert.equal(await tools.runTool({ function: { name: "run_bash", arguments: '{"command":"pwd"}' } }), "Unsupported tool: run_bash");
 	const withoutRuntime = new Registry({ profile: builder, enabledTools: new Set(["run_bash", "browser_read"]) });
 	assert.equal(withoutRuntime.listTools().length, 0);
+});
+
+test("Library search settings apply to both conversation pages and persist independently by profile", async () => {
+	const { store, agentEnabledTools, agentProfiles, readAgentSettings, writeAgentSettings } = fixture();
+	const profiles = agentProfiles({});
+	const searches = ["search_skills", "search_manual", "search_notebook", "search_archive"];
+	const off = Object.fromEntries(searches.map(name => [name, false]));
+	const on = Object.fromEntries(searches.map(name => [name, true]));
+	for (const id of ["chat", "planner", "builder"]) {
+		await writeAgentSettings({ toolAvailability: { [id]: off } }, {}, store);
+		const saved = await readAgentSettings(store);
+		for (const profile of Object.values(profiles)) {
+			const tools = agentEnabledTools(profile, saved, "coding");
+			for (const name of searches) assert.equal(tools.has(name), profile.id !== id);
+		}
+		const chatTools = agentEnabledTools(profiles.chat, saved);
+		for (const name of searches) assert.equal(chatTools.has(name), id !== "chat");
+		await writeAgentSettings({ toolAvailability: { [id]: on } }, {}, store);
+		const restored = agentEnabledTools(profiles[id], await readAgentSettings(store), "coding");
+		for (const name of searches) assert.ok(restored.has(name));
+	}
 });
 
 test("Builder and Planner have the default shared browser tools for their profile", async () => {

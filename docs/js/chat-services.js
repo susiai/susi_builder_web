@@ -1,6 +1,19 @@
 "use strict";
 
-function createChatServices(getVfs, { modelPreferences, readApiKey = readLLMApiKey, followDefaultChanges = false }) {
+function chatTimestamp(date = new Date()) {
+	return [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(),
+		date.getMinutes(), date.getSeconds()].map(n => String(n).padStart(2, "0")).join("-");
+}
+
+async function requestChatTitle(client, options, prompt, question, answer, signal) {
+	const { message } = await client.completeChat({ ...options, signal,
+		...(options.provider === "browser" && { maxTokens: 48, thinking: false, cacheConversation: false }),
+		messages: [{ role: "system", content: prompt },
+			{ role: "user", content: `Question: ${question}\n\nAnswer: ${answer}` }] });
+	return message.content?.trim().split(/\s+/u).slice(0, 5).join(" ");
+}
+
+function createChatServices(getVfs, { modelPreferences, readApiKey = readLLMApiKey, followDefaultChanges = false, libraryLinks = true }) {
 	const inferenceClient = llmClient.create();
 	let chatModels = {};
 
@@ -57,6 +70,17 @@ function createChatServices(getVfs, { modelPreferences, readApiKey = readLLMApiK
 		return Boolean(config && inferenceClient.supportsImages(llmClient.requestOptions(config)));
 	}
 
+	// Historical skill results store shelf-relative paths. Other Library tools return absolute paths.
+	function libraryPage(tool, path) {
+		const shelf = { search_skills: "Skills", search_manual: "Manual", search_notebook: "Notebook", search_archive: "Archive" }[tool];
+		if (!shelf || typeof path !== "string") return;
+		const root = "/Library/" + shelf + "/";
+		const file = tool === "search_skills" ? root + path : path;
+		if (!file.startsWith(root) || /[\\\x00-\x1f\x7f]/u.test(file) ||
+			file.slice(root.length).split("/").some(part => !part || part === "." || part === "..")) return;
+		return "library_editor.html?" + new URLSearchParams({ file });
+	}
+
 	function watchWorkspace({ onReset, onRecovery }) {
 		const lifetime = new AbortController();
 		const { signal } = lifetime;
@@ -68,6 +92,7 @@ function createChatServices(getVfs, { modelPreferences, readApiKey = readLLMApiK
 	}
 
 	return {
+		libraryPage: libraryLinks ? libraryPage : undefined,
 		supportsImages, watchWorkspace, chatModelChoice, resolveChatModel, saveChatModel, browserChatModels, listChatApiModels,
 		async loadChatModels() { chatModels = await pageSettings.read(modelPreferences); },
 		get ready() { return Boolean(getVfs()); },

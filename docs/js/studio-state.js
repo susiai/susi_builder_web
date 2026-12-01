@@ -1,12 +1,11 @@
 "use strict";
 
-function normalizeStudioState(state) {
+function normalizeStudioState(state, workspace = new StudioWorkspace({ studioRoot: "/" })) {
 	const tabs = [];
 	const paths = new Set();
 	if (state?.version === 1 && Array.isArray(state.tabs)) {
 		for (const entry of state.tabs) {
-			if (typeof entry?.path !== "string" || !entry.path.startsWith("/") ||
-				entry.path.endsWith("/") || entry.path.includes("\0") || paths.has(entry.path)) continue;
+			if (!workspace.contains(entry?.path) || entry.path.endsWith("/") || paths.has(entry.path)) continue;
 			paths.add(entry.path);
 			const tab = { path: entry.path };
 			if (Number.isInteger(entry.cursor?.row) && entry.cursor.row >= 0 &&
@@ -28,19 +27,22 @@ function normalizeStudioState(state) {
 		tabs,
 		activePath: paths.has(state?.activePath) ? state.activePath : tabs[0]?.path,
 		expandedFolders: Array.isArray(state?.expandedFolders)
-			? [...new Set(state.expandedFolders.filter(path => typeof path === "string" && path.startsWith("/") && path.endsWith("/")))]
+			? [...new Set(state.expandedFolders.filter(path => workspace.contains(path) && path.endsWith("/")))]
 			: [],
 		explorerOpen: state?.explorerOpen !== false
 	};
 }
 
-async function readStudioState(vfs) {
+async function readStudioState(vfs, workspace) {
 	const config = await new WorkspaceConfigStore(vfs).read();
-	return normalizeStudioState(config.codeStudio);
+	const state = workspace.root === "/" ? config.codeStudio : config.studioSessions?.[workspace.root];
+	return normalizeStudioState(state, workspace);
 }
 
-function writeStudioState(vfs, state) {
-	return new WorkspaceConfigStore(vfs).update(config => ({ ...config, codeStudio: state }));
+function writeStudioState(vfs, state, workspace) {
+	return new WorkspaceConfigStore(vfs).update(config => workspace.root === "/"
+		? { ...config, codeStudio: state }
+		: { ...config, studioSessions: { ...config.studioSessions, [workspace.root]: state } });
 }
 
 // The managed session must not recursively embed older copies of itself in config drafts.
@@ -50,6 +52,7 @@ function studioDraftText(path, text, ignorePageSettings = false) {
 		try {
 			const config = WorkspaceConfigStore.parse(text);
 			delete config.codeStudio;
+			delete config.studioSessions;
 			if (ignorePageSettings) delete config.pages;
 			return JSON.stringify(config, null, 2);
 		} catch {}
@@ -80,7 +83,7 @@ function writeStudioConfig(vfs, value, base) {
 			throw new Error("The configuration changed while you were editing.");
 		}
 		// Save user settings while retaining the latest session written by Code Studio.
-		return { ...edited, ...(keepPageSettings && { pages: current.pages }), codeStudio: current.codeStudio };
+		return { ...edited, ...(keepPageSettings && { pages: current.pages }), codeStudio: current.codeStudio, studioSessions: current.studioSessions };
 	});
 }
 

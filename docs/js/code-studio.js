@@ -1,11 +1,14 @@
 "use strict";
 
-(async () => {
+async function mountStudio(workspace) {
+	const { features } = workspace;
 	function binaryTableEditorUrl(path) {
-		return /\.(parquet|xlsx)$/i.test(path) ? tableEditorUrl(path) : null;
+		return features.tableEditor && /\.(parquet|xlsx)$/i.test(path) ? tableEditorUrl(path) : null;
 	}
 	const requested = history.state?.studioEdit?.path ?? new URLSearchParams(location.search).get("file");
-	const requestedTable = requested?.startsWith("/") && binaryTableEditorUrl(requested);
+	// A saved Code Studio link may still point to a skill from before the Library migration.
+	const legacySkillLink = workspace.root === "/" && workspace.contains(requested) && requested.startsWith("/Skills/");
+	const requestedTable = !legacySkillLink && workspace.contains(requested) && binaryTableEditorUrl(requested);
 	if (requestedTable) {
 		window.location.replace(requestedTable);
 		return;
@@ -49,7 +52,6 @@
 	const menu = document.getElementById("studio-context");
 	const menuItems = [...menu.querySelectorAll("button")];
 	const narrow = matchMedia("(max-width: 42rem)");
-	const touch = matchMedia("(pointer: coarse)");
 
 	let openFiles = new Map();
 	const fileRows = new Map();
@@ -61,6 +63,9 @@
 	let openRequest = 0;
 	let refreshRequest = 0;
 	let nextTabId = 0;
+	let libraryActivation;
+	let enabledFiles;
+	let savingLibrarySwitch = false;
 	let listedPaths;
 	let vfs;
 	let editor;
@@ -68,10 +73,10 @@
 	let previewUrl;
 	let speechSettings;
 	let speechRequest = 0;
-	const dictation = stt.createDictation({
+	const dictation = features.dictation ? stt.createDictation({
 		recordButton, stopButton: stopRecording, microphonePanel: document.getElementById("studio-microphone"),
 		update: updateDictationControls, report: showDictationStatus
-	});
+	}) : null;
 	let restoring = true;
 	let stateTimer;
 	let stateRevision = 0;
@@ -103,13 +108,13 @@
 	}
 
 	function updateDictationControls() {
-		dictationControls.hidden = !active?.session;
-		dictation.render(Boolean(speechSettings), !active?.session || editor.getReadOnly());
+		dictationControls.hidden = !dictation || !active?.session;
+		dictation?.render(Boolean(speechSettings), !active?.session || editor.getReadOnly());
 		updateChatControls();
 	}
 
 	async function refreshSpeechSettings() {
-		if (!vfs || dictation.busy || vfs.wasReset) return;
+		if (!dictation || !vfs || dictation.busy || vfs.wasReset) return;
 		const request = ++speechRequest;
 		const settings = await stt.activeSettings(vfs).catch(() => undefined);
 		if (request !== speechRequest || dictation.busy) return;
@@ -121,7 +126,7 @@
 	}
 
 	recordButton.addEventListener("click", async () => {
-		if (recordButton.disabled) return;
+		if (!dictation || recordButton.disabled) return;
 		const file = active;
 		const settings = speechSettings;
 		try {
@@ -143,7 +148,7 @@
 			showDictationStatus(canceled ? "Dictation canceled." : error?.message || "Could not record or transcribe audio.", !canceled);
 		}
 	});
-	document.getElementById("studio-dictation-cancel").addEventListener("click", dictation.cancel);
+	if (dictation) document.getElementById("studio-dictation-cancel").addEventListener("click", dictation.cancel);
 
 	function sessionSnapshot() {
 		return {
@@ -185,12 +190,12 @@
 			while (storedRevision < stateRevision) {
 				const revision = stateRevision;
 				try {
-					await writeStudioState(vfs, sessionSnapshot());
+					await writeStudioState(vfs, sessionSnapshot(), workspace);
 					storedRevision = revision;
 					if (stateError) showMessage(active?.error, Boolean(active?.error));
 					stateError = "";
 				} catch (error) {
-					stateError = error?.message || "Unable to save the Code Studio session.";
+					stateError = error?.message || "Unable to save the editor session.";
 					showMessage(`Could not save the workspace: ${stateError}`, true);
 					return false;
 				}
@@ -214,7 +219,7 @@
 	}
 
 	async function restoreSession() {
-		const state = await readStudioState(vfs);
+		const state = await readStudioState(vfs, workspace);
 		for (const path of state.expandedFolders) expanded.add(path);
 		showExplorer(state.explorerOpen);
 		const contents = await Promise.allSettled(state.tabs.map(tab => readSource(tab.path)));
@@ -292,6 +297,8 @@
 			const item = document.createElement("li");
 			const label = document.createElement("span");
 			label.textContent = entry.name;
+			const librarySwitch = libraryActivation && entry.path.startsWith("/Library/")
+				? createLibrarySwitch(entry.path, false, true) : null;
 
 			if (entry.type === "folder") {
 				const folder = document.createElement("details");
@@ -300,11 +307,12 @@
 				folder.dataset.path = entry.path;
 				folder.open = expanded.has(entry.path);
 				summary.title = entry.name;
+				if (librarySwitch) summary.append(librarySwitch);
 				summary.append(icon("place-folder"), label);
 				folder.append(summary, children);
 				renderTree(entry, children);
 				item.append(folder);
-				const play = createVfsPreviewLink(entry);
+				const play = features.projectPreview && createVfsPreviewLink(entry);
 				if (play) item.append(play);
 			} else {
 				const row = document.createElement("div");
@@ -315,7 +323,7 @@
 				if (tableUrl) name.href = tableUrl;
 				else name.type = "button";
 				name.className = "studio-filename";
-				name.title = tableUrl ? `Open ${entry.path} in Table editor` : entry.path;
+				name.title = tableUrl ? `Open ${workspace.label(entry.path)} in Table editor` : workspace.label(entry.path);
 				const fileIcon = vfsImageType(entry.path) ? "mime-image-x-generic" :
 					tableEditorUrl(entry.path) ? "mime-x-office-spreadsheet" : "mime-text-x-generic";
 				name.append(icon(fileIcon), label);
@@ -325,6 +333,7 @@
 				actions.setAttribute("aria-label", `Actions for ${entry.name}`);
 				actions.setAttribute("aria-haspopup", "menu");
 				actions.textContent = "⋯";
+				if (librarySwitch) row.append(librarySwitch);
 				row.append(name, actions);
 				item.append(row);
 			}
@@ -332,22 +341,46 @@
 		}
 	}
 
+	function updateLibrarySwitches() {
+		const disabled = !enabledFiles || savingLibrarySwitch;
+		for (const input of tree.querySelectorAll("input[data-library-file]")) {
+			input.checked = enabledFiles?.has(input.dataset.libraryFile) ?? false;
+			input.disabled = disabled;
+		}
+		for (const input of tree.querySelectorAll("input[data-library-folder]")) {
+			const folder = input.closest("details");
+			const files = folder.querySelectorAll("input[data-library-file]").length;
+			const checked = folder.querySelectorAll("input[data-library-file]:checked").length;
+			input.checked = checked > 0 && checked === files;
+			input.indeterminate = checked > 0 && checked < files;
+			input.disabled = disabled || !files;
+		}
+	}
+
 	async function refreshTree() {
 		if (restoring) return;
 		const request = ++refreshRequest;
 		try {
-			const paths = await vfs.ls("/");
+			const [listed, selection] = await Promise.all([
+				vfs.ls(workspace.root), libraryActivation?.readEnabled().catch(error => {
+					if (request === refreshRequest) showMessage("Could not read Library switches. " + error.message, true);
+				})
+			]);
+			const paths = listed.filter(path => workspace.contains(workspace.root + path));
 			if (request !== refreshRequest) return;
 			const snapshot = JSON.stringify(paths);
-			if (listedPaths === snapshot) return;
-			listedPaths = snapshot;
-			hideMenu();
-			fileRows.clear();
-			tree.replaceChildren();
-			treeEmpty.textContent = "Right-click here to create a file or folder.";
-			treeEmpty.hidden = paths.length > 0;
-			renderTree(buildVfsTree(paths), tree);
-			selectFile(selectedPath);
+			enabledFiles = selection;
+			if (listedPaths !== snapshot) {
+				listedPaths = snapshot;
+				hideMenu();
+				fileRows.clear();
+				tree.replaceChildren();
+				treeEmpty.textContent = "Right-click here to create a file or folder.";
+				treeEmpty.hidden = paths.some(Boolean);
+				renderTree(buildVfsTree(paths, workspace.root), tree);
+				selectFile(selectedPath);
+			}
+			if (libraryActivation) updateLibrarySwitches();
 		} catch {
 			if (request === refreshRequest) showMessage("Unable to read the VFS file list.", true);
 		}
@@ -370,17 +403,19 @@
 	}
 
 	function chatUnavailable() {
+		if (!features.fileChat) return "File chat is disabled in this editor.";
 		if (!active?.session) return "Open a text file to use file chat.";
 		if (active.dirty || active.error) return "Save this file before using file chat.";
-		if (restoring || navigating || active.saving || busyPaths.size || dictation.busy || editor.getReadOnly()) {
+		if (restoring || navigating || active.saving || busyPaths.size || dictation?.busy || editor.getReadOnly()) {
 			return "Wait for the current operation to finish.";
 		}
 		return "";
 	}
 
 	function updateChatControls() {
+		chatToggle.hidden = !features.fileChat;
 		const unavailable = chatUnavailable();
-		chatUndo.hidden = !lastEdit || lastEdit.path !== active?.path || !active?.session;
+		chatUndo.hidden = !features.fileChat || !lastEdit || lastEdit.path !== active?.path || !active?.session;
 		chatUndo.disabled = Boolean(unavailable || chatRun);
 		chatToggle.disabled = Boolean(unavailable || chatRun);
 		chatToggle.title = unavailable || "File chat (Ctrl+I / Command+I)";
@@ -523,19 +558,19 @@
 				loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
 			]);
 			signal.throwIfAborted();
-			const workspace = await new WorkspaceConfigStore(vfs).read();
-			const prompts = systemPromptSettings.resolve(workspace);
+			const configFile = await new WorkspaceConfigStore(vfs).read();
+			const prompts = systemPromptSettings.resolve(configFile);
 			const before = (await readSource(file.path)).text;
 			if (typeof before !== "string" ||
 				studioDraftText(file.path, before, true) !== studioDraftText(file.path, file.source, true)) {
-				throw new Error("This file changed outside Code Studio. Reload it before applying an edit.");
+				throw new Error("This file changed outside this editor. Reload it before applying an edit.");
 			}
 			signal.throwIfAborted();
 			chatStatus.textContent = "Editing " + file.name + "…";
 			const { text, reply } = await StudioFileChat.run({
 				client: llmClient.create({ readApiKey: readLLMApiKey }), config, path: file.path, source: before, instruction,
 				template: prompts.studioFile, selection, markedTemplate: prompts.studioMarked,
-				profile: agentProfiles(workspace).builder, toolSettings: agentSettings(workspace), signal,
+				profile: agentProfiles(configFile).builder, toolSettings: agentSettings(configFile), signal,
 				onStatus: status => { chatStatus.textContent = status; }
 			});
 			if (before !== text) await loadBuilderScript("vendor/diff-8.0.4.min.js");
@@ -561,7 +596,7 @@
 			const after = committed ?? before;
 			const ranges = StudioFileChat.addedRanges(before, after);
 			if (reply) {
-				document.getElementById("studio-chat-result-path").textContent = file.path;
+				document.getElementById("studio-chat-result-path").textContent = workspace.label(file.path);
 				document.getElementById("studio-chat-output").textContent = reply;
 				chatResult.showModal();
 				await new Promise(resolve => chatResult.addEventListener("close", resolve, { once: true }));
@@ -607,8 +642,8 @@
 	}
 
 	function updateFilebar(file) {
-		pathLabel.textContent = file.path;
-		pathLabel.title = file.path;
+		pathLabel.textContent = workspace.label(file.path);
+		pathLabel.title = workspace.label(file.path);
 		languageLabel.textContent = file.language;
 	}
 
@@ -632,8 +667,8 @@
 	function activate(file, focus = false) {
 		if (active !== file) {
 			closeChat();
-			const wasDictating = dictation.busy;
-			dictation.cancel();
+			const wasDictating = dictation?.busy;
+			dictation?.cancel();
 			showDictationStatus(file?.session && wasDictating ? "Dictation canceled because the active file changed." : "");
 			showImage(file);
 		}
@@ -649,7 +684,7 @@
 		updateDictationControls();
 		showMessage(file?.error, Boolean(file?.error));
 		if (!file) {
-			dictation.close();
+			dictation?.close();
 			editor?.setSession(emptySession);
 			panel.removeAttribute("aria-labelledby");
 			queueSessionSave(true);
@@ -704,7 +739,7 @@
 		label.type = "button";
 		label.id = `studio-tab-${++nextTabId}`;
 		label.className = "studio-tab-label";
-		label.title = path;
+		label.title = workspace.label(path);
 		label.setAttribute("role", "tab");
 		label.setAttribute("aria-controls", panel.id);
 		label.setAttribute("aria-selected", "false");
@@ -740,7 +775,7 @@
 	}
 
 	async function openFile(path) {
-		if (isBusy(path)) return;
+		if (!workspace.contains(path) || isBusy(path)) return;
 		const request = ++openRequest;
 		const tableUrl = binaryTableEditorUrl(path);
 		if (tableUrl) return navigateTo(tableUrl);
@@ -830,8 +865,8 @@
 		const format = row && tableFileFormat(path);
 		context = {
 			path,
-			tableUrl: format === "csv" || format === "jsonl" ? tableEditorUrl(path) : null,
-			directory: folder?.dataset.path || "/",
+			tableUrl: features.tableEditor && (format === "csv" || format === "jsonl") ? tableEditorUrl(path) : null,
+			directory: folder?.dataset.path || workspace.root,
 			focusTarget: row?.querySelector(".studio-filename") || folder?.querySelector("summary") || treeScroll
 		};
 		if (row) selectFile(context.path);
@@ -841,7 +876,7 @@
 			else if (command === "rename") item.hidden = !path;
 			else item.hidden = row ? command.startsWith("new-") : !command.startsWith("new-");
 		}
-		menu.setAttribute("aria-label", row ? "File actions" : folderHeader ? "Folder actions" : `Create in ${context.directory}`);
+		menu.setAttribute("aria-label", row ? "File actions" : folderHeader ? "Folder actions" : `Create in ${workspace.label(context.directory)}`);
 		menu.hidden = false;
 		menu.style.left = `${Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
 		menu.style.top = `${Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
@@ -862,7 +897,7 @@
 	}
 
 	async function createEntry(directory, isDirectory) {
-		const entered = window.prompt(`${isDirectory ? "New folder" : "New file"} in ${directory}\nName:`);
+		const entered = window.prompt(`${isDirectory ? "New folder" : "New file"} in ${workspace.label(directory)}\nName:`);
 		if (entered === null) return;
 		const name = entered.trim();
 		if (!name || name === "." || name === ".." || /[/\\\x00-\x1f\x7f]/.test(name)) {
@@ -883,7 +918,7 @@
 			write = isDirectory ? vfs.fileSystem.mkdir(path) : vfs.fileSystem.write(path, "", { exclusive: true });
 			pendingWrites.add(write);
 			await write;
-			if (directory !== "/") expanded.add(directory);
+			if (directory !== workspace.root) expanded.add(directory);
 			if (isDirectory) {
 				expanded.add(path + "/");
 				queueSessionSave(true);
@@ -944,7 +979,7 @@
 			if (lastEdit && pathWithin(lastEdit.path, path)) rememberEdit({ ...lastEdit, path: movedPath(lastEdit.path) });
 			for (const file of files) {
 				file.path = movedPath(file.path);
-				file.label.title = file.path;
+				file.label.title = workspace.label(file.path);
 				if (!isFolder) {
 					file.name = file.title.textContent = name;
 					file.close.setAttribute("aria-label", `Close ${name}`);
@@ -1015,9 +1050,10 @@
 
 	try {
 		vfs = await window.vfsReady;
+		if (features.librarySwitches) libraryActivation = new LibraryFileActivation(vfs);
 		refreshSpeechSettings();
 	} catch {
-		treeEmpty.textContent = "Unable to start Code Studio.";
+		treeEmpty.textContent = "Unable to start " + document.title + ".";
 		return;
 	}
 
@@ -1028,7 +1064,34 @@
 		else expanded.delete(folder.dataset.path);
 		queueSessionSave();
 	}, true);
+	tree.addEventListener("change", async event => {
+		const toggle = event.target.closest("input[data-library-file], input[data-library-folder]");
+		if (!toggle || !libraryActivation || savingLibrarySwitch) return;
+		const { libraryFile, libraryFolder } = toggle.dataset;
+		if (!workspace.contains(libraryFolder ?? libraryFile)) return;
+		// Native activation clears indeterminate and checks a mixed folder.
+		const checked = toggle.checked;
+		savingLibrarySwitch = true;
+		for (const input of tree.querySelectorAll("input[data-library-file], input[data-library-folder]")) {
+			input.disabled = true;
+		}
+		const write = libraryFolder ? libraryActivation.setFolderEnabled(libraryFolder, checked)
+			: libraryActivation.setEnabled(libraryFile, checked);
+		pendingWrites.add(write);
+		try {
+			await write;
+			showMessage();
+		} catch (error) {
+			showMessage("Could not save the Library switch. " + error.message, true);
+		} finally {
+			pendingWrites.delete(write);
+			savingLibrarySwitch = false;
+			await refreshTree();
+			if (toggle.isConnected && document.activeElement === document.body) toggle.focus({ preventScroll: true });
+		}
+	});
 	tree.addEventListener("click", (event) => {
+		if (event.target.closest("input[data-library-file]")) return;
 		const row = event.target.closest("[data-studio-file]");
 		if (!row) return;
 		const path = row.dataset.studioFile;
@@ -1036,11 +1099,8 @@
 		selectFile(path);
 		if (event.target.closest("a[href]")) return;
 		if (event.target.closest(".studio-file-actions")) menuForRow(row);
-		else if (event.detail === 0 || touch.matches) openFile(path);
-	});
-	tree.addEventListener("dblclick", (event) => {
-		const name = event.target.closest("button.studio-filename");
-		if (name) openFile(name.parentElement.dataset.studioFile);
+		// The first click already opens the file. Keyboard activation has a click count of zero.
+		else if (event.detail < 2) openFile(path);
 	});
 	explorer.addEventListener("contextmenu", (event) => {
 		if (event.target.closest('a[data-action="play"]')) return;
@@ -1115,7 +1175,7 @@
 	saveButton.addEventListener("click", () => saveFile(active));
 	document.addEventListener("keydown", (event) => {
 		if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || chatResult.open) return;
-		if (event.key.toLowerCase() === "i" && active?.session) {
+		if (event.key.toLowerCase() === "i" && features.fileChat && active?.session) {
 			event.preventDefault();
 			event.stopPropagation();
 			if (event.repeat) return;
@@ -1151,10 +1211,11 @@
 		else refreshTree();
 	});
 	window.addEventListener("focus", refreshSpeechSettings);
+	if (libraryActivation) window.addEventListener("focus", refreshTree);
 	window.addEventListener("pagehide", () => {
 		chatRun?.abort();
-		dictation.close();
-		stt.close();
+		dictation?.close();
+		if (dictation) stt.close();
 		persistSession();
 	});
 	window.addEventListener("vfs-reset", () => {
@@ -1162,8 +1223,8 @@
 		if (lastEdit) rememberEdit(undefined);
 		speechRequest += 1;
 		speechSettings = undefined;
-		dictation.close();
-		stt.close();
+		dictation?.close();
+		if (dictation) stt.close();
 		updateDictationControls();
 	});
 	window.addEventListener("pageshow", event => {
@@ -1183,13 +1244,20 @@
 	try {
 		await restoreSession();
 	} catch (error) {
-		showMessage(error?.message || "Unable to restore the Code Studio session.", true);
+		showMessage(error?.message || "Unable to restore the editor session.", true);
 	} finally {
 		restoring = false;
 		await refreshTree();
 		studio.inert = false;
 	}
-	if (requested?.startsWith("/") && !requested.endsWith("/")) await openFile(requested);
+	if (workspace.contains(requested) && !requested.endsWith("/")) {
+		const moved = legacySkillLink && !fileRows.has(requested) && fileRows.has("/Library" + requested);
+		const path = moved ? "/Library" + requested : requested;
+		for (let parent = fileRows.get(path)?.parentElement.closest("details"); parent; parent = parent.parentElement.closest("details")) {
+			parent.open = true;
+		}
+		await openFile(path);
+	} else if (requested) showMessage("Choose a file inside this editor’s workspace.", true);
 	updateChatControls();
 	restoreAfterChat().catch(error => showMessage(error.message || String(error), true));
-})();
+}

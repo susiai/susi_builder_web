@@ -39,7 +39,7 @@ Speech-to-text and speech output are off until you configure them there.
 - **Linux Terminal** opens Debian Bash in `~/susi`. The complete workspace is mounted there and SUSI’s `/bin` is
   also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
   over HTTPS. Browsers with JSPI use the native kernel. Browsers without JSPI can use the Asyncify kernel
-  with WebAssembly multi-memory. Opening `linux.html` from disk uses the same downloads from `susi.ai`.
+  with WebAssembly multi-memory. Opening `build_linux.html` from disk uses the same downloads from `susi.ai`.
   Debian boots on the first shell or Builder Chat `run_bash` request. Each boot checks for an update and can use the cached release offline.
   Type `exit` and choose **Open Bash** to open a fresh shell on the running system. Hosted Builder tabs can share it
   through a SharedWorker. Browsers that block this worker, including for local files, keep Linux in the requesting page.
@@ -51,7 +51,7 @@ Builder Chat’s `run_python` tool loads Pyodide from jsDelivr on demand, includ
 workspace files under `/workspace` and use standard Python file operations. Changes are saved back when execution
 finishes. An interrupted run discards pending writes.
 
-In [Linux Terminal](docs/linux.html), list the five examples with `ls ~/susi/bin/python_example_*.py`.
+In [Linux Terminal](docs/build_linux.html), list the five examples with `ls ~/susi/bin/python_example_*.py`.
 To try one with Builder Chat, copy `python_example_csv.py` into your project and ask Chat to run it.
 Each example creates sample input and writes results under `python-examples/` in the current directory. Edit the
 sample input and rerun the script to see different results.
@@ -71,7 +71,7 @@ as SUSI Builder. The generated app includes its own projects, conversation histo
 ## Tools and integrations
 
 - **Browser** shares screenshots or a participating app with Chat. Interactive actions require approval in Browser.
-- Use **Skill Creator** to write a skill, then enable it in **Skill Library**. Run
+- Write a skill under **Skills** in **Library Editor**, or generate one in **Skill Creator**. Check the saved file in **Library Editor** to enable it. Run
   `python3 tools/serve-webstation.py` for rendered page reading on localhost. On macOS, you can also use
   [Start Skill Creator.command](<Start Skill Creator.command>) with a workspace opened from disk.
 - **Tools** lets you edit tool descriptions and set the maximum tool calls per reply.
@@ -150,11 +150,36 @@ The adapter supplies `getasync(path)` and an atomic `update(path, transform)` th
 A missing file reads as an empty object. Each update receives the latest document, so features can
 merge their own changes in a synchronous callback. Returning `undefined` keeps the existing text.
 
+### Reusing the workspace editor
+
+Code Studio and Library Editor use the same shell, controller, and styles. To add an editor page,
+use `docs/library_editor.html` as its entry point. Set the title, navigation target, and
+`data-studio-root` on the body to an absolute VFS directory ending in `/`.
+The tree and its labels start at that directory. Links use the full VFS address in `?file=`.
+Tabs and drafts are stored per root. Code Studio retains its existing session at `config.codeStudio`.
+
+All features are enabled by default. A page can set `data-studio-disabled-features` to a
+space-separated list of `file-chat`, `dictation`, `project-preview`, and `table-editor`.
+For example, `data-studio-disabled-features="dictation project-preview"` hides the microphone
+and website preview controls while leaving the other editor actions available.
+
+### Library file activation
+
+Load `vfs.js` and `workspace-config-store.js`, then use `new LibraryFileActivation(vfs)`.
+`readEnabled()` returns a set of full VFS file paths. `setEnabled(path, boolean)` changes one
+selection atomically and returns the updated set. Pass any file under `/Library/`, including nested files.
+The Library Editor opts into the shared checkbox with `data-studio-library-switches`.
+
+Manual, Notebook, and Archive files are enabled by default. Per-file overrides live in
+`pages.library.enabled` and `pages.library.disabled` in `/config.json`. Legacy `pages.skills.enabled`
+entries are read relative to `/Library/Skills/` and converted on the first selection change.
+Shelf-specific tools use the entries in their own folder. Skill search also filters for Markdown.
+
 ### Reusing the skill library
 
 Load `docs/js/vfs.js`, `docs/js/workspace-config-store.js`, and `docs/js/skills.js` as classic
 scripts. Pass a VFS connection to `SkillLibrary`. Its methods use Markdown paths relative to
-`/Skills/`, including subfolders.
+`/Library/Skills/`, including subfolders.
 
 ```js
 const vfs = await VirtualFileSystem.open({ databaseName: "my-app" });
@@ -278,10 +303,11 @@ Open `tests/vfs-instance.html` to check database isolation, reset handling, and 
 Open `tests/project-catalog.html` to check app discovery, pinning, and concurrent manifest edits.
 Open `tests/conversation-store.html` to check saved replies, interrupted streams, and competing edits on both storage backends.
 Open `tests/workspace-run-store.html` to check run ownership, rollback at lease expiry, and restore across workspaces.
-Open `tests/skill-library.html` to check the skill lifecycle across two connections to the same workspace.
+Run `node --test tools/test-library-activation.cjs` to check skill search and activation.
 The browser loads its default workspace from `docs/vfs-preload.js`, including when GitHub Pages publishes `docs/`.
-Keep that package and the raw file index in `docs/vfs-preload.json` in sync with `vfs-preload/` when changing the
-bundled files. To read the raw files when serving the repository root, set `globalThis.VFS_PRELOAD_URL` to
+Run `python3 tools/sync-vfs-preload.py` when bundled files change. It also records manual revisions so existing
+workspaces can update unchanged chapters and keep local edits. When the manual edition changes, run
+`python3 tools/sync-chat-assets.py` to refresh the bundled VFS script. To read the raw files when serving the repository root, set `globalThis.VFS_PRELOAD_URL` to
 `../vfs-preload.json` before loading `docs/js/vfs.js`.
 
 SUSI Builder is distributed under the MIT license. The VFS source, bundled libraries, and fonts carry their own

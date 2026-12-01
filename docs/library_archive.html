@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="robots" content="noindex" />
+		<title>Document Archive</title>
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/library-archive.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/conversation-store.js"></script>
+		<script defer src="js/document-attachments.js"></script>
+		<script defer src="js/library-archive.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#library-archive"></iframe>
+		<header>
+			<h1>Document Archive</h1>
+			<p>Collect reference documents by topic. Each topic has its own folder in your workspace.</p>
+		</header>
+		<main id="layout">
+			<section>
+				<h2>Topics</h2>
+				<label for="archive-topic">Upload destination</label>
+				<select id="archive-topic" disabled><option value="">No topics yet</option></select>
+				<form id="archive-create">
+					<label for="topic-name">New topic name</label>
+					<input type="text" id="topic-name" placeholder="e.g. Product manuals" required disabled />
+					<button type="submit" disabled>Create topic</button>
+				</form>
+			</section>
+			<section>
+				<h2>Documents</h2>
+				<button type="button" id="archive-drop" aria-describedby="archive-formats" disabled>Drop here or click here</button>
+				<input type="file" id="archive-files" multiple hidden
+					accept="text/*,.txt,.md,.markdown,.csv,.tsv,.log,.json,.jsonl,.yaml,.yml,.xml,.docx,.pptx,.pdf,.xlsx" />
+				<p id="archive-formats">Add one or more files. Text and Markdown keep their format. Word (.docx), PowerPoint (.pptx), Excel (.xlsx), and PDF become Markdown.</p>
+				<label for="archive-activate"><input type="checkbox" id="archive-activate" checked disabled /> Activate content for archive tool</label>
+				<p id="archive-status" role="status" data-vfs-open-status>Opening the archive…</p>
+				<ul id="archive-errors" aria-label="Upload errors" hidden></ul>
+				<h3 id="archive-folder">Topic files</h3>
+				<p id="archive-empty">Create a topic to start your archive.</p>
+				<ul id="archive-documents" aria-labelledby="archive-folder"></ul>
+			</section>
+		</main>
+	</body>
+</html>

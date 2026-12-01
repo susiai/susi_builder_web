@@ -1,42 +1,12 @@
-<!DOCTYPE html>
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
-		<meta name="color-scheme" content="dark" />
-		<title>Code Studio</title>
-		<meta name="robots" content="noindex" />
-		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
-		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+"use strict";
 
-		<link rel="stylesheet" href="css/webstation.css" />
-		<link rel="stylesheet" href="css/context-help.css" />
-		<script defer src="js/quest-journal.js"></script>
-		<script defer src="js/context-help.js"></script>
-		<link rel="stylesheet" href="css/select.css" />
-		<link rel="stylesheet" href="css/vfs-editor.css" />
-		<link rel="stylesheet" href="css/prompt-chat.css" />
-		<link rel="stylesheet" href="css/code-studio.css" />
-		<link rel="stylesheet" href="css/speech-dictation.css" />
-		<script defer src="js/script-loader.js"></script>
-		<script defer src="js/vfs.js" data-vfs-workspace></script>
-		<script defer src="js/vfs-browser.js"></script>
-		<script defer src="js/vfs-editor.js"></script>
-		<script defer src="js/workspace-config-store.js"></script>
-		<script defer src="js/studio-state.js"></script>
-		<script defer src="js/page-settings.js"></script>
-		<script defer src="js/transformer-model-assets.js"></script>
-		<script defer src="js/stt.js"></script>
-		<script defer src="js/code-studio.js"></script>
-		<script defer src="js/select-picker.js"></script>
-		<script defer src="js/navigation-frame.js"></script>
-	</head>
-	<body id="studio-page">
-		<iframe id="site-menu" title="Pages" src="navigation.html#code-studio"></iframe>
+// Both editor pages use this shell, including when Builder runs from disk.
+(async () => {
+	document.body.insertAdjacentHTML("beforeend", `
 		<main id="code-studio" aria-labelledby="studio-title" data-explorer-open="true">
 			<aside id="studio-explorer" aria-label="Explorer">
 				<header>
-					<h1 id="studio-title">Code Studio</h1>
+					<h1 id="studio-title"></h1>
 				</header>
 				<div id="studio-tree-scroll" role="region" aria-label="VFS files and folders" tabindex="0" aria-haspopup="menu">
 					<p id="studio-tree-empty">Loading files…</p>
@@ -103,7 +73,7 @@
 						<button type="button" id="studio-chat-close" class="prompt-chat-close" aria-label="Close file chat" title="Close (Esc)">×</button>
 						<div id="studio-chat-guide" class="info-panel" popover="hint" role="region" aria-labelledby="studio-chat-guide-title">
 							<strong id="studio-chat-guide-title">How File chat works</strong>
-							<p>File chat uses the <b>Builder</b> profile’s tools for the open file. Change their availability in <a href="tools.html">Tool Definitions</a>.</p>
+							<p>File chat uses the <b>Builder</b> profile’s tools for the open file. Change their availability in <a href="configuration_tools.html">Tool Definitions</a>.</p>
 							<p>Ask about the saved file you have open, or describe a change. To focus on one passage, select it in the editor first. Try “Explain this function” or “Shorten this paragraph.”</p>
 							<p>File chat saves edits directly to the file. Choose <b>Undo AI edit</b> to reverse its last edit.</p>
 						</div>
@@ -147,5 +117,22 @@
 				<img src="icons/action-edit-delete.svg" alt="" /> Delete
 			</button>
 		</div>
-	</body>
-</html>
+	`);
+	document.getElementById("studio-title").textContent = document.title;
+	const explorerHelp = document.getElementById("studio-explorer-help");
+	if (explorerHelp) document.querySelector("#studio-explorer > header").append(explorerHelp.content.cloneNode(true));
+	try {
+		const workspace = new StudioWorkspace(document.body.dataset);
+		await Promise.all([
+			loadBuilderScript("vfs-browser.js"), loadBuilderScript("vfs-editor.js"),
+			loadBuilderScript("workspace-config-store.js"), loadBuilderScript("studio-state.js"),
+			loadBuilderScript("page-settings.js"), loadBuilderScript("context-help.js"), loadBuilderScript("select-picker.js"),
+			workspace.features.librarySwitches && loadBuilderScript("library-switch.js"),
+			workspace.features.dictation && loadBuilderScripts("transformer-model-assets.js", "stt.js"),
+			loadBuilderScript("code-studio.js")
+		]);
+		await mountStudio(workspace);
+	} catch (error) {
+		document.getElementById("studio-tree-empty").textContent = "Could not open the editor. " + error.message;
+	}
+})();

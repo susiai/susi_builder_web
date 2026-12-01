@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+		<meta name="color-scheme" content="dark" />
+		<title>Library Editor</title>
+		<meta name="robots" content="noindex" />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+
+		<link rel="stylesheet" href="css/studio-page.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/studio-workspace.js"></script>
+		<script defer src="js/studio-page.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body id="studio-page" data-studio-root="/Library/" data-studio-library-switches>
+		<iframe id="site-menu" title="Pages" src="navigation.html#library-editor"></iframe>
+		<template id="studio-explorer-help">
+			<div class="studio-explorer-help with-info">
+				<p>Check files to enable them for Library tools.</p>
+				<button type="button" class="info-button" interestfor="library-publish-guide" aria-label="How publishing to Library tools works"><span aria-hidden="true">ⓘ</span></button>
+			</div>
+			<div id="library-publish-guide" class="info-panel" popover="hint" role="region" aria-labelledby="library-publish-title">
+				<strong id="library-publish-title">Publish to Library tools</strong>
+				<p>Checking a file publishes it to Library tools in this workspace. Library tools ignore unchecked files. You can still open and edit them here.</p>
+			</div>
+		</template>
+	</body>
+</html>

@@ -1,14 +1,14 @@
 "use strict";
 
-function buildVfsTree(entries) {
-	const root = { name: "/", path: "/", type: "folder", children: new Map() };
+function buildVfsTree(entries, directory = "/") {
+	const root = { name: "/", path: directory, type: "folder", children: new Map() };
 
 	entries.forEach((entry) => {
 		if (!entry) return;
 		const isDir = entry.endsWith("/");
 		const parts = entry.split("/").filter(Boolean);
 		let current = root;
-		let currentPath = "/";
+		let currentPath = directory;
 
 		parts.forEach((part, index) => {
 			const isLast = index === parts.length - 1;
@@ -37,12 +37,7 @@ function buildVfsTree(entries) {
 }
 
 function sortedVfsChildren(node) {
-	return Array.from(node.children.values()).sort((a, b) => {
-		if (a.type !== b.type) {
-			return a.type === "folder" ? -1 : 1;
-		}
-		return a.name.localeCompare(b.name);
-	});
+	return Array.from(node.children.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function tableFileFormat(path) {
@@ -55,7 +50,7 @@ function vfsImageType(path) {
 }
 
 function tableEditorUrl(path) {
-	return (tableFileFormat(path) || /\.xlsx$/i.test(path)) ? "table.html?" + new URLSearchParams({ file: path }) : null;
+	return (tableFileFormat(path) || /\.xlsx$/i.test(path)) ? "build_table.html?" + new URLSearchParams({ file: path }) : null;
 }
 
 function decodeTableText(format, bytes) {

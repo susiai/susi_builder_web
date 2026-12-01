@@ -184,16 +184,12 @@ function createChatTimeline(vfs) {
 		const request = (async () => {
 			const { chatTitle } = systemPromptSettings.resolve(await new WorkspaceConfigStore(vfs).read());
 			const client = llmClient.create({ readApiKey: readLLMApiKey });
-			return client.completeChat({ ...llmClient.requestOptions(config),
-				...(config.chatProvider === "browser" && { maxTokens: 48, thinking: false, cacheConversation: false }),
-				messages: [{ role: "system", content: chatTitle },
-					{ role: "user", content: `Question: ${question}\n\nAnswer: ${answer}` }] });
+			return requestChatTitle(client, llmClient.requestOptions(config), chatTitle, question, answer);
 		})();
 		if (config.chatProvider === "browser") browserTitle = request;
-		let response;
-		try { response = await request; }
+		let title;
+		try { title = await request; }
 		finally { if (browserTitle === request) browserTitle = undefined; }
-		const title = response.message.content?.trim().split(/\s+/u).slice(0, 5).join(" ");
 		if (!title || vfs.wasReset || isWorkspaceRecovering()) return;
 		return saveTitle(key, title, { question, answer });
 	}
@@ -207,8 +203,7 @@ function createChatTimeline(vfs) {
 		for (;;) {
 			if (vfs.wasReset || isWorkspaceRecovering()) throw new Error("Chat history is unavailable.");
 			const date = new Date();
-			const key = [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(),
-				date.getMinutes(), date.getSeconds()].map(n => String(n).padStart(2, "0")).join("-");
+			const key = chatTimestamp(date);
 			try {
 				await vfs.put(path(key), source, { exclusive: true });
 				return key;
@@ -236,6 +231,10 @@ function createChatTimeline(vfs) {
 
 	const services = createChatServices(() => vfs, { modelPreferences: "chatTimelineModels", followDefaultChanges: true });
 	return Object.assign(services, {
+		notebookContext({ turns, config }, prompts) {
+			return [...chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) }),
+				{ role: "user", content: prompts.chatSummary }];
+		},
 		store, create: () => createChatFile("[]"), generateTitle, rename, remove, matchHistory,
 		importJSON,
 		exportJSON: (turns, key) => JSON.stringify(addTitle(chatTimelineMessages.encode(turns), titles.get(key)), null, 2),
@@ -289,7 +288,7 @@ function createChatTimeline(vfs) {
 			const settings = agentSettings(saved);
 			const enabledTools = agentEnabledTools(profile, settings);
 			const attachments = turn.attachments?.filter(file => !file.imageUrl);
-			const registry = new WorkstationToolRegistry({ profile, enabledTools, attachments });
+			const registry = new WorkstationToolRegistry({ profile, enabledTools, attachments, libraryVfs: vfs, libraryPage: services.libraryPage });
 			turns[0].systemMessage ??= { role: "system", content: [prompts.chat, profile.instructions].filter(Boolean).join("\n\n") };
 			await seedChatAttachments(attachments, enabledTools, registry, signal, onMessage);
 			await runAgent({ client: llmClient.create({ readApiKey: readLLMApiKey }), config, registry,
@@ -304,7 +303,7 @@ async function mountTimelineChat() {
 	const status = document.getElementById("chat-opening");
 	try {
 		const timeline = createChatTimeline(await window.vfsReady);
-		mountChatWorkbench({ workspace: timeline, timeline: true, conversationStore: timeline.store, fixedProfile: "chat" });
+		mountChatWorkbench({ workspace: timeline, timeline: true, notebook: true, conversationStore: timeline.store, fixedProfile: "chat" });
 		status.remove();
 	} catch (error) {
 		status.textContent = "Could not open Chat. " + (error.message || error);

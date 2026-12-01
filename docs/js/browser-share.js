@@ -106,7 +106,7 @@ function createSusiBrowserTarget(doc = document) {
 	const button = document.querySelector("button[data-susi-share]");
 	if (!button || !script || window !== window.top) return;
 	// An app can host a copy of this file and explicitly configure its trusted SUSI Builder URL.
-	const hubUrl = new URL(script.dataset.susiUrl || "../browser.html", script.src);
+	const hubUrl = new URL(script.dataset.susiUrl || "../configuration_browser.html", script.src);
 	if (!["http:", "https:", "file:"].includes(hubUrl.protocol)) return;
 	const protocol = "webstation-app-v1";
 	const allowedOrigin = hubUrl.protocol === "file:" ? "null" : hubUrl.origin;

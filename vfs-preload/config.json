@@ -9,8 +9,8 @@
   "chatLocalFallback": "lfm2.5-350m-wasm",
   "thinking": false,
   "pages": {
-    "skills": {
-      "enabled": ["app-icon-and-favicon.md"]
+    "library": {
+      "enabled": ["/Library/Skills/app-icon-and-favicon.md"]
     }
   },
   "mcpServers": [],

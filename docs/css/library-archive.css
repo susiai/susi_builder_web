@@ -1,0 +1,40 @@
+#layout {
+	grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
+}
+
+#archive-create {
+	margin-top: 1.5rem;
+}
+
+#archive-drop {
+	width: 100%;
+	min-height: 8rem;
+	padding: 1rem;
+	border: 2px dashed var(--color-border);
+	background: var(--color-surface-inset);
+	color: var(--color-primary);
+	font-size: 1.1rem;
+}
+
+#archive-drop:enabled:is(:hover, :focus-visible),
+#archive-drop.is-dragging {
+	border-color: var(--color-primary);
+	background: var(--color-accent-soft);
+}
+
+#archive-formats {
+	color: var(--color-muted);
+	font-size: 0.9rem;
+}
+
+#archive-errors, #archive-documents, #archive-status {
+	overflow-wrap: anywhere;
+}
+
+#archive-folder {
+	margin-top: 1.5rem;
+}
+
+@media (max-width: 46rem) {
+	#layout { grid-template-columns: minmax(0, 1fr); }
+}

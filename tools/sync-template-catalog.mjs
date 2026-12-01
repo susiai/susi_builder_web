@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import '../docs/templates/catalog.js';
 
 const { designs, purposes } = globalThis.templateCatalog;
-const page = new URL('../docs/create_app.html', import.meta.url);
+const page = new URL('../docs/template.html', import.meta.url);
 const original = await readFile(page, 'utf8');
 const license = await readFile(new URL('../LICENSE', import.meta.url), 'utf8');
 const publishedLicense = new URL('../docs/templates/susi-MIT.txt', import.meta.url);

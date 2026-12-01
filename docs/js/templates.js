@@ -394,9 +394,9 @@
 			play.textContent = 'View app ↗';
 			play.removeAttribute('aria-label');
 			const studio = document.createElement('a');
-			studio.href = 'code-studio.html?' + new URLSearchParams({ file: project.path + 'index.html' });
+			studio.href = 'build_codestudio.html?' + new URLSearchParams({ file: project.path + 'index.html' });
 			studio.textContent = 'Open Code Studio';
-			const chat = document.createElement('a'); chat.href = 'coding_agent.html?' + new URLSearchParams({ project: project.path });
+			const chat = document.createElement('a'); chat.href = 'build_codingagent.html?' + new URLSearchParams({ project: project.path });
 			chat.id = 'template-continue-chat';
 			chat.textContent = 'Edit with Coding Agent';
 			document.getElementById('template-created-links').replaceChildren(chat, play, studio);

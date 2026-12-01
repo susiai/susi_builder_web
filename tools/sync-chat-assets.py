@@ -20,20 +20,23 @@ def main():
         parser.error("Unexpected format in docs/js/template-static.js")
     resources = json.loads(data.removesuffix(closing))
 
-    for path, section in (("docs/models.html", "chat model settings"), ("docs/chat.html", "chat intro"),
-                          ("docs/tools.html", "tool settings")):
+    for old_path in ("docs/models.html", "docs/tools.html", "docs/coding_agent.html"):
+        resources.pop(old_path, None)
+
+    for path, section in (("docs/configuration_models.html", "chat model settings"), ("docs/chat.html", "chat intro"),
+                          ("docs/configuration_tools.html", "tool settings")):
         marker = f"<!-- shared {section} -->"
         parts = (root / path).read_text(encoding="utf-8").split(marker)
         if len(parts) != 3 or not parts[1].strip():
             parser.error(f"Missing shared {section} in {path}")
         resources[path] = marker + parts[1] + marker
     # Both native pages include the intro in their initial HTML, including when opened from disk.
-    resources.pop("docs/coding_agent.html", None)
-    agent_page = root / "docs/coding_agent.html"
+    resources.pop("docs/build_codingagent.html", None)
+    agent_page = root / "docs/build_codingagent.html"
     agent_html = agent_page.read_text(encoding="utf-8")
     sections = agent_html.split("<!-- shared chat intro -->")
     if len(sections) != 3:
-        parser.error("Missing shared chat intro in docs/coding_agent.html")
+        parser.error("Missing shared chat intro in docs/build_codingagent.html")
     updated_agent = sections[0] + resources["docs/chat.html"] + sections[2]
     if updated_agent != agent_html:
         if args.check:
@@ -53,7 +56,7 @@ def main():
         "docs/css/chat-renderer.css", "docs/js/chat-renderer.js", "docs/js/chat-session.js",
         "docs/js/chat-services.js", "docs/js/chat-workbench.js",
         "docs/js/coding-agent-chat.js", "docs/js/coding-agent-workspace.js",
-        "docs/js/chat-file-review.js", "docs/js/conversation-store.js",
+        "docs/js/chat-file-review.js", "docs/js/conversation-store.js", "docs/js/document-attachments.js", "docs/js/skills.js", "docs/js/library-search.js",
         "docs/js/vendor/diff-8.0.4.min.js", "docs/js/vendor/diff-LICENSE.txt",
         "docs/js/chat-workspace.js", "docs/js/chat-app.js", "docs/js/vfs.js", "docs/js/vfs-projects.js",
         "docs/js/workstation-tools.js", "docs/js/workstation-state.js",

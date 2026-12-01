@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="robots" content="noindex" />
+		<title>Builder Manual</title>
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/library-manual.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/vendor/markdown-it-15.0.3.min.js"></script>
+		<script defer src="js/manual-viewer.js"></script>
+		<script defer src="js/library-browser.js"></script>
+		<script>document.addEventListener("DOMContentLoaded", () => openLibrary());</script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body class="library-browser-page">
+		<iframe id="site-menu" title="Pages" src="navigation.html#library-manual"></iframe>
+		<header><h1>Builder Manual</h1></header>
+		<main id="layout" data-library-root="/Library/Manual/" data-ordered-chapters data-item-name="chapter">
+			<nav id="manual-chapters" aria-labelledby="manual-chapters-title">
+				<h2 id="manual-chapters-title">Chapters</h2>
+				<div id="manual-chapter-list"></div>
+			</nav>
+			<section id="manual-reading-pane" aria-label="Selected chapter">
+				<p id="manual-status" role="status" data-vfs-open-status
+					data-empty-message="There are no chapters in /Library/Manual/. Workspace can restore the bundled files.">Opening the manual…</p>
+				<div id="manual-chapter" tabindex="-1" hidden></div>
+			</section>
+		</main>
+	</body>
+</html>

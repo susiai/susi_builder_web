@@ -1,22 +1,26 @@
 "use strict";
 
 globalThis.SkillLibrary = (() => {
-	const root = "/Skills/";
+	const root = "/Library/Skills/";
 	const decoder = new TextDecoder("utf-8", { fatal: true });
 	const markdownPath = path => typeof path === "string" && /\.md$/i.test(path) &&
 		path.split("/").every(part => part && part !== "." && part !== "..") && !/[\\\x00-\x1f\x7f]/.test(path);
 	const normalize = text => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
-	function enabledPaths(config) {
-		const enabled = config.pages?.skills?.enabled;
-		return new Set(Array.isArray(enabled) ? enabled.filter(markdownPath) : []);
+	function skillPaths(absolutePaths) {
+		return new Set([...absolutePaths].filter(path => path.startsWith(root))
+			.map(path => path.slice(root.length)).filter(markdownPath));
 	}
 
 	return class SkillLibrary {
 		#vfs;
 		#defaults;
+		#activation;
 
-		constructor(vfs) { this.#vfs = vfs; }
+		constructor(vfs) {
+			this.#vfs = vfs;
+			this.#activation = new LibraryFileActivation(vfs, root);
+		}
 
 		static validName(name) {
 			return typeof name === "string" && name.trim().length > 0 && name.length <= 80 &&
@@ -26,7 +30,7 @@ globalThis.SkillLibrary = (() => {
 		static displayName(path) { return path.split("/").at(-1).replace(/\.md$/i, "").replace(/[-_]+/g, " "); }
 
 		filePath(path) {
-			if (!markdownPath(path)) throw new Error("Choose a Markdown file in /Skills/.");
+			if (!markdownPath(path)) throw new Error("Choose a Markdown file in /Library/Skills/.");
 			return root + path;
 		}
 
@@ -39,29 +43,14 @@ globalThis.SkillLibrary = (() => {
 			return { path, title, content };
 		}
 
-		async readEnabled() { return enabledPaths(await new WorkspaceConfigStore(this.#vfs).read()); }
-
-		async #changeApproval(path, enabled, file) {
-			// The same VFS transaction owns the file check/change and the config store's edit.
-			const storage = file ? { update: (key, edit) => this.#vfs.fileSystem.updateWithFile(key, edit, file) } : this.#vfs;
-			const saved = await new WorkspaceConfigStore(storage).update(config => {
-				const next = enabledPaths(config);
-				if (next.has(path) === enabled) return;
-				if (enabled) next.add(path);
-				else next.delete(path);
-				return { ...config, pages: { ...config.pages, skills: { ...config.pages?.skills, enabled: [...next] } } };
-			});
-			return enabledPaths(saved);
-		}
+		async readEnabled() { return skillPaths(await this.#activation.readEnabled()); }
 
 		async setEnabled(path, enabled) {
-			const target = this.filePath(path);
-			if (typeof enabled !== "boolean") throw new TypeError("Choose whether the skill is enabled.");
-			return this.#changeApproval(path, enabled, enabled ? { action: "require", path: target } : undefined);
+			return skillPaths(await this.#activation.setEnabled(this.filePath(path), enabled));
 		}
 
 		#createFile(path, value) {
-			return this.#changeApproval(path, false, { action: "create", path: this.filePath(path), value });
+			return this.#activation.createFile(this.filePath(path), value);
 		}
 
 		async create(name, body) {
@@ -75,7 +64,7 @@ globalThis.SkillLibrary = (() => {
 		}
 
 		async delete(path) {
-			return this.#changeApproval(path, false, { action: "remove", path: this.filePath(path) });
+			return skillPaths(await this.#activation.removeFile(this.filePath(path)));
 		}
 
 		async #loadDefaults() {
@@ -116,7 +105,7 @@ globalThis.SkillLibrary = (() => {
 			return added;
 		}
 
-		async search(query, signal) {
+		async search(query, signal, bestPassage) {
 			if (typeof query !== "string" || query.length > 200) throw new Error("Enter a skill query of up to 200 characters.");
 			const terms = [...new Set(normalize(query).match(/[\p{L}\p{N}]{2,}/gu) || [])].slice(0, 12);
 			if (!terms.length) throw new Error("Enter at least one keyword for the skill search.");
@@ -137,6 +126,7 @@ globalThis.SkillLibrary = (() => {
 				const content = normalize(skill.content);
 				const rank = terms.reduce((score, term) => score + (heading.includes(term) ? 4 : content.includes(term) ? 1 : 0), 0);
 				if (rank) matches.push({ path, rank, title: skill.title.slice(0, 160), content: skill.content.slice(0, 16000),
+					...(bestPassage && { excerpt: bestPassage(skill.content, terms).excerpt }),
 					truncated: skill.content.length > 16000 });
 			}
 			// A skill can be disabled while search is reading its Markdown.

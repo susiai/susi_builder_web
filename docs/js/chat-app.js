@@ -1,6 +1,6 @@
 "use strict";
 
-// Entry point for generated apps. The full Chat UI and agent loop are shared with coding_agent.html.
+// Entry point for generated apps. The full Chat UI and agent loop are shared with build_codingagent.html.
 const susiChatApp = (() => {
 	let workspace;
 

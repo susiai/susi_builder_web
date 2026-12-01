@@ -1,6 +1,6 @@
 # Website templates
 
-`create_app.html` creates independent website projects. Design, purpose, page structure, building blocks, and libraries
+`template.html` creates independent website projects. Design, purpose, page structure, building blocks, and libraries
 can be combined. Purpose selects editable recommendations; changing a design keeps the other choices. The live preview
 uses the same generated files as project creation and does not write a temporary project to the VFS.
 

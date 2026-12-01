@@ -4,14 +4,14 @@
 	const get = id => document.getElementById(id);
 	const sourceForm = get("skill-source-form"), url = get("skill-source-url");
 	const promptForm = get("skill-prompts-form"), bodyPrompt = get("skill-body-prompt"), namePrompt = get("skill-name-prompt");
-	const draftForm = get("skill-draft-form"), draftName = get("skill-draft-name"), draftText = get("skill-draft-text");
 	const generate = get("skill-generate"), cancel = get("skill-cancel");
 	const capture = get("skill-capture"), captureHelp = get("skill-capture-help");
 	const screenshotPreview = get("skill-screenshot-preview"), screenshotImage = get("skill-screenshot-image");
 	const generateScreenshot = get("skill-generate-screenshot"), discardScreenshot = get("skill-discard-screenshot");
-	const write = get("skill-write"), savePrompts = get("skill-save-prompts"), save = get("skill-save");
+	const savePrompts = get("skill-save-prompts");
+	const restore = get("skill-restore"), restoreStatus = get("skill-restore-status");
 	const libraryLink = get("skill-open-library");
-	const sourceStatus = get("skill-source-status"), promptsStatus = get("skill-prompts-status"), saveStatus = get("skill-save-status");
+	const sourceStatus = get("skill-source-status"), promptsStatus = get("skill-prompts-status");
 	const modelLabel = get("skill-creator-model"), modelWarning = get("skill-creator-model-warning");
 	const modelLoading = get("skill-model-loading");
 	const client = llmClient.create({ readApiKey: readLLMApiKey });
@@ -36,7 +36,6 @@
 	};
 	let skills, modelAvailable = false, imageModelAvailable = false, modelRequest = 0, operation, saving = false;
 	let screenshot;
-	let draftSaved = false;
 
 	function notice(element, message, error = false) {
 		element.textContent = message;
@@ -51,9 +50,8 @@
 		discardScreenshot.disabled = locked;
 		cancel.hidden = !operation;
 		cancel.disabled = operation?.signal.aborted ?? false;
-		url.disabled = write.disabled = savePrompts.disabled = save.disabled = locked;
-		write.textContent = draftForm.hidden || draftSaved ? "New skill" : "Continue writing";
-		bodyPrompt.readOnly = namePrompt.readOnly = draftName.readOnly = draftText.readOnly = locked;
+		url.disabled = savePrompts.disabled = restore.disabled = locked;
+		bodyPrompt.readOnly = namePrompt.readOnly = locked;
 	}
 
 	async function readPage(address, signal) {
@@ -155,26 +153,18 @@
 		return reply.trim();
 	}
 
-	function openDraft(body) {
-		draftText.value = body;
-		draftName.value = "";
-		draftForm.hidden = false;
-		draftSaved = false;
-		get("skill-draft-empty").hidden = true;
-		libraryLink.hidden = true;
-		notice(saveStatus, "");
+	async function saveGeneratedSkill(name, body, signal) {
+		for (let copy = 1; ; copy += 1) {
+			signal.throwIfAborted();
+			const suffix = copy === 1 ? "" : ` (${copy})`;
+			const title = name.slice(0, 80 - suffix.length).trimEnd() + suffix;
+			try {
+				return await skills.create(title, body);
+			} catch (error) {
+				if (error.code !== "EEXIST" && error.code !== "EISDIR") throw error;
+			}
+		}
 	}
-
-	write.addEventListener("click", () => {
-		if (draftForm.hidden || draftSaved) openDraft("## When to use\n\n## Steps\n");
-		controls();
-		draftName.focus();
-	});
-	draftForm.addEventListener("input", () => {
-		if (!draftSaved) return;
-		draftSaved = false;
-		controls();
-	});
 
 	promptForm.addEventListener("submit", async event => {
 		event.preventDefault();
@@ -220,12 +210,17 @@
 	sourceForm.addEventListener("submit", async event => {
 		event.preventDefault();
 		const fromScreenshot = event.submitter === generateScreenshot;
-		if ((fromScreenshot ? generateScreenshot : generate).disabled || !promptForm.reportValidity()) return;
+		if ((fromScreenshot ? generateScreenshot : generate).disabled) return;
+		if (!promptForm.checkValidity()) {
+			get("skill-prompt-settings").open = true;
+			promptForm.reportValidity();
+			return;
+		}
 		const image = fromScreenshot ? screenshot : undefined;
 		modelRequest += 1;
 		const controller = operation = new AbortController();
 		const { signal } = controller;
-		let haveNewDraft = false;
+		libraryLink.hidden = true;
 		notice(sourceStatus, "Preparing to generate a skill…");
 		controls();
 		try {
@@ -251,20 +246,20 @@
 			notice(sourceStatus, "Generating the skill text…");
 			const body = await ask(config, prompts.bodyPrompt, input, signal, image);
 			signal.throwIfAborted();
-			openDraft(body);
-			haveNewDraft = true;
 			notice(sourceStatus, "Generating a skill name…");
 			const name = (await ask(config, prompts.namePrompt, { skill: body.slice(0, 15000) }, signal))
 				.replace(/^#+\s+/, "").replace(/^["“`]([^\n]*)["”`]$/, "$1").trim();
 			signal.throwIfAborted();
-			if (!SkillLibrary.validName(name)) throw new Error("The model did not return a usable name. Enter a name in the draft.");
-			draftName.value = name;
-			notice(sourceStatus, input.truncated ? "Draft ready. Only part of the web page could be included." : "Draft ready.");
-			draftName.focus();
+			const fallbackName = SkillLibrary.validName(input.title) ? input.title.trim() : image ? "Screenshot skill" : "Web page skill";
+			notice(sourceStatus, "Saving the skill…");
+			const path = await saveGeneratedSkill(SkillLibrary.validName(name) ? name : fallbackName, body, signal);
+			libraryLink.href = "library_editor.html?" + new URLSearchParams({ file: skills.filePath(path) });
+			libraryLink.hidden = false;
+			const saved = `Saved ${path}. Check it in Library Editor to make it available to Chat.`;
+			notice(sourceStatus, input.truncated ? saved + " Only part of the web page could be included." : saved);
+			libraryLink.focus();
 		} catch (error) {
-			const message = signal.aborted ? "Generation canceled." : error.message || String(error);
-			notice(sourceStatus, haveNewDraft && signal.aborted ? "Naming canceled. You can name and save the draft." : message,
-				!signal.aborted);
+			notice(sourceStatus, signal.aborted ? "Generation canceled." : error.message || String(error), !signal.aborted);
 		} finally {
 			operation = undefined;
 			renderModelProgress(modelLoading);
@@ -278,21 +273,15 @@
 	});
 	window.addEventListener("pagehide", () => operation?.abort());
 
-	draftForm.addEventListener("submit", async event => {
-		event.preventDefault();
+	restore.addEventListener("click", async () => {
 		if (!skills || operation || saving) return;
 		saving = true;
-		libraryLink.hidden = true;
 		controls();
 		try {
-			const path = await skills.create(draftName.value.trim(), draftText.value);
-			draftSaved = true;
-			libraryLink.href = "skill_library.html?" + new URLSearchParams({ file: path });
-			libraryLink.hidden = false;
-			notice(saveStatus, "Skill saved. Activate it in Skill Library before using it in Chat.");
+			const added = await skills.installDefaults();
+			notice(restoreStatus, added ? `Added ${added} default ${added === 1 ? "skill" : "skills"}.` : "All default skills are already present.");
 		} catch (error) {
-			notice(saveStatus, error.code === "EEXIST" ? "A skill with this name already exists. Choose another name."
-				: error.message || String(error), true);
+			notice(restoreStatus, error.message || "Could not add default skills.", true);
 		} finally { saving = false; controls(); }
 	});
 

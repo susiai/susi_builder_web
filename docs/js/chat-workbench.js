@@ -1,7 +1,7 @@
 "use strict";
 
-function mountChatWorkbench({ workspace, conversationStore, timeline = false, fixedProfile, projectsRoot, showProjectPreview,
-	modelHref = "models.html", toolsHref = "tools.html", demo = false, container = document.body }) {
+function mountChatWorkbench({ workspace, conversationStore, timeline = false, notebook = false, fixedProfile, projectsRoot, showProjectPreview,
+	modelHref = "configuration_models.html", toolsHref = "configuration_tools.html", demo = false, container = document.body }) {
 	const sidebarTitle = timeline ? "Timeline" : "Projects";
 	const modelPickerLabel = timeline ? "Model for this chat" : "Model for this project";
 	const chooseItem = timeline ? "Choose a chat" : "Choose a project";
@@ -27,9 +27,9 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		return;
 	}
 	const conversations = conversationStore || ConversationStore.forBrowser();
-	for (const link of document.querySelectorAll('#chat a[href="models.html"]')) {
+	for (const link of document.querySelectorAll('#chat a[href="configuration_models.html"]')) {
 		link.href = modelHref;
-		if (link.closest("#chat-model-warning") && modelHref !== "models.html") link.textContent = "Choose a model in Configuration";
+		if (link.closest("#chat-model-warning") && modelHref !== "configuration_models.html") link.textContent = "Choose a model in Configuration";
 	}
 	const chatLog = document.getElementById("chat-log");
 	const chatScroll = document.getElementById("chat-scroll");
@@ -70,6 +70,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 	const chatNewDialog = document.getElementById("chat-new-dialog");
 	const chatCopyStatus = document.getElementById("chat-copy-status");
 	const chatExport = document.getElementById("chat-export");
+	const notebookButton = document.getElementById("chat-create-notebook");
+	let openingNotebook = false;
 	const chatExportMarkdown = document.getElementById("chat-export-markdown");
 	const searchToggle = document.getElementById("chat-search-toggle");
 	const searchForm = document.getElementById("chat-search");
@@ -96,6 +98,25 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		"application/json", timeline ? activeProject + ".json" : "conversation.json"));
 	chatExportMarkdown.addEventListener("click", () => downloadConversation(
 		ConversationStore.exportMarkdown(timeline ? undefined : activeProject, session.turns), "text/markdown;charset=utf-8", "conversation.md"));
+	notebookButton?.addEventListener("click", async () => {
+		if (notebookButton.disabled) return;
+		openingNotebook = true;
+		updateControls();
+		const snapshot = { turns: structuredClone(session.turns), config: currentConfig,
+			project: activeProject, profile: agentChoice.value };
+		try {
+			const vfs = await window.vfsReady;
+			const saved = await new WorkspaceConfigStore(vfs).read();
+			const prompts = systemPromptSettings.resolve(saved);
+			await notebookEntry.open(vfs, workspace.notebookContext(snapshot, prompts, saved), snapshot.config);
+		} catch (error) {
+			setStatus("Could not open Interaction Notebook. " + (error.message || error), true);
+		} finally {
+			openingNotebook = false;
+			updateControls();
+		}
+	});
+
 	const agentChoice = document.getElementById("chat-agent");
 	let activeTask;
 	let stopWatchingRuns;
@@ -303,6 +324,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		const replying = replyBusy();
 		const queued = Boolean(promptQueues.get(historyKey())?.length);
 		chatExport.disabled = chatExportMarkdown.disabled = searchToggle.disabled = !turns.length;
+		if (notebookButton) notebookButton.disabled = openingNotebook || !turns.length || !canSendPrompt() || replying || composerBusy || queued;
 		if (!turns.length && !searchForm.hidden) closeSearch(false);
 		updateSearch();
 		agentChoice.disabled = Boolean(fixedProfile) || !workspace.ready || replying;
@@ -832,8 +854,9 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 		const resultLabel = document.createElement("div");
 		resultLabel.textContent = "Result";
 		details.append(resultLabel);
-		if (name === "search_skills") {
-			summary.textContent = "Skill search";
+		if (WorkstationToolRegistry.isLibrarySearch(name)) {
+			const shelf = name.slice("search_".length);
+			summary.textContent = name === "search_skills" ? "Skill search" : shelf[0].toUpperCase() + shelf.slice(1) + " search";
 			let search;
 			try { search = JSON.parse(message.content); } catch { /* Show the tool error as text below. */ }
 			if (typeof search?.query === "string" && Number.isSafeInteger(search.total) && Array.isArray(search.matches) &&
@@ -842,17 +865,22 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 				const list = document.createElement("ul");
 				for (const match of search.matches) {
 					const item = document.createElement("li");
-					const href = workspace.skillPage?.(match.path);
+					const href = workspace.libraryPage?.(name, match.path);
 					if (href) {
 						const link = document.createElement("a");
 						link.href = href;
 						link.textContent = match.title;
 						item.append(link);
 					} else item.textContent = match.title;
+					if (typeof match.excerpt === "string" && match.excerpt) {
+						const excerpt = document.createElement("p");
+						excerpt.textContent = match.excerpt;
+						item.append(excerpt);
+					}
 					list.append(item);
 				}
 				const empty = document.createElement("p");
-				empty.textContent = "No matching skills.";
+				empty.textContent = name === "search_skills" ? "No matching skills." : "No matching documents.";
 				details.append(search.matches.length ? list : empty);
 				replies.append(details);
 				return;
@@ -1517,7 +1545,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 				onToolStart(call) {
 					reply.flush();
 					let activity = "Running tools…";
-					if (call.function.name === "search_skills") activity = "Searching skills…";
+					if (WorkstationToolRegistry.isLibrarySearch(call.function.name)) activity = "Searching " + call.function.name.slice(7) + "…";
 					if (call.function.name === "webfetch") activity = "Fetching a webpage…";
 					if (call.function.name === "read_attachments") activity = "Reading attachments…";
 					if (call.function.name === "run_bash") activity = "Running Bash command…";
@@ -2035,17 +2063,17 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 			<div class="info-panel" id="agent-guide" popover="hint" role="region" aria-label="Agent profiles">
 				${fixedProfile ? `<p>This chat uses the fixed <b>${fixedName}</b> profile.</p>` :
 					'<p><b>Builder</b> can edit project files and run code. <b>Planner</b> can read project files to plan and review changes. <b>Chat</b> answers questions without access to project files.</p>'}
-				<p>Change which tools the profile can use in <a id="chat-tool-settings" href="tools.html">Tool Definitions</a>.</p>
+				<p>Change which tools the profile can use in <a id="chat-tool-settings" href="configuration_tools.html">Tool Definitions</a>.</p>
 			</div>
 			<p id="chat-status" data-vfs-open-status role="status">Loading configuration…</p>
 			<button id="chat-new" type="button"${timeline ? " hidden" : ""} disabled>New chat</button>
 			<p id="chat-model">
 				<span id="chat-model-name" aria-live="polite">Loading model…</span>
 				<select id="chat-model-picker" aria-label="${modelPickerLabel}" disabled><option>Workspace default</option></select>
-				<a href="models.html">Models</a>
+				<a href="configuration_models.html">Models</a>
 			</p>
 			<p id="chat-model-warning" class="model-required" role="alert" hidden>
-				<strong>No model active.</strong> <a href="models.html">Choose a model in Models</a> to start chatting.
+				<strong>No model active.</strong> <a href="configuration_models.html">Choose a model in Models</a> to start chatting.
 			</p>
 			<div id="chat-model-loading" class="model-loading" hidden>
 				<progress aria-label="Browser chat model loading"></progress>
@@ -2095,7 +2123,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 			<p id="chat-attachment-destination" hidden></p>
 			<ul id="chat-attachments" class="chat-attachments" aria-label="Files attached to the draft" hidden></ul>
 			<p id="chat-image-model-notice" role="status" hidden>To send images, choose a vision-capable model in
-				<a href="models.html" target="_blank" rel="noopener">Models</a>.</p>
+				<a href="configuration_models.html" target="_blank" rel="noopener">Models</a>.</p>
 			<form id="chat-form">
 				<div class="with-info">
 					<button id="chat-attach" type="button" aria-label="Attach files" title="Attach images, text, PDF or Office files" disabled>
@@ -2132,6 +2160,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, fi
 			<div class="chat-shortcut"><span id="chat-prompt-shortcut">Enter to send · Shift + Enter for a new line</span>
 				<div class="chat-conversation-tools">
 					<button id="chat-search-toggle" type="button" aria-expanded="false" aria-controls="chat-search" disabled>Find in chat</button>
+					${notebook ? '<button id="chat-create-notebook" type="button" disabled>Create Notebook Entry</button>' : ""}
 					<button id="chat-export-markdown" type="button" aria-label="Export conversation as Markdown" disabled>Export Markdown</button>
 					<button id="chat-export" type="button" aria-label="Export conversation as JSON" disabled>Export JSON</button>
 				</div>

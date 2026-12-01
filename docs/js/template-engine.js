@@ -177,8 +177,8 @@ const templateEngine = (() => {
 		let modelSettings, chatIntro, toolSettings;
 		if (withChat || workbench) {
 			[modelSettings, chatIntro, toolSettings] = await Promise.all([
-				loadSharedHTML('models.html', 'chat model settings', reader), loadSharedHTML('chat.html', 'chat intro', reader),
-				loadSharedHTML('tools.html', 'tool settings', reader)
+				loadSharedHTML('configuration_models.html', 'chat model settings', reader), loadSharedHTML('chat.html', 'chat intro', reader),
+				loadSharedHTML('configuration_tools.html', 'tool settings', reader)
 			]);
 			settings.appId = newVfsGeneration();
 			const profiles = [...(withChat ? ['chat'] : []), ...(workbench ? ['builder'] : [])];
@@ -187,8 +187,8 @@ const templateEngine = (() => {
 			files.set('js/chat-tool-defaults.js', 'const chatToolDefaults = ' + JSON.stringify(defaults) + ';\n');
 		}
 		const basicIntro = withChat && chatIntro.split('<!-- workbench-only help -->', 1)[0].trimEnd()
-			.replace('href="models.html"', 'href="config.html"');
-		const workbenchIntro = workbench && chatIntro.replace('href="models.html"', 'href="agent-chat-config.html"');
+			.replace('href="configuration_models.html"', 'href="config.html"');
+		const workbenchIntro = workbench && chatIntro.replace('href="configuration_models.html"', 'href="agent-chat-config.html"');
 		const pageAssets = packages.filter(item => item.blocks);
 		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, basicIntro || workbenchIntro, files.get('kanban.json')));
 		if (withChat) {

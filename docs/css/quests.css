@@ -39,6 +39,7 @@
 }
 .quest-card[data-state="active"] { border-color: var(--track); box-shadow: inset 3px 0 var(--track); }
 .quest-card[data-cleared] .quest-state { color: var(--track); }
+.quest-card[data-state="completed"] .quest-state { color: #63ff7a; }
 .quest-emblem {
 	display: grid; place-items: center; width: 2.7rem; aspect-ratio: 1; margin-top: .1rem;
 	color: var(--track); font: 800 1.25rem var(--font-display);

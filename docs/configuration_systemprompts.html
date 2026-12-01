@@ -24,7 +24,7 @@
 		<iframe id="site-menu" title="Pages" src="navigation.html#system-prompts"></iframe>
 		<header>
 			<h1>System Prompts</h1>
-			<p>Set instructions for Chat replies, timeline titles, and Code Studio edits. These prompts apply whichever model you select.</p>
+			<p>Set instructions for Chat replies, timeline titles, conversation summaries, and Code Studio edits.</p>
 		</header>
 		<div id="layout">
 			<main>
@@ -34,8 +34,14 @@
 						<label for="systemprompt">Chat system prompt</label>
 						<textarea id="systemprompt" data-system-prompt="chat" rows="4" disabled></textarea>
 						<label for="chat-title-prompt">Chat title system prompt</label>
-						<p id="chat-title-help">Chat uses this prompt after the first reply to name the conversation in the timeline.</p>
+						<p id="chat-title-help">Chat uses this prompt to name a conversation after its first reply. Interaction Notebook uses it to name the file after the essay is written.</p>
 						<textarea id="chat-title-prompt" data-system-prompt="chatTitle" rows="3" aria-describedby="chat-title-help" required disabled></textarea>
+						<section aria-labelledby="chat-summary-title">
+							<h3 id="chat-summary-title">Summary</h3>
+							<p id="chat-summary-help">Append this prompt after the full conversation to request a standalone document.</p>
+							<textarea id="chat-summary-prompt" data-system-prompt="chatSummary" rows="7"
+								aria-labelledby="chat-summary-title" aria-describedby="chat-summary-help" required disabled></textarea>
+						</section>
 						<div class="prompt-actions">
 							<button type="submit" disabled>Save prompts</button>
 							<button type="button" data-restore-prompts disabled>Restore defaults</button>

@@ -1,0 +1,16 @@
+# MCP connectors and external tools
+
+[Configuration → MCP](https://susi.ai/configuration_mcp.html) connects **Model Context Protocol** servers. A connector publishes functions that an agent can call, such as looking up reference documentation or querying structured data. It is an integration with a server and has its own tool list and permissions.
+
+## Connect and enable a tool
+
+1. Enter a recognizable server name and the server’s MCP endpoint URL, or choose **Browse suggested servers** to fill them in. **Search Pipeworx packs** searches an external catalog of suggested connectors. Check the provider’s terms and current allowance on its own page.
+2. Under authentication, enter a bearer token if the server needs one. Tokens saved here are scoped to this browser tab. Use HTTPS for a remote endpoint or a loopback address for a local service.
+3. Choose **Add server** and wait for tool discovery. New functions start unchecked. Enable the individual functions you want the agent to use. The **Select all tools** checkbox enables the functions listed for that server.
+4. Open [Coding Agent](../05-build-tools/01-build_codingagent.md) with a profile and model that can use the integration. Ask for a task that matches the enabled function, such as looking up a named web API in a documentation connector.
+
+## Troubleshoot a server or missing function
+
+Use **Refresh tools** if the server changed its catalog, **Edit server** to correct its address or credentials, or **Remove server** to disconnect it from Builder. A failed discovery can mean the server is stopped, the endpoint path is wrong, the token expired, or its CORS policy blocks the Builder origin. Some servers accept a hosted or localhost Builder page but reject a page opened directly from disk. Check the guidance under the suggested server and test from the right origin.
+
+Only use a connector whose data handling fits the task. The MCP server receives the arguments of calls sent to it and may perform actions described by its tools. For reading or interacting with a particular tab, use [Browser Connector](05-configuration_browser.md). For choosing an inference server, use [Models](01-configuration_models.md).

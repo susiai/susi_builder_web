@@ -1,9 +1,9 @@
 "use strict";
 
-// Only linux.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
-const shellCache = "susi-linux-page-v8";
+// Only build_linux.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
+const shellCache = "susi-linux-page-v9";
 const shell = new Set([
-    "linux.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
+    "build_linux.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
     "fonts/geist-latin.woff2", "fonts/barlow-condensed-800.woff2", "fonts/barlow-condensed-800-italic.woff2",
     "js/vendor/xterm-6.0.0.css", "js/vendor/xterm-6.0.0.js", "js/vendor/xterm-addon-fit-0.11.0.js",
     "js/quest-journal.js", "js/script-loader.js",

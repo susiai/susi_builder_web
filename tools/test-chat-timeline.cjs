@@ -66,12 +66,16 @@ test("system prompt edits migrate legacy settings independently of inference con
 	const initial = settings.resolve(await store.read());
 	assert.equal(initial.chat, "");
 	assert.equal(initial.chatTitle, "Name the chat.");
+	assert.equal(initial.chatSummary, settings.defaults.chatSummary);
 	await settings.save(store, { chatTitle: "Create a short title." }, initial);
 	await settings.save(store, { studioFile: "Explain <file>." }, initial);
+	await settings.save(store, { chatSummary: "Summarize the full conversation with examples." }, initial);
 	await assert.rejects(settings.save(store, { chatTitle: "Stale edit." }, initial), /changed in another page/);
+	await assert.rejects(settings.save(store, { chatSummary: "Stale summary edit." }, initial), /changed in another page/);
 	assert.deepEqual(JSON.parse(files.get(configPath)), {
 		apihost: "invalid model host",
-		systemPrompts: { chat: "", chatTitle: "Create a short title.", studioFile: "Explain <file>.", studioMarked: "Edit <marked>." }
+		systemPrompts: { chat: "", chatTitle: "Create a short title.", studioFile: "Explain <file>.", studioMarked: "Edit <marked>.",
+			chatSummary: "Summarize the full conversation with examples." }
 	});
 	const inference = vm.runInContext("llmClient.normalizeConfig({systemprompt: 'Legacy', systemPrompts: {chat: 'Custom'}})", env);
 	assert.ok(!Object.hasOwn(inference, "systemprompt") && !Object.hasOwn(inference, "systemPrompts"));
@@ -92,7 +96,8 @@ test("timestamp files preserve the exact completion messages through tools, atta
 	const document = { name: "note.txt", mimeType: "text/plain", text: "Count to four." };
 	const turn = first.addTurn({ prompt: "Calculate", attachments: [document, { name: "example.png", mimeType: "image/png", imageUrl }] });
 	assert.equal(await first.reply(turn, context), true, turn.note);
-	assert.deepEqual(requests[0].tools.map(t => t.function.name).sort(), ["calculator", "get_datetime", "read_attachments", "webfetch"]);
+	assert.deepEqual(requests[0].tools.map(t => t.function.name).sort(), ["calculator", "get_datetime", "read_attachments",
+		"search_archive", "search_manual", "search_notebook", "search_skills", "webfetch"]);
 	assert.deepEqual(requests[0].messages.map(m => m.role), ["system", "user", "assistant", "tool"]);
 	assert.match(requests[0].messages[0].content, /^Be helpful\./);
 	assert.equal(requests[0].messages[1].content.at(-1).image_url.url, imageUrl);
@@ -345,8 +350,7 @@ test("a new workspace model takes precedence over earlier chat overrides", async
 	assert.equal(reopened.resolveChatModel(await reopened.readModelConfig(), key).model, "other-model");
 });
 
-test("Coding Agent projects follow Models unless they have their own model selection", async () => {
-	const { env, timeline, files } = fixture();
+function codingAgentFixture(env) {
 	Object.assign(env, {
 		location: { search: "" }, URLSearchParams,
 		createBrowserClient() { return {}; },
@@ -354,7 +358,37 @@ test("Coding Agent projects follow Models unless they have their own model selec
 		WorkspaceRunStore: class {}
 	});
 	vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs/js/coding-agent-workspace.js"), "utf8"), env);
-	const openAgent = () => vm.runInContext("createCodingAgentWorkspace({})", env);
+	return () => vm.runInContext("createCodingAgentWorkspace({})", env);
+}
+
+test("notebook requests append one summary prompt and retain earlier images, tool results and stopped replies", () => {
+	const { env, timeline } = fixture();
+	const coding = codingAgentFixture(env)();
+	const image = { name: "sample.png", mimeType: "image/png", imageUrl: "data:image/png;base64,QUJD" };
+	const call = { role: "assistant", content: "", tool_calls: [{ id: "c", type: "function",
+		function: { name: "calculator", arguments: '{"formula":"6*7"}' } }] };
+	const result = { role: "tool", tool_call_id: "c", content: "42" };
+	const turns = [
+		{ prompt: "First sample", attachments: [image], messages: [call, result, { role: "assistant", content: "42 grams" }] },
+		{ prompt: "Second sample", attachments: [image], messages: [{ role: "assistant", content: "41 grams" }] },
+		{ prompt: "What changed?", messages: [], draft: "One gram" }
+	];
+	const original = structuredClone(turns);
+	const snapshot = { turns, config: { chatProvider: "api" }, project: "/Apps/Samples/", profile: "builder" };
+	for (const source of [coding, timeline]) {
+		const messages = Array.from(source.notebookContext(snapshot, { chatSummary: "Write an essay." }, {}));
+		assert.deepEqual(messages.filter(m => m.role === "user").map(m => Array.isArray(m.content)
+			? m.content[1].image_url.url : m.content), [image.imageUrl, image.imageUrl, "What changed?", "Write an essay."]);
+		assert.ok(messages.includes(call) && messages.includes(result));
+		assert.equal(messages.at(-2).content, "One gram");
+		assert.equal(messages.at(-1).role, "user");
+		assert.deepEqual(turns, original);
+	}
+});
+
+test("Coding Agent projects follow Models unless they have their own model selection", async () => {
+	const { env, timeline, files } = fixture();
+	const openAgent = codingAgentFixture(env);
 	const settings = vm.runInContext("llmClient.createConfigStore(vfs)", env);
 	const project = "/Projects/Weather/";
 	const otherProject = "/Projects/Notes/";

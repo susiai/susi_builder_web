@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="robots" content="noindex" />
+		<title>Interaction Notebook</title>
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/library-manual.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/vendor/markdown-it-15.0.3.min.js"></script>
+		<script defer src="js/manual-viewer.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/notebook-entry.js"></script>
+		<script defer src="js/library-browser.js"></script>
+		<script>document.addEventListener("DOMContentLoaded", () => openLibrary({ createEntry: notebookEntry.create, editorLink: document.getElementById("notebook-edit") }));</script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body class="library-browser-page">
+		<iframe id="site-menu" title="Pages" src="navigation.html#library-notebook"></iframe>
+		<header>
+			<h1>Interaction Notebook</h1>
+			<p>Create a notebook entry in Chat or Coding Agent to turn a conversation into an editable Markdown document.</p>
+		</header>
+		<main id="layout" data-library-root="/Library/Notebook/" data-item-name="entry">
+			<nav id="manual-chapters" aria-labelledby="manual-chapters-title">
+				<h2 id="manual-chapters-title">Entries</h2>
+				<div id="manual-chapter-list"></div>
+			</nav>
+			<section id="manual-reading-pane" aria-label="Selected entry">
+				<p id="manual-status" role="status" data-vfs-open-status
+					data-empty-message="No notebook entries yet.">Opening the notebook…</p>
+				<div id="notebook-draft" hidden>
+					<label id="notebook-filename" for="notebook-text"></label>
+					<p id="notebook-progress" role="status">Writing notebook entry…</p>
+					<textarea id="notebook-text" rows="16" readonly></textarea>
+				</div>
+				<div id="manual-chapter" tabindex="-1" hidden></div>
+				<a class="button" id="notebook-edit" hidden>Edit in Library Editor</a>
+			</section>
+		</main>
+	</body>
+</html>

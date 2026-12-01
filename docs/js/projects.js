@@ -70,12 +70,12 @@
 		const chat = document.createElement("a");
 		chat.textContent = "Coding Agent";
 		chat.title = "Build and edit this app with the coding agent";
-		chat.href = `coding_agent.html?${new URLSearchParams({ project })}`;
+		chat.href = `build_codingagent.html?${new URLSearchParams({ project })}`;
 		chat.setAttribute("aria-label", `Coding Agent for ${project}`);
 		const code = document.createElement("a");
 		code.textContent = "Code";
 		code.title = "Edit this app in Code Studio";
-		code.href = `code-studio.html?${new URLSearchParams({ file: indexPath })}`;
+		code.href = `build_codestudio.html?${new URLSearchParams({ file: indexPath })}`;
 		code.setAttribute("aria-label", `Code Studio for ${project}`);
 		view.textContent = "View";
 		actions.append(chat, code, view);

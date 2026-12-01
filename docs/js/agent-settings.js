@@ -28,7 +28,9 @@ const chatToolScopes = {
 
 function agentToolSupported(profile, tool, scope) {
 	if (scope && scope !== "coding" && !chatToolScopes[scope].includes(tool)) return false;
-	if (profile.id === "chat") return chatToolScopes.basic.includes(tool) || tool === "read_attachments";
+	if (profile.id === "chat") {
+		return chatToolScopes.basic.includes(tool) || tool === "read_attachments" || WorkstationToolRegistry.isLibrarySearch(tool);
+	}
 	const tableTool = chatToolScopes.table.includes(tool);
 	if (tableTool) return profile.id === "builder" && scope !== "coding";
 	return WorkstationToolRegistry.isCodingTool(tool, { readOnly: profile.id === "planner" });

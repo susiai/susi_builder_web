@@ -6,10 +6,10 @@
 		<meta name="color-scheme" content="dark" />
 		<title>Coding Agent · SUSI Builder</title>
 		<meta name="description" content="Choose a project and ask the coding agent to explain its code, plan changes, or edit files. Chat history is saved in your browser." />
-		<link rel="canonical" href="https://susi.ai/coding_agent.html" />
+		<link rel="canonical" href="https://susi.ai/build_codingagent.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
-		<meta property="og:url" content="https://susi.ai/coding_agent.html" />
+		<meta property="og:url" content="https://susi.ai/build_codingagent.html" />
 		<meta property="og:title" content="Coding Agent · SUSI Builder" />
 		<meta property="og:description" content="Choose a project and ask the coding agent to explain its code, plan changes, or edit files. Chat history is saved in your browser." />
 		<meta property="og:image" content="https://susi.ai/assets/share/chat.jpg" />
@@ -42,7 +42,7 @@
 			</div>
 			<div class="info-panel" id="chat-guide" popover="hint" role="region" aria-label="Getting started">
 				<strong>Getting started</strong>
-				<p>Write one request and choose <b>Send</b>. The first time you use the browser model, allow time for it to download. For more demanding tasks, you can connect a larger model running on your computer through Ollama or another compatible engine in <a href="models.html">model settings</a>.</p>
+				<p>Write one request and choose <b>Send</b>. The first time you use the browser model, allow time for it to download. For more demanding tasks, you can connect a larger model running on your computer through Ollama or another compatible engine in <a href="configuration_models.html">model settings</a>.</p>
 			</div>
 			<button id="chat-download-info" class="info-button" type="button" interestfor="chat-download-guide" aria-label="About the first download" hidden><span aria-hidden="true">ⓘ</span></button>
 			<div class="info-panel" id="chat-download-guide" popover="hint" role="region" aria-labelledby="chat-download-title">
@@ -84,10 +84,11 @@
 		<script defer src="js/chat-file-review.js"></script>
 		<script defer src="js/chat-renderer.js"></script>
 		<script defer src="js/chat-session.js"></script>
+		<script defer src="js/notebook-entry.js"></script>
 		<script defer src="js/chat-services.js"></script>
 		<script defer src="js/coding-agent-workspace.js"></script>
 		<script defer src="js/chat-workbench.js"></script>
 		<script defer src="js/coding-agent-chat.js"></script>
-		<script>document.addEventListener("DOMContentLoaded", () => mountCodingAgent());</script>
+		<script>document.addEventListener("DOMContentLoaded", () => mountCodingAgent({ notebook: true }));</script>
 	</body>
 </html>
