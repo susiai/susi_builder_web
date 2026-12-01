@@ -103,7 +103,6 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		let usedReviewSkill = false;
 		let heartbeat;
 		let linuxFence;
-		let mcp;
 		try {
 			await Promise.all([prepare(), typeof runAgent === "undefined" ? loadBuilderScript("agent-runtime.js") : undefined]);
 			signal.throwIfAborted();
@@ -115,11 +114,6 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 			const enabledTools = agentEnabledTools(profile, settings, "coding");
 			const wantsBrowser = [...enabledTools].some(name => name.startsWith("browser_"));
 			const browserAvailable = allowBrowser && wantsBrowser && await browserClient.available();
-			if (profile.capabilities.includes("mcp.tools")) {
-				if (typeof susiMcp === "undefined") await loadBuilderScript("mcp.js");
-				signal.throwIfAborted();
-				mcp = await susiMcp.forAgent(vfs);
-			}
 			const apiKey = config.chatProvider === "api" && readApiKey ? await readApiKey(config.apihost) : undefined;
 			signal.throwIfAborted();
 			const run = activeRun = await workstationStore.start({ taskId: turn.taskId, project, profile: profile.id, prompt: turn.prompt });
@@ -129,7 +123,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				readApiKey: apiKey === undefined ? readLLMApiKey : () => apiKey,
 				normalizeMessages: WorkstationToolRegistry.normalizeMessages
 			});
-			const registry = new WorkstationToolRegistry({ attachments: textAttachments, libraryVfs: vfs, libraryPage: services.libraryPage, profile, enabledTools,
+			const registry = await WorkstationToolRegistry.forProfile({ attachments: textAttachments, libraryVfs: vfs, libraryPage: services.libraryPage, profile, enabledTools,
 				vfs: context => createProjectVfs(vfs, project, { guard: { ...fence, signal: context.signal }, review: fileReview }),
 				runBash: !projectsRoot && isVfsPreviewFolder(project) && project !== "/" && vfs.fileSystem?.openFile ?
 					(command, context) => fileReview.trackProject(async () => {
@@ -141,15 +135,14 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 						if (!context.signal.aborted) onStatus(message);
 					} });
 				}) : undefined,
-				browser: browserAvailable ? browserClient : undefined, mcp });
+				browser: browserAvailable ? browserClient : undefined }, saved, signal);
 			const tools = registry.listTools(settings.toolDescriptions);
 			await seedChatAttachments(textAttachments, enabledTools, registry, signal, onMessage);
 			heartbeat = setInterval(() => {
 				workstationStore.heartbeat(run.id).catch(error => stop(error.message));
 			}, 15000);
 			await runAgent({ client, registry, config, tools,
-				messages: buildContext({ config, systemPrompt, turn, turns, project, profile, hasConnectors: mcp?.tools.length, browserAvailable, enabledTools }),
-				refreshTools: mcp?.tools.length ? mcp.filterTools : undefined,
+				messages: buildContext({ config, systemPrompt, turn, turns, project, profile, hasConnectors: registry.mcp?.tools.length, browserAvailable, enabledTools }),
 				maxToolCalls: settings.maxToolCalls, signal, context: { id: run.id, project, profile: profile.name, fence },
 				onRound, onToken, onReasoning, onStatus, onProgress, onRestart,
 				async onToolStart(call) {
@@ -182,7 +175,6 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				catch (error) { console.warn("Closing Linux project session:", error); }
 			}
 			clearInterval(heartbeat);
-			await mcp?.close();
 		}
 	}
 

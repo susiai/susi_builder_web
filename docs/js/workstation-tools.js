@@ -770,12 +770,21 @@ globalThis.WorkstationToolRegistry = (() => {
                         });
                 }
             }
-            if (permits("mcp.tools")) {
-                for (const definition of options.mcp?.tools || []) {
+        }
+
+        static async forProfile(options, workspaceConfig, signal) {
+            const registry = new WorkstationToolRegistry(options);
+            if (workspaceConfig?.mcpServers?.length) {
+                if (typeof susiMcp === "undefined") await loadBuilderScript("mcp.js");
+                signal.throwIfAborted();
+                const mcp = susiMcp.forAgent(options.libraryVfs, options.profile.id, workspaceConfig);
+                for (const definition of mcp.tools) {
                     const name = definition.function.name;
-                    this.register(definition, (args, context) => options.mcp.call(name, args, context));
+                    registry.register(definition, (args, context) => mcp.call(name, args, context));
                 }
+                registry.mcp = mcp;
             }
+            return registry;
         }
 
         // Advertise the same path restriction that is enforced before dispatching each call.

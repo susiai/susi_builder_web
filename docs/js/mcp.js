@@ -226,6 +226,7 @@ const { susiMcpClient, susiMcp } = (() => {
 
 	// Workspace configuration, session tokens and tool grants.
 	const tokenKey = "webstation.mcp-tokens.v1";
+	const profileIds = ["builder", "planner", "chat"];
 	function serversIn(config) {
 		const servers = config.mcpServers ?? [];
 		const ids = new Set(), aliases = new Set();
@@ -238,9 +239,13 @@ const { susiMcpClient, susiMcp } = (() => {
 			const names = new Set();
 			for (const tool of server.tools) {
 				if (typeof tool?.name !== "string" || !tool.name || names.has(tool.name) || typeof tool.description !== "string" ||
-					tool.inputSchema?.type !== "object" || typeof tool.enabled !== "boolean" ||
+					tool.inputSchema?.type !== "object" ||
 					!/^mcp_[A-Za-z0-9_-]{1,60}$/.test(tool.alias) || aliases.has(tool.alias)) {
 					throw new Error("Invalid or duplicate MCP function in config.json.");
+				}
+				if (tool.profiles !== undefined && (!Array.isArray(tool.profiles) ||
+					tool.profiles.some(id => !profileIds.includes(id)) || new Set(tool.profiles).size !== tool.profiles.length)) {
+					throw new Error("Invalid MCP tool profiles in config.json.");
 				}
 				aliases.add(tool.alias); names.add(tool.name);
 			}
@@ -323,7 +328,7 @@ const { susiMcpClient, susiMcp } = (() => {
 					const old = previous.get(tool.name);
 					const alias = old?.alias || "mcp_" + slug(server.name).slice(0, 12) + "_" + slug(tool.name).slice(0, 30) +
 						"_" + newVfsGeneration().slice(0, 16);
-					return { ...tool, alias, enabled: old?.enabled === true };
+					return { ...tool, alias, profiles: old?.profiles ?? [...profileIds] };
 				});
 				server.version = client.version;
 				server.catalogRevision = newVfsGeneration();
@@ -332,12 +337,18 @@ const { susiMcpClient, susiMcp } = (() => {
 		} finally { await client.close(); }
 	}
 
-	function select(vfs, reference, aliases, enabled) {
-		if (typeof enabled !== "boolean") throw new Error("Invalid MCP tool selection.");
+	function select(vfs, reference, aliases, enabled, profile) {
+		if (typeof enabled !== "boolean" || (profile !== undefined && !profileIds.includes(profile))) {
+			throw new Error("Invalid MCP tool selection.");
+		}
 		return update(vfs, servers => {
 			const changed = new Set(aliases);
 			const server = existing(servers, reference);
-			for (const tool of server.tools) if (changed.delete(tool.alias)) tool.enabled = enabled;
+			for (const tool of server.tools) {
+				if (!changed.delete(tool.alias)) continue;
+				tool.profiles = profileIds.filter(id =>
+					profile === undefined || profile === id ? enabled : tool.profiles?.includes(id));
+			}
 			if (changed.size) throw new Error("The tool list changed. Review the current list.");
 		});
 	}
@@ -356,11 +367,12 @@ const { susiMcpClient, susiMcp } = (() => {
 		return result.isError ? "MCP tool error: " + output : output;
 	}
 
-	async function forAgent(vfs) {
+	function forAgent(vfs, profile, config) {
+		if (!profileIds.includes(profile)) throw new Error("Unknown MCP agent profile.");
 		const routes = new Map(), connections = new Map(), tools = [];
 		let closed = false;
-		for (const server of await read(vfs)) for (const tool of server.tools) {
-			if (!tool.enabled) continue;
+		for (const server of serversIn(config)) for (const tool of server.tools) {
+			if (!tool.profiles?.includes(profile)) continue;
 			routes.set(tool.alias, { id: server.id, url: server.url, name: tool.name, schema: JSON.stringify(tool.inputSchema) });
 			tools.push({ type: "function", function: { name: tool.alias,
 				description: server.name + " · " + tool.name + (tool.description ? "\n" + tool.description : ""), parameters: tool.inputSchema } });
@@ -369,7 +381,7 @@ const { susiMcpClient, susiMcp } = (() => {
 			const grants = new Map();
 			for (const server of servers) for (const tool of server.tools) {
 				const route = routes.get(tool.alias);
-				if (tool.enabled && route?.id === server.id && route.url === server.url && route.name === tool.name &&
+				if (tool.profiles?.includes(profile) && route?.id === server.id && route.url === server.url && route.name === tool.name &&
 					route.schema === JSON.stringify(tool.inputSchema)) grants.set(tool.alias, { server, tool });
 			}
 			return grants;
@@ -377,7 +389,7 @@ const { susiMcpClient, susiMcp } = (() => {
 		async function check(alias, signal) {
 			signal?.throwIfAborted();
 			const grant = currentGrants(await read(vfs)).get(alias);
-			if (closed || !grant) throw new Error("This MCP function is no longer enabled for this connector.");
+			if (closed || !grant) throw new Error("This MCP function is no longer enabled for this profile.");
 			return grant;
 		}
 		return {

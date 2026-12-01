@@ -298,7 +298,8 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 				throw new Error("Choose a model with function tools to read document attachments. GPT-6.2 Sol can read images in Chat Completions.");
 			}
 			const enabledTools = toolFree ? new Set() : agentEnabledTools(profile, settings);
-			const registry = new WorkstationToolRegistry({ profile, enabledTools, attachments, libraryVfs: vfs, libraryPage: services.libraryPage });
+			const registry = await WorkstationToolRegistry.forProfile({ profile, enabledTools, attachments, libraryVfs: vfs,
+				libraryPage: services.libraryPage }, toolFree ? undefined : saved, signal);
 			turns[0].systemMessage ??= { role: "system", content: [prompts.chat, profile.instructions].filter(Boolean).join("\n\n") };
 			await seedChatAttachments(attachments, enabledTools, registry, signal, onMessage);
 			const messages = chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) });

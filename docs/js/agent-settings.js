@@ -4,7 +4,7 @@ const agentProfileDefaults = [
 	{ id: "builder", name: "Builder", description: "Build and change the current web application.",
 		instructions: "You are a web application developer. Inspect the project, make focused changes, and explain how " +
 			"to check them. Use edit_file to edit existing files. Never claim that an unperformed check passed.",
-		capabilities: ["files.write", "mcp.tools", "browser.read", "browser.interact"] },
+		capabilities: ["files.write", "browser.read", "browser.interact"] },
 	{ id: "planner", name: "Planner", description: "Read project files to plan changes and review code.",
 		instructions: "Inspect the project with read-only tools. For plans, give ordered steps and acceptance criteria. " +
 			"For reviews, cite relevant paths, explain each issue's impact, and suggest verification steps. " +
@@ -59,8 +59,9 @@ function resolveAgentProfile(id = "builder", overrides = {}) {
 		.replace(/\b(?:vfs_)?apply_diff\b/g, "edit_file")
 		.replace(/\bread_attachment\b/g, "read_attachments")
 		.replace(/\brun_linux\b/g, "run_bash");
+	// Older profile records included mcp.tools. Connector cards now own those grants.
 	return { ...base, instructions, capabilities: capabilities.filter(capability =>
-		id === "builder" || (id === "planner" && capability === "browser.read")) };
+		capability !== "mcp.tools" && (id === "builder" || (id === "planner" && capability === "browser.read"))) };
 }
 
 function agentProfiles(config) {

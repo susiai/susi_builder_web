@@ -1,7 +1,7 @@
 // The timeline opens the same source modules as chat.html. Settings pages only need the workspace adapter.
 const templateChatWorkspaceScripts = ["vfs", "llm", "chat-workspace", "chat-app"].map(name => "js/" + name + ".js");
 const templateTimelineScripts = [...templateChatWorkspaceScripts,
-  ...["page-settings", "skills", "library-search", "document-attachments", "stt", "tts",
+  ...["page-settings", "skills", "library-search", "document-attachments", "stt", "tts", "mcp",
     "chat-services", "chat-workbench", "chat-timeline"].map(name => "js/" + name + ".js")];
 
 globalThis.templateCatalog = {

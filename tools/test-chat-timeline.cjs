@@ -24,7 +24,8 @@ function fixture({ titleResponse, browserBackend, completeChat } = {}) {
 			return value;
 		}
 	};
-	const env = vm.createContext({ structuredClone, TextDecoder, performance, setTimeout, clearTimeout, URL, crypto, Headers, AbortController,
+	const env = vm.createContext({ structuredClone, TextDecoder, performance, setTimeout, clearTimeout, URL, crypto, Headers, AbortController, AbortSignal,
+		newVfsGeneration: () => crypto.randomUUID().replaceAll("-", ""),
 		DOMException, isWorkspaceRecovering: () => false, readLLMApiKey: () => "", llmLocal: browserBackend, vfs,
 		window: { vfsReady: Promise.resolve(vfs) },
 		async fetch(url, request) {
@@ -43,11 +44,13 @@ function fixture({ titleResponse, browserBackend, completeChat } = {}) {
 				: { role: "assistant", content: "Four." };
 			return Response.json({ choices: [{ message, finish_reason: message.tool_calls ? "tool_calls" : "stop" }] });
 		} });
-	for (const name of ["llm-client", "workspace-config-store", "system-prompt-settings", "page-settings", "tool-registry", "workstation-tools", "agent-settings",
-		"agent-runtime", "chat-session", "conversation-store", "chat-services", "chat-timeline"]) {
-		const file = path.join(__dirname, "../docs/js", name + ".js");
+	function loadScript(name) {
+		const file = path.join(__dirname, "../docs/js", name);
 		vm.runInContext(fs.readFileSync(file, "utf8"), env, { filename: file });
 	}
+	env.loadBuilderScript = loadScript;
+	for (const name of ["llm-client", "workspace-config-store", "system-prompt-settings", "page-settings", "tool-registry", "workstation-tools", "agent-settings",
+		"agent-runtime", "chat-session", "conversation-store", "chat-services", "chat-timeline"]) loadScript(name + ".js");
 	const openTimeline = () => vm.runInContext("createChatTimeline(vfs)", env);
 	const timeline = openTimeline();
 	const Session = vm.runInContext("ChatSession", env);
@@ -56,6 +59,85 @@ function fixture({ titleResponse, browserBackend, completeChat } = {}) {
 	}
 	return { files, timeline, requests, session, openTimeline, env };
 }
+
+test("Chat advertises and calls an enabled MCP tool and observes profile revocation before the next round", async () => {
+	const endpoint = "https://news.invalid/mcp", alias = "mcp_news_headlines_123";
+	const archive = "mcp_news_archive_456";
+	const advertised = [], calls = [];
+	const { files, timeline, session, env } = fixture({ async completeChat(url, body) {
+		if (url === endpoint) {
+			assert.equal(body.method, "tools/call");
+			calls.push(body.params.name);
+			// The MCP settings page can change a grant while a model reply is running.
+			const mcp = vm.runInContext("susiMcp", env);
+			const [server] = await mcp.read(env.vfs);
+			await mcp.select(env.vfs, server, [alias], false, "chat");
+			return Response.json({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: "Today's headlines" }] } });
+		}
+		advertised.push(body.tools.map(tool => tool.function.name));
+		const message = advertised.length === 1 ? { role: "assistant", content: "", tool_calls: [
+			{ id: "news", type: "function", function: { name: alias, arguments: "{}" } }] } :
+			{ role: "assistant", content: "Today's headlines" };
+		return Response.json({ choices: [{ message, finish_reason: message.tool_calls ? "tool_calls" : "stop" }] });
+	} });
+	files.set("/config.json", JSON.stringify({ mcpServers: [{ id: "a".repeat(32), name: "News", url: endpoint,
+		version: "2026-07-28", tools: [
+			{ name: "headlines", alias, description: "Read news", profiles: ["chat"], inputSchema: { type: "object" } },
+			{ name: "archive", alias: archive, description: "Search the archive", profiles: ["chat"], inputSchema: { type: "object" } }
+		] }] }));
+	const editor = session();
+	await editor.open(await timeline.create());
+	const turn = editor.addTurn({ prompt: "Read the news." });
+	assert.equal(await editor.reply(turn, { config: { chatProvider: "api", apihost: "https://model.invalid", model: "example" }, prepare() {} }), true, turn.note);
+	assert.deepEqual(advertised.map(names => names.includes(alias)), [true, false]);
+	assert.deepEqual(advertised.map(names => names.includes(archive)), [true, true]);
+	assert.deepEqual(calls, ["headlines"]);
+	assert.equal(turn.messages.find(message => message.role === "tool").content, "Today's headlines");
+});
+
+test("MCP discovery grants all profiles per new tool and preserves individual selections on refresh", async () => {
+	const names = ["search", "read"];
+	const { env, files } = fixture({ completeChat(url, body) {
+		const result = body.method === "server/discover" ? { supportedVersions: ["2026-07-28"], capabilities: { tools: {} } } :
+			{ tools: names.map(name => ({ name, inputSchema: { type: "object" } })) };
+		return Response.json({ jsonrpc: "2.0", id: body.id, result });
+	} });
+	env.loadBuilderScript("mcp.js");
+	const mcp = vm.runInContext("susiMcp", env), vfs = env.vfs;
+	const { signal } = new AbortController();
+	const [first] = await mcp.saveServer(vfs, "First", "https://first.invalid/mcp");
+	const [, second] = await mcp.saveServer(vfs, "Second", "https://second.invalid/mcp");
+	await mcp.discover(vfs, second, signal);
+	const { servers: [listed] } = await mcp.discover(vfs, first, signal);
+	const profiles = ["builder", "planner", "chat"];
+	assert.deepEqual(Array.from(listed.tools, tool => [...tool.profiles]), [profiles, profiles]);
+	const [search, read] = listed.tools.map(tool => tool.alias);
+	const session = mcp.forAgent(vfs, "planner", JSON.parse(files.get("/config.json")));
+	await mcp.select(vfs, listed, [search], false, "planner");
+	await mcp.select(vfs, listed, [read], false, "chat");
+	await assert.rejects(session.call(search, {}, { signal }), /no longer enabled/);
+	const stillAdvertised = await session.filterTools(session.tools);
+	assert.ok(stillAdvertised.some(tool => tool.function.name === read));
+	names.push("latest");
+	const { servers: [refreshed] } = await mcp.discover(vfs, listed, signal);
+	assert.deepEqual(Array.from(refreshed.tools, tool => [...tool.profiles]), [["builder", "chat"], ["builder", "planner"], profiles]);
+	assert.deepEqual(Array.from(refreshed.tools.slice(0, 2), tool => tool.alias), [search, read]);
+	const config = JSON.parse(files.get("/config.json"));
+	for (const profile of profiles) {
+		const aliases = mcp.forAgent(vfs, profile, config).tools.map(tool => tool.function.name);
+		assert.equal(aliases.includes(search), profile !== "planner");
+		assert.equal(aliases.includes(read), profile !== "chat");
+		assert.ok(aliases.includes(refreshed.tools[2].alias));
+		assert.ok(aliases.includes(config.mcpServers[1].tools[0].alias));
+	}
+	const listedAliases = refreshed.tools.map(tool => tool.alias);
+	await mcp.select(vfs, refreshed, listedAliases, false);
+	const { servers: [cleared] } = await mcp.discover(vfs, refreshed, signal);
+	assert.ok(cleared.tools.every(tool => tool.profiles.length === 0));
+	await mcp.select(vfs, cleared, [search], true, "planner");
+	const [saved] = await mcp.read(vfs);
+	assert.deepEqual(Array.from(saved.tools, tool => [...tool.profiles]), [["planner"], [], []]);
+});
 
 test("system prompt edits migrate legacy settings independently of inference configuration", async () => {
 	const { files, env } = fixture();

@@ -76,6 +76,7 @@ async function searchPipeworxPacks(query, signal) {
 	const list = document.getElementById("mcp-connectors");
 	const status = document.getElementById("mcp-status");
 	const template = document.getElementById("mcp-card");
+	const toolTemplate = document.getElementById("mcp-tool");
 	const refreshing = new Map(), notices = new Map();
 	let vfs, editing, servers = [], readId = 0;
 	let packRequest, packs = [];
@@ -112,30 +113,32 @@ async function searchPipeworxPacks(query, signal) {
 			card.querySelector(".mcp-url").textContent = server.url;
 			const pending = refreshing.has(server.id);
 			card.querySelector('[data-action="refresh"]').textContent = pending ? "Cancel refresh" : "Refresh tools";
-			const enabled = server.tools.filter(tool => tool.enabled).length;
-			card.querySelector("legend").textContent = enabled + " of " + server.tools.length + " tools enabled";
-			const all = card.querySelector('[data-action="all"]');
-			all.disabled = !server.tools.length;
-			all.checked = enabled > 0 && enabled === server.tools.length;
-			all.indeterminate = enabled > 0 && !all.checked;
+			const enabled = server.tools.filter(tool => tool.profiles?.length).length;
+			card.querySelector(".mcp-tool-count").textContent = enabled + " of " + server.tools.length + " tools enabled";
 			const tools = card.querySelector(".mcp-tools");
 			for (const tool of server.tools) {
-				const label = document.createElement("label");
-				const check = document.createElement("input");
-				check.type = "checkbox";
-				check.checked = tool.enabled;
-				check.dataset.action = tool.alias;
-				const caption = document.createElement("span"), name = document.createElement("code");
-				name.textContent = tool.name;
-				caption.append(name);
-				if (tool.description) {
-					const detail = document.createElement("small");
-					detail.textContent = tool.description;
-					caption.append(detail);
+				const row = toolTemplate.content.firstElementChild.cloneNode(true);
+				row.dataset.alias = tool.alias;
+				row.querySelector("code").textContent = tool.name;
+				const description = row.querySelector("small");
+				description.hidden = !tool.description;
+				description.textContent = tool.description;
+				const profiles = row.querySelectorAll("[data-profile]");
+				for (const check of profiles) {
+					check.checked = Boolean(tool.profiles?.includes(check.dataset.profile));
+					check.dataset.action = tool.alias + "." + check.dataset.profile;
 				}
-				label.append(check, caption);
-				tools.append(label);
+				const selected = tool.profiles?.length ?? 0;
+				const allProfiles = row.querySelector("[data-all-profiles]");
+				allProfiles.dataset.action = tool.alias + ".all";
+				allProfiles.checked = selected === profiles.length;
+				allProfiles.indeterminate = selected > 0 && !allProfiles.checked;
+				tools.append(row);
 			}
+			const all = card.querySelector('[data-action="all"]');
+			all.disabled = !server.tools.length;
+			all.checked = enabled > 0 && !tools.querySelector("[data-all-profiles]:not(:checked)");
+			all.indeterminate = enabled > 0 && !all.checked;
 			const note = notices.get(server.id);
 			const empty = server.version ? "The server offers no compatible tools." : "Refresh to load this server’s tools.";
 			message(card.querySelector(".mcp-notice"), note?.text || (server.tools.length ? "" : empty), note?.error);
@@ -315,9 +318,10 @@ async function searchPipeworxPacks(query, signal) {
 		if (!check.matches('input[type="checkbox"]')) return;
 		const server = servers.find(item => item.id === check.closest("article").dataset.id);
 		if (!server) return;
-		const aliases = check.dataset.action === "all" ? server.tools.map(tool => tool.alias) : [check.dataset.action];
 		try {
-			await susiMcp.select(vfs, server, aliases, check.checked);
+			const row = check.closest(".mcp-tool");
+			const aliases = row ? [row.dataset.alias] : server.tools.map(tool => tool.alias);
+			await susiMcp.select(vfs, server, aliases, check.checked, check.dataset.profile);
 			notices.set(server.id, { text: "Selection saved." });
 		} catch (error) { notices.set(server.id, { text: error.message || String(error), error: true }); }
 		try { await reload(); } catch (error) { message(status, error.message, true); }

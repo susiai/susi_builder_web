@@ -27,6 +27,8 @@ When enabled in **Models**, microphone dictation and audio attachments use the c
 
 ## Model choice and available tools
 
+To use an external tool in Chat, open [MCP connectors](07-configuration/04-configuration_mcp.md). Find the function you want to use and check **Chat** below its description. Send a message asking a tool-capable model to use that function.
+
 Use the model picker in the header to choose a model for this conversation, or choose **Workspace default** to follow [Models](07-configuration/01-configuration_models.md). Choosing a new default there switches chats back to the workspace default. Browser inference tries the saved WebGPU model, then WebGL2, then WASM. See [Tools](07-configuration/03-configuration_tools.md) to configure Chat’s tool availability and [Library Editor](06-library/02-library_editor.md) to choose which Library files Chat can search. See [four Library search examples](10-reference/05-library-search.md) for prompts to try.
 
 Chat can look up a saved procedure in Skills, a Builder instruction in the Manual, a past decision in the Notebook, or a reference in the Archive. For example, ask “What did we decide about offline storage?” to look up an enabled Notebook entry. The **Chat** column in **Configuration → Tools** controls each search.

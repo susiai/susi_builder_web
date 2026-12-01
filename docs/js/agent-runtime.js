@@ -16,8 +16,14 @@ async function runAgent(options) {
 	const abort = () => controller.abort(options.signal.reason);
 	options.signal.addEventListener("abort", abort, { once: true });
 	const timer = setTimeout(() => controller.abort(new DOMException("The agent run reached its time budget.", "TimeoutError")), duration);
-	try { return await runAgentLoop({ ...options, signal: controller.signal }); }
-	finally { clearTimeout(timer); options.signal.removeEventListener("abort", abort); }
+	const mcp = options.registry?.mcp;
+	try {
+		return await runAgentLoop({ refreshTools: mcp?.tools.length ? mcp.filterTools : undefined, ...options, signal: controller.signal });
+	} finally {
+		clearTimeout(timer);
+		options.signal.removeEventListener("abort", abort);
+		await mcp?.close();
+	}
 }
 
 async function runAgentLoop({ client, registry = client, config, messages, tools = registry.listTools(),

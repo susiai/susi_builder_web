@@ -5,13 +5,13 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
 		<title>Model Context Protocol (MCP) Connectors · SUSI Builder</title>
-		<meta name="description" content="Connect Model Context Protocol servers to SUSI Builder. Discover and choose which tools the Coding Agent can call." />
+		<meta name="description" content="Connect Model Context Protocol servers to SUSI Builder and choose which MCP tools Builder, Planner, and Chat can call." />
 		<meta name="keywords" content="Model Context Protocol, MCP server, tool discovery, bearer token, coding agent integration" />
 		<link rel="canonical" href="https://susi.ai/configuration_mcp.html" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/configuration_mcp.html" />
 		<meta property="og:title" content="Model Context Protocol (MCP) Connectors · SUSI Builder" />
-		<meta property="og:description" content="Connect Model Context Protocol servers to SUSI Builder. Discover and choose which tools the Coding Agent can call." />
+		<meta property="og:description" content="Connect Model Context Protocol servers to SUSI Builder and choose which MCP tools Builder, Planner, and Chat can call." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -194,7 +194,7 @@
 				</section>
 				<section aria-labelledby="mcp-connectors-title">
 					<h2 id="mcp-connectors-title">Connectors</h2>
-					<p>New functions start unchecked after tool discovery. Enable a function, then ask the <a href="build_codingagent.html">Coding Agent</a> a matching question. For a documentation server, try asking which browsers support a particular CSS property.</p>
+					<p>Choose which profiles can use each tool. New tools start with Builder, Planner, and Chat checked. Use <strong>All</strong> to switch all three together. A dash means some profiles are selected. For example, you can give <a href="chat.html">Chat</a> access to a connector’s search tool and reserve its publishing tool for Builder. Refreshing the list keeps your selections.</p>
 					<div id="mcp-connectors"></div>
 				</section>
 			</main>
@@ -220,12 +220,27 @@
 					<button type="button" data-action="remove">Remove server</button>
 				</div>
 				<fieldset>
-					<legend></legend>
-					<label class="mcp-master"><input type="checkbox" data-action="all" /> Select all tools</label>
+					<legend class="mcp-tool-count"></legend>
+					<label><input type="checkbox" data-action="all" /> Enable all tools for all profiles</label>
 					<div class="mcp-tools"></div>
 				</fieldset>
 				<p class="mcp-notice" role="status"></p>
 			</article>
+		</template>
+		<template id="mcp-tool">
+			<fieldset class="mcp-tool">
+				<legend><code></code></legend>
+				<small></small>
+				<div class="mcp-tool-profiles">
+					<label>
+						<input type="checkbox" data-all-profiles />
+						<span>All<span aria-hidden="true">&nbsp;:</span></span>
+					</label>
+					<label><input type="checkbox" data-profile="builder" /> Builder</label>
+					<label><input type="checkbox" data-profile="planner" /> Planner</label>
+					<label><input type="checkbox" data-profile="chat" /> Chat</label>
+				</div>
+			</fieldset>
 		</template>
 	</body>
 </html>
