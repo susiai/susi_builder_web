@@ -10,7 +10,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	const initialProfile = fixedProfile ?? "builder";
 	const fixedName = agentProfileDefaults.find(profile => profile.id === fixedProfile)?.name;
 	if (document.getElementById("chat")) throw new Error("Chat is already mounted.");
-	container.insertAdjacentHTML("beforeend", chatMarkup(container !== document.body));
+	const footer = container.querySelector(":scope > footer");
+	(footer || container).insertAdjacentHTML(footer ? "beforebegin" : "beforeend", chatMarkup(container !== document.body));
 	document.getElementById("chat-tool-settings").href = toolsHref;
 	const chatAttach = document.getElementById("chat-attach");
 	const attachmentInfo = document.getElementById("chat-attachment-info");
@@ -18,19 +19,19 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		chatAttach.after(attachmentInfo);
 		attachmentInfo.hidden = false;
 	}
+	for (const link of document.querySelectorAll('#chat a[href="configuration_models.html"]')) {
+		link.href = modelHref;
+		if (link.closest("#chat-model-warning") && modelHref !== "configuration_models.html") link.textContent = "Choose a model in Configuration";
+	}
 	if (demo) {
 		document.getElementById("chat-status").textContent = "Create the app to configure a model and start chatting.";
-		document.getElementById("chat-projects-empty").textContent = projectsRoot
+		document.getElementById("chat-projects-empty").textContent = timeline ? "Your saved conversations will appear here." : projectsRoot
 			? `Projects will be stored under ${projectsRoot}.` : "Projects will appear here.";
 		if (projectsRoot) document.getElementById("chat-project-path").textContent = projectsRoot;
 		document.getElementById("chat-agent").disabled = true;
 		return;
 	}
 	const conversations = conversationStore || ConversationStore.forBrowser();
-	for (const link of document.querySelectorAll('#chat a[href="configuration_models.html"]')) {
-		link.href = modelHref;
-		if (link.closest("#chat-model-warning") && modelHref !== "configuration_models.html") link.textContent = "Choose a model in Configuration";
-	}
 	const chatLog = document.getElementById("chat-log");
 	const chatScroll = document.getElementById("chat-scroll");
 	const chatLatest = document.getElementById("chat-latest");

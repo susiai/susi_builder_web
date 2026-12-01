@@ -5,13 +5,13 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
 		<title>Web App Templates with Live Preview · SUSI Builder</title>
-		<meta name="description" content="Start with a chatbot, dashboard, portfolio, knowledge base, or game. Customize the design, layout, and tools, then preview the result before creating your app." />
+		<meta name="description" content="Build a downloadable, standalone web app from a template. Preview chatbots, dashboards, portfolios, and games, then customize your app with Coding Agent." />
 		<link rel="canonical" href="https://susi.ai/template.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/template.html" />
 		<meta property="og:title" content="Web App Templates with Live Preview · SUSI Builder" />
-		<meta property="og:description" content="Start with a chatbot, dashboard, portfolio, knowledge base, or game. Customize the design, layout, and tools, then preview the result before creating your app." />
+		<meta property="og:description" content="Build a downloadable, standalone web app from a template. Preview chatbots, dashboards, portfolios, and games, then customize your app with Coding Agent." />
 		<meta property="og:image" content="https://susi.ai/assets/share/templates.jpg" />
 		<meta property="og:image:type" content="image/jpeg" />
 		<meta property="og:image:width" content="1200" />
@@ -41,145 +41,267 @@
 		<iframe id="site-menu" title="Pages" src="navigation.html#create-app"></iframe>
 		<header>
 			<h1>Create App</h1>
-			<p>Build a chatbot, dashboard, portfolio, or knowledge base. Start with a template and customize its design, layout, and tools.</p>
-			<nav class="template-page-links" aria-label="Create App shortcuts">
-				<button class="info-button" type="button" interestfor="create-guide"><span aria-hidden="true">ⓘ</span> Quick start</button>
-				<div class="info-panel" id="create-guide" popover="hint" role="region" aria-label="Build your first app">
-					<strong>Build your first app</strong>
-					<ol>
-						<li>Name your app and choose a starter. A landing page is a simple first project.</li>
-						<li>Try it in the live preview, then choose <b>Create App</b> to save it in this browser.</li>
-						<li>Choose <b>Edit with Coding Agent</b> and describe one change. In Coding Agent, choose <b>View</b> beside your project to try the result.</li>
-					</ol>
-				</div>
-				<a href="#template-catalog">Browse templates</a>
-				<a class="template-preview-link" href="#template-preview-panel">Jump to preview ↓</a>
-			</nav>
+			<p>Build a standalone app you can download and improve right here with Coding Agent.</p>
 		</header>
 		<div id="layout">
 			<main id="templates-workspace">
 				<form id="template-form" autocomplete="off">
-					<label for="template-name">App name</label>
-					<small id="template-name-help">The name you’ll see in Apps.</small>
-					<input id="template-name" name="name" value="My next website" maxlength="80" required
-						aria-describedby="template-name-help" />
-					<fieldset id="template-designs">
-						<legend><span>01</span> Choose a design</legend>
-						<!-- Generated template designs -->
-						<label class="template-design" data-design="webstation">
-							<input type="radio" name="design" value="webstation" checked />
-							<strong>Webstation</strong>
-							<small>Citron accents, precise type and a future-facing dark canvas.</small>
-						</label>
-						<label class="template-design" data-design="field-notes">
-							<input type="radio" name="design" value="field-notes" />
-							<strong>Notes</strong>
-							<small>Warm paper, editorial serif type and quiet olive details.</small>
-						</label>
-						<label class="template-design" data-design="harbor">
-							<input type="radio" name="design" value="harbor" />
-							<strong>Harbor</strong>
-							<small>A crisp, spacious workspace in cloud white and cobalt blue.</small>
-						</label>
-						<label class="template-design" data-design="bloom">
-							<input type="radio" name="design" value="bloom" />
-							<strong>Bloom</strong>
-							<small>Plum, peach and expressive curves for ideas with personality.</small>
-						</label>
-						<label class="template-design" data-design="hacker">
-							<input type="radio" name="design" value="hacker" />
-							<strong>Hacker</strong>
-							<small>Phosphor green on near-black, with monospace type and a terminal grid.</small>
-						</label>
-						<label class="template-design" data-design="flower">
-							<input type="radio" name="design" value="flower" />
-							<strong>Flower</strong>
-							<small>Raspberry pink, lilac and apricot with floral shapes on a blush canvas.</small>
-						</label>
-						<label class="template-design" data-design="xp">
-							<input type="radio" name="design" value="xp" />
-							<strong>XP</strong>
-							<small>Glossy cobalt, soft cream panels and a bright green accent.</small>
-						</label>
-						<label class="template-design" data-design="spectrum">
-							<input type="radio" name="design" value="spectrum" />
-							<strong>Spectrum</strong>
-							<small>Pixel type, sharp color blocks and a deep blue 8-bit canvas.</small>
-						</label>
-						<!-- Generated template designs -->
-					</fieldset>
-					<fieldset>
-						<legend class="with-info"><span>02</span> Give it a purpose <button class="info-button" type="button" interestfor="purpose-guide" aria-label="About template purpose"><span aria-hidden="true">ⓘ</span></button></legend>
-						<div class="info-panel" id="purpose-guide" popover="hint" role="region" aria-label="About template purpose">
-							<strong>About template purpose</strong>
-							<p>Choose what the app should do. The starter selects a layout and tools for you. You can adjust those choices before creating the app.</p>
+					<div class="template-starter">
+						<div class="template-starter-title">
+							<h2>Set up your app</h2>
+							<button class="info-button" type="button" interestfor="create-guide" aria-label="Create App quick start"><span aria-hidden="true">ⓘ</span></button>
 						</div>
-						<label for="template-purpose">What are you making?</label>
-						<select id="template-purpose" name="purpose" aria-describedby="template-purpose-help">
-							<!-- Generated template purposes -->
-							<option value="chat">Chat</option>
-							<option value="dashboard">Dashboard</option>
-							<option value="landing">Landing page</option>
-							<option value="portfolio">Portfolio</option>
-							<option value="knowledge">Knowledge base</option>
-							<option value="data">Data workspace</option>
-							<option value="kanban">Kanban board</option>
-							<option value="notebook">VFS notebook</option>
-							<option value="game">2D game</option>
-							<option value="game-design">Game design lab</option>
-							<!-- Generated template purposes -->
-						</select>
-						<p id="template-purpose-help"></p>
-						<label for="template-layout">Page structure</label>
-						<select id="template-layout" name="layout" aria-describedby="template-layout-help"></select>
-						<p id="template-layout-help"></p>
-					</fieldset>
-					<fieldset id="template-blocks">
-						<legend><span>03</span> Pick the building blocks</legend>
-						<div id="template-content-blocks"></div>
-						<p id="template-kanban-help" hidden>Edit the cards and columns in the live preview. Create App includes your board in <code>kanban.json</code>.</p>
-						<p id="template-notebook-help" hidden>Save the note in the live preview to include it in your new app.</p>
-						<fieldset id="template-data-blocks"><legend>Tables and data</legend></fieldset>
+						<div class="info-panel" id="create-guide" popover="hint" role="region" aria-label="Build your first app">
+							<strong>Build your first app</strong>
+							<ol>
+								<li>Choose a starter. Landing page is a simple first project.</li>
+								<li>Name your app, try the preview, and choose <b>Create App</b> to save it in this browser.</li>
+								<li>Choose <b>Edit with Coding Agent</b> to describe a change, or <b>View app</b> to open the saved project.</li>
+							</ol>
+						</div>
+						<div class="template-field">
+							<label id="template-starter-label" for="template-purpose">Starter template</label>
+							<select id="template-purpose" name="purpose" aria-describedby="template-purpose-help">
+								<!-- Generated template purposes -->
+								<option value="chat" selected>Basic Chat</option>
+								<option value="chat-workbench">Workbench Chat</option>
+								<option value="dashboard">Dashboard</option>
+								<option value="landing">Landing page</option>
+								<option value="portfolio">Portfolio</option>
+								<option value="knowledge">Knowledge base</option>
+								<option value="data">Data workspace</option>
+								<option value="kanban">Kanban board</option>
+								<option value="notebook">VFS notebook</option>
+								<option value="game">2D game</option>
+								<option value="game-design">Game design lab</option>
+								<!-- Generated template purposes -->
+							</select>
+							<button type="button" class="template-starter-trigger" id="template-starter-picker" popovertarget="template-starter-menu"
+								aria-labelledby="template-starter-label template-starter-selection" aria-describedby="template-purpose-help"
+								aria-haspopup="dialog" hidden>
+								<span id="template-starter-selection"></span>
+							</button>
+							<div id="template-starter-menu" popover="auto" role="dialog" aria-labelledby="template-starter-menu-title">
+								<header>
+									<h3 id="template-starter-menu-title">Choose a starter template</h3>
+									<button type="button" popovertarget="template-starter-menu" popovertargetaction="hide" aria-label="Close starter templates">×</button>
+								</header>
+								<ul class="template-starter-options" role="list">
+									<!-- Generated template picker -->
+									<li>
+										<button type="button" class="template-starter-option" data-starter="chat" aria-labelledby="starter-name-chat"
+											aria-describedby="starter-example-chat starter-stack-chat">
+											<strong id="starter-name-chat">Basic Chat</strong>
+											<span id="starter-example-chat">Connect a model and watch your own chatbot’s first answer arrive word by word.</span>
+											<small id="starter-stack-chat">zip.js 2.25.0 · Basic Chat 1 · Transformers.js 4.3.2 · markdown-it 15.0.3 · Highlight.js 11.9.0 · Mermaid 12.4.0</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="chat-workbench" aria-labelledby="starter-name-chat-workbench"
+											aria-describedby="starter-example-chat-workbench starter-stack-chat-workbench">
+											<strong id="starter-name-chat-workbench">Workbench Chat</strong>
+											<span id="starter-example-chat-workbench">Ask about a document today, then find the conversation in your timeline and pick it up tomorrow.</span>
+											<small id="starter-stack-chat-workbench">zip.js 2.25.0 · Workbench Chat 2 · Transformers.js 4.3.2 · markdown-it 15.0.3 · Highlight.js 11.9.0 · Mermaid 12.4.0</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="dashboard" aria-labelledby="starter-name-dashboard"
+											aria-describedby="starter-example-dashboard starter-stack-dashboard">
+											<strong id="starter-name-dashboard">Dashboard</strong>
+											<span id="starter-example-dashboard">Spot the busiest day on an interactive chart and find your strongest channel in the searchable table.</span>
+											<small id="starter-stack-dashboard">Plotly basic 4.3.0 · Metric cards · Searchable table</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="landing" aria-labelledby="starter-name-landing"
+											aria-describedby="starter-example-landing starter-stack-landing">
+											<strong id="starter-name-landing">Landing page</strong>
+											<span id="starter-example-landing">Turn an idea into a page people can visit, with a headline, feature cards, and a sample contact form.</span>
+											<small id="starter-stack-landing">HTML, CSS &amp; vanilla JS · Feature / app cards · Contact / feedback form</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="portfolio" aria-labelledby="starter-name-portfolio"
+											aria-describedby="starter-example-portfolio starter-stack-portfolio">
+											<strong id="starter-name-portfolio">Portfolio</strong>
+											<span id="starter-example-portfolio">Put your best work on one page that you can send to a client, a collaborator, or a hiring manager.</span>
+											<small id="starter-stack-portfolio">HTML, CSS &amp; vanilla JS · Feature / app cards · Contact / feedback form</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="knowledge" aria-labelledby="starter-name-knowledge"
+											aria-describedby="starter-example-knowledge starter-stack-knowledge">
+											<strong id="starter-name-knowledge">Knowledge base</strong>
+											<span id="starter-example-knowledge">Give scattered notes a home with a sidebar, a searchable index, and a live Markdown preview.</span>
+											<small id="starter-stack-knowledge">markdown-it 15.0.3 · Highlight.js 11.9.0 · Searchable table · Feature / app cards</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="data" aria-labelledby="starter-name-data"
+											aria-describedby="starter-example-data starter-stack-data">
+											<strong id="starter-name-data">Data workspace</strong>
+											<span id="starter-example-data">Bring a spreadsheet export and see which groups stand out, where data is missing, and what the numbers look like.</span>
+											<small id="starter-stack-data">uPlot 1.6.32 · zip.js 2.25.0 · Metric cards · Interactive data table · Grouped summary · Column profile</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="kanban" aria-labelledby="starter-name-kanban"
+											aria-describedby="starter-example-kanban starter-stack-kanban">
+											<strong id="starter-name-kanban">Kanban board</strong>
+											<span id="starter-example-kanban">Drag a task from Backlog to Done, then reopen the board and find it right where you left it.</span>
+											<small id="starter-stack-kanban">HTML, CSS &amp; vanilla JS · Kanban board</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="notebook" aria-labelledby="starter-name-notebook"
+											aria-describedby="starter-example-notebook starter-stack-notebook">
+											<strong id="starter-name-notebook">VFS notebook</strong>
+											<span id="starter-example-notebook">Write an idea in the browser, save it as Markdown, and pick up right where you left off.</span>
+											<small id="starter-stack-notebook">HTML, CSS &amp; vanilla JS · Notes editor</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="game" aria-labelledby="starter-name-game"
+											aria-describedby="starter-example-game starter-stack-game">
+											<strong id="starter-name-game">2D game</strong>
+											<span id="starter-example-game">Play a tiny treasure hunt right away. Dodge walls, collect crystals, and unlock the exit.</span>
+											<small id="starter-stack-game">HTML, CSS &amp; vanilla JS · Playable tile game</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="game-design" aria-labelledby="starter-name-game-design"
+											aria-describedby="starter-example-game-design starter-stack-game-design">
+											<strong id="starter-name-game-design">Game design lab</strong>
+											<span id="starter-example-game-design">Paint a dungeon, draw your character pixel by pixel, then play the level you just made.</span>
+											<small id="starter-stack-game-design">HTML, CSS &amp; vanilla JS · Playable tile game · Tile map editor · Pixel sprite editor · Playtest brief</small>
+										</button>
+									</li>
+									<!-- Generated template picker -->
+								</ul>
+							</div>
+							<p id="template-purpose-help"></p>
+						</div>
+						<div class="template-field">
+							<label for="template-name">App name</label>
+							<input id="template-name" name="name" value="My next website" maxlength="80" required />
+						</div>
+						<fieldset id="template-designs" aria-describedby="template-design-help">
+							<legend>Design</legend>
+							<!-- Generated template designs -->
+							<label class="template-design" data-design="webstation">
+								<input type="radio" name="design" value="webstation" checked />
+								<strong>Webstation</strong>
+								<small>Citron accents, precise type and a future-facing dark canvas.</small>
+							</label>
+							<label class="template-design" data-design="field-notes">
+								<input type="radio" name="design" value="field-notes" />
+								<strong>Notes</strong>
+								<small>Warm paper, editorial serif type and quiet olive details.</small>
+							</label>
+							<label class="template-design" data-design="harbor">
+								<input type="radio" name="design" value="harbor" />
+								<strong>Harbor</strong>
+								<small>A crisp, spacious workspace in cloud white and cobalt blue.</small>
+							</label>
+							<label class="template-design" data-design="bloom">
+								<input type="radio" name="design" value="bloom" />
+								<strong>Bloom</strong>
+								<small>Plum, peach and expressive curves for ideas with personality.</small>
+							</label>
+							<label class="template-design" data-design="hacker">
+								<input type="radio" name="design" value="hacker" />
+								<strong>Hacker</strong>
+								<small>Phosphor green on near-black, with monospace type and a terminal grid.</small>
+							</label>
+							<label class="template-design" data-design="flower">
+								<input type="radio" name="design" value="flower" />
+								<strong>Flower</strong>
+								<small>Raspberry pink, lilac and apricot with floral shapes on a blush canvas.</small>
+							</label>
+							<label class="template-design" data-design="xp">
+								<input type="radio" name="design" value="xp" />
+								<strong>XP</strong>
+								<small>Glossy cobalt, soft cream panels and a bright green accent.</small>
+							</label>
+							<label class="template-design" data-design="spectrum">
+								<input type="radio" name="design" value="spectrum" />
+								<strong>Spectrum</strong>
+								<small>Pixel type, sharp color blocks and a deep blue 8-bit canvas.</small>
+							</label>
+							<!-- Generated template designs -->
+						</fieldset>
+						<p id="template-design-help"></p>
 						<div id="template-data-source" hidden>
-							<label for="template-dataset">Dataset for these views</label>
+							<label for="template-dataset">Data source</label>
 							<select id="template-dataset"><option value="">River survey (sample)</option>
 								<optgroup label="Workspace files"></optgroup></select>
 							<button type="button" id="template-choose-data">From computer…</button>
 							<input id="template-data-file" type="file" accept=".csv,.jsonl,.parquet" hidden />
-							<p id="template-data-status" role="status">Choose a CSV, JSONL or Parquet file to include its records in your app.</p>
+							<p id="template-data-status" role="status">Choose a workspace table, use the sample, or import CSV, JSONL or Parquet.</p>
 						</div>
-						<fieldset id="template-game-blocks"><legend>Games and game design</legend></fieldset>
-						<p id="template-game-help" hidden>Level, sprite and playtest edits in the preview are included when you create the app.</p>
-					</fieldset>
-					<fieldset id="template-libraries">
-						<legend class="with-info"><span>04</span> Bring your tools <button class="info-button" type="button" interestfor="library-guide" aria-label="About app libraries"><span aria-hidden="true">ⓘ</span></button></legend>
-						<div class="info-panel" id="library-guide" popover="hint" role="region" aria-label="About app libraries">
-							<strong>About app libraries</strong>
-							<p>Libraries add features to the app you create, such as charts or a chatbot. Keep the starter’s choices for your first app. You can use Builder’s coding agent with any app you create.</p>
+						<section class="template-customize" aria-labelledby="template-customize-title">
+							<h2 id="template-customize-title">Customize <small>Optional</small></h2>
+							<details class="template-options">
+								<summary>Page layout <small id="template-layout-summary"></small></summary>
+								<div class="template-options-body">
+									<fieldset id="template-layout">
+										<legend>Page structure</legend>
+										<!-- Generated template layouts -->
+										<label class="template-layout-option">
+											<input type="radio" name="layout" value="flow" aria-labelledby="template-layout-flow-name" aria-describedby="template-layout-flow-help" checked />
+											<span id="template-layout-flow-name">Single column</span>
+											<small id="template-layout-flow-help">A focused story, section by section.</small>
+										</label>
+										<label class="template-layout-option">
+											<input type="radio" name="layout" value="columns" aria-labelledby="template-layout-columns-name" aria-describedby="template-layout-columns-help" />
+											<span id="template-layout-columns-name">Overview grid</span>
+											<small id="template-layout-columns-help">Room for charts, cards and comparisons.</small>
+										</label>
+										<label class="template-layout-option">
+											<input type="radio" name="layout" value="sidebar" aria-labelledby="template-layout-sidebar-name" aria-describedby="template-layout-sidebar-help" />
+											<span id="template-layout-sidebar-name">With sidebar</span>
+											<small id="template-layout-sidebar-help">A reading guide alongside the page.</small>
+										</label>
+										<!-- Generated template layouts -->
+									</fieldset>
+								</div>
+							</details>
+							<details class="template-options" id="template-blocks">
+								<summary>Features <small id="template-block-summary"></small></summary>
+								<div class="template-options-body">
+									<fieldset id="template-content-blocks"><legend>Page content</legend></fieldset>
+									<fieldset id="template-data-blocks"><legend>Tables and data</legend></fieldset>
+									<fieldset id="template-game-blocks"><legend>Games and game design</legend></fieldset>
+								</div>
+							</details>
+							<details class="template-options" id="template-libraries">
+								<summary>Libraries <small id="template-library-summary"></small></summary>
+								<div class="template-options-body">
+									<p>Add libraries for charts, Markdown, and other features. Builder copies the selected libraries into your app.</p>
+									<div id="template-library-options">
+										<fieldset id="template-independent-libraries">
+											<legend>Additional libraries</legend>
+											<div></div>
+										</fieldset>
+									</div>
+								</div>
+							</details>
+						</section>
+						<div id="template-create-bar">
+							<button id="template-create" type="submit" disabled>Create App</button>
+							<a class="template-preview-link" href="#template-preview-panel">Live preview ↓</a>
+							<p id="template-status" data-vfs-open-status role="status">Opening the workspace…</p>
 						</div>
-						<p>Purpose suggests a starting selection. Every library is optional and copied into your app.</p>
-						<div id="template-library-options">
-							<fieldset id="template-independent-libraries">
-								<legend>Additional libraries</legend>
-								<div></div>
-							</fieldset>
-						</div>
-					</fieldset>
-					<div id="template-create-bar">
-						<p id="template-library-summary"></p>
-						<button id="template-create" type="submit" disabled>Create App</button>
-						<p id="template-status" data-vfs-open-status role="status">Opening the workspace…</p>
+						<section id="template-created" aria-labelledby="template-created-title" hidden>
+							<h2 id="template-created-title">Your app is ready to customize</h2>
+							<p>Tell the Coding Agent what you want your app to do.</p>
+							<p id="template-created-path"></p>
+							<nav id="template-created-links" aria-label="Continue with the new app"></nav>
+						</section>
 					</div>
-					<section id="template-created" aria-labelledby="template-created-title" hidden>
-						<h2 id="template-created-title">Your app is ready to customize</h2>
-						<p>Tell the Coding Agent what you want your app to do.</p>
-						<p id="template-created-path"></p>
-						<nav id="template-created-links" aria-label="Continue with the new app"></nav>
-					</section>
 				</form>
 				<div class="template-preview-column">
 					<aside id="template-preview-panel" aria-labelledby="template-preview-title" tabindex="-1">
-						<small>Your starting point</small>
 						<div class="template-preview-toolbar">
 							<h2 class="with-info" id="template-preview-title">Live preview <button class="info-button" type="button" interestfor="live-preview-guide" aria-label="About the live preview"><span aria-hidden="true">ⓘ</span></button></h2>
 							<div class="template-preview-actions">
@@ -188,62 +310,19 @@
 							</div>
 						</div>
 						<div class="info-panel" id="live-preview-guide" popover="hint" role="region" aria-label="Try your starter">
-						<strong>Try your starter</strong>
-						<p>Change the design or purpose to see how it looks. Choose <b>Create App</b> to save your project, then open it in Coding Agent to make changes.</p>
-					</div>
-					<p id="template-preview-status" role="status">Preview loads when visible.</p>
+							<strong>Try your starter</strong>
+							<p>The preview reflects your starter, design, and options. Choose <b>Create App</b> to save the project in this browser.</p>
+						</div>
+						<p id="template-preview-status" role="status">Preview loads when visible.</p>
 						<div id="template-frame-shell"><iframe id="template-preview" title="Generated website preview"></iframe></div>
+						<div class="template-preview-help">
+							<p id="template-kanban-help" hidden>Edit the cards and columns here. Create App saves your board in <code>kanban.json</code>.</p>
+							<p id="template-notebook-help" hidden>Save the note here to include it in your new app.</p>
+							<p id="template-game-help" hidden>Level, sprite and playtest edits here are included when you create the app.</p>
+						</div>
 						<details id="template-files"><summary>App files</summary><pre id="template-file-list"></pre></details>
 					</aside>
 				</div>
-				<section id="template-catalog" aria-labelledby="template-catalog-title">
-					<h2 id="template-catalog-title">Web app templates</h2>
-					<p>Choose a template to load its recommended layout, building blocks, and libraries.</p>
-					<ul class="template-catalog-list" role="list">
-						<!-- Generated template catalog -->
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="chat">Chat</a></h3>
-							<p>Build a chatbot with streaming replies and a separate page for model settings.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="dashboard">Dashboard</a></h3>
-							<p>Track key metrics, compare trends in a chart, and explore recent activity in a searchable table.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="landing">Landing page</a></h3>
-							<p>Introduce a product, explain its value and invite people in.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="portfolio">Portfolio</a></h3>
-							<p>Showcase selected projects and introduce yourself on a portfolio site.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="knowledge">Knowledge base</a></h3>
-							<p>Organize notes and reference material with a sidebar, a searchable table, and a Markdown preview.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="data">Data workspace</a></h3>
-							<p>Inspect records, compare groups and check the quality of each column.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="kanban">Kanban board</a></h3>
-							<p>Track tasks on a Kanban board with custom columns, work-in-progress limits, checklists and due dates.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="notebook">VFS notebook</a></h3>
-							<p>Build an app that reads and writes a Markdown file in its app folder.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="game">2D game</a></h3>
-							<p>Build a tile-based game with keyboard and touch controls.</p>
-						</li>
-						<li>
-							<h3><a href="#template-purpose" data-template-purpose="game-design">Game design lab</a></h3>
-							<p>Paint levels and sprites, playtest the rules and record what to change.</p>
-						</li>
-						<!-- Generated template catalog -->
-					</ul>
-				</section>
 			</main>
 		</div>
 	</body>

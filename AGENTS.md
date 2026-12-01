@@ -20,7 +20,7 @@ After changing anything in `vfs-preload/`, run `python3 tools/sync-vfs-preload.p
 
 ## Shared Chat resources
 
-Edit the shared Chat intro in `docs/chat.html`, model settings in `docs/configuration_models.html`, and tool settings in `docs/configuration_tools.html`. After changing a marked HTML fragment or a bundled Chat script or stylesheet listed in `tools/sync-chat-assets.py`, run `python3 tools/sync-chat-assets.py` to refresh the bundle used when Builder is opened from disk. Use `--check` to verify the bundle.
+Edit the shared Chat intro in `docs/chat.html`, model settings in `docs/configuration_models.html`, and tool settings in `docs/configuration_tools.html`. After changing a marked HTML fragment or a bundled Chat script or stylesheet in `docs/templates/catalog.js`, run `python3 tools/sync-chat-assets.py` to refresh the bundle used when Builder is opened from disk. Use `--check` to verify the bundle.
 
 ## Browser model inference performance
 

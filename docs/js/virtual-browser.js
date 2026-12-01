@@ -42,11 +42,13 @@
 		const entries = await vfs.readFolderTree(folder);
 		if (!entries.some(entry => entry.path === "index.html")) throw new Error("This VFS folder has no index.html.");
 		const project = folder !== "/" && !folder.startsWith("/.webstation/");
-		const workbench = project && entries.some(({ path }) => path === "js/susi-chat.js" || path === "js/webstation-chat.js");
+		const timeline = project && isTimelineChatApp(entries);
+		const workbench = timeline || project && entries.some(({ path }) => path === "js/susi-chat.js" || path === "js/webstation-chat.js");
 		const browserChat = project && entries.some(({ path }) => path === "js/llm-local.js");
 		if (browserChat || workbench) await loadBuilderScript("llm-client.js");
 		if (workbench) await loadBuilderScript("chat-workspace.js");
-		const workspace = workbench ? createChatWorkspaceAccess(vfs, folder + ".chat-workspace/", folder + "Projects/") : undefined;
+		const workspace = workbench ? createChatWorkspaceAccess(vfs, folder + ".chat-workspace/",
+			timeline ? undefined : folder + "Projects/") : undefined;
 		const apiKey = browserChat && !workbench ? llmClient.createSessionKeyStore(folder, new Map()) : undefined;
 		const snapshot = await prepareVfsPreview(workbench
 			? entries.filter(entry => !entry.path.startsWith(".chat-workspace/"))

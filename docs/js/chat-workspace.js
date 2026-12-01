@@ -1,14 +1,14 @@
 "use strict";
 
 // Both exported apps and sandboxed previews use the host VFS, rooted in the app's own workspace.
-function createChatWorkspaceAccess(vfs, root, projects = root + "Projects/") {
+function createChatWorkspaceAccess(vfs, root, projects) {
 	// Preview documents are replaced on navigation. Keep credentials in the parent tab, scoped to this app.
 	const apiKey = llmClient.createSessionKeyStore(root, new Map());
 	function resolve(path) {
 		if (typeof path !== "string" || !path.startsWith("/") || /[\\\x00-\x1f\x7f]/.test(path) ||
 			path.split("/").some(part => part === "." || part === "..")) throw new Error("Invalid app workspace path.");
-		if (path === "/Projects") return projects.slice(0, -1);
-		if (path.startsWith("/Projects/")) return projects + path.slice("/Projects/".length);
+		if (projects && path === "/Projects") return projects.slice(0, -1);
+		if (projects && path.startsWith("/Projects/")) return projects + path.slice("/Projects/".length);
 		return root + path.slice(1);
 	}
 	function writeOptions(fence, signal) {
@@ -45,17 +45,10 @@ function createChatWorkspaceAccess(vfs, root, projects = root + "Projects/") {
 		stat: (_signal, path) => vfs.fileSystem.stat(resolve(path)),
 		readdir: (_signal, path) => vfs.fileSystem.readdir(resolve(path)),
 		readFile: (_signal, path) => vfs.fileSystem.readFile(resolve(path)),
-		checkRun: (signal, fence) => vfs.checkRun(writeOptions(fence, signal).guard),
-		runPython: (signal, folder, script, fence) => runScript("runPython", signal, folder, script, fence),
-		runJavaScript: (signal, folder, script, fence) => runScript("runJavaScript", signal, folder, script, fence),
+		createFile: (_signal, path, value) => vfs.put(resolve(path), value, { exclusive: true }),
 		put: (signal, path, value, fence) => vfs.put(resolve(path), value, writeOptions(fence, signal)),
-		edit: (signal, path, edits, fence) => vfs.editFile(resolve(path), edits, writeOptions(fence, signal)),
 		remove: (signal, path, fence) => vfs.rm(resolve(path), writeOptions(fence, signal)),
-		copy: (signal, from, to, fence) => vfs.cp(resolve(from), resolve(to), writeOptions(fence, signal)),
-		move: (signal, from, to, fence) => vfs.mv(resolve(from), resolve(to), writeOptions(fence, signal)),
 		mkdir: (_signal, path) => vfs.fileSystem.mkdir(resolve(path), { recursive: true }),
-		create: (_signal, name, parent) => createFolder(name, parent, [{ path: "index.html", value: "" }]),
-		createFolder: (_signal, name, parent) => createFolder(name, parent, []),
 		replace: (signal, path, previous, value, fence) =>
 			vfs.update(resolve(path), compareText(previous, value), writeOptions(fence, signal)),
 		replacePair: (signal, path, previous, value, file, fence) =>
@@ -63,6 +56,17 @@ function createChatWorkspaceAccess(vfs, root, projects = root + "Projects/") {
 				action: "update", path: resolve(file.path), update: compareText(file.previous, file.value)
 			}, writeOptions(fence, signal))
 	};
+	// Only older project-based Workbench exports request a project runner from the preview host.
+	if (projects) Object.assign(methods, {
+		checkRun: (signal, fence) => vfs.checkRun(writeOptions(fence, signal).guard),
+		runPython: (signal, folder, script, fence) => runScript("runPython", signal, folder, script, fence),
+		runJavaScript: (signal, folder, script, fence) => runScript("runJavaScript", signal, folder, script, fence),
+		edit: (signal, path, edits, fence) => vfs.editFile(resolve(path), edits, writeOptions(fence, signal)),
+		copy: (signal, from, to, fence) => vfs.cp(resolve(from), resolve(to), writeOptions(fence, signal)),
+		move: (signal, from, to, fence) => vfs.mv(resolve(from), resolve(to), writeOptions(fence, signal)),
+		create: (_signal, name, parent) => createFolder(name, parent, [{ path: "index.html", value: "" }]),
+		createFolder: (_signal, name, parent) => createFolder(name, parent, [])
+	});
 	return (name, args, signal) => {
 		if (!Object.hasOwn(methods, name) || !Array.isArray(args) || args.length !== methods[name].length - 1) {
 			throw new Error("Invalid workspace operation.");
@@ -105,7 +109,7 @@ function createChatWorkspace(call) {
 		mkdir: path => call("mkdir", [path]),
 		createFolder: (name, parent) => call("createFolder", [name, parent]),
 		addFolderTree: (name, _entries, { parent } = {}) => call("create", [name, parent || "/"]),
-		put: (path, value, options) => invoke("put", [path, value], options),
+		put: (path, value, options) => options?.exclusive ? call("createFile", [path, value]) : invoke("put", [path, value], options),
 		editFile: (path, edits, options) => invoke("edit", [path, edits], options),
 		rm: (path, options) => invoke("remove", [path], options),
 		cp: (from, to, options) => invoke("copy", [from, to], options),
@@ -119,6 +123,7 @@ function createChatWorkspace(call) {
 			});
 		},
 		fileSystem: {
+			mkdir: path => call("mkdir", [path]),
 			async updateWithFile(path, updater, file, options) {
 				if (file.action !== "update") throw new Error("Expected a paired update of Chat records.");
 				return retryConflicts(async () => {

@@ -16,7 +16,7 @@ uses the same generated files as project creation and does not write a temporary
 - **XP** combines glossy cobalt bars, beveled controls and a pastel desktop landscape.
 - **Spectrum** uses a fixed-width body font, local Silkscreen headings and stepped pixel art in a bright 8-bit palette.
 
-Purposes include Dashboard, Landing page, Portfolio, Knowledge base, Chat, Data workspace, Kanban board,
+Purposes include Dashboard, Landing page, Portfolio, Knowledge base, Basic Chat, Workbench Chat, Data workspace, Kanban board,
 VFS notebook, 2D game, and Game design lab. Each provides sample content and recommended libraries. Dashboard suggests
 Plotly basic. You can choose uPlot or leave charts out under **Chart library**. Optional blocks include a searchable
 table, metric cards, feature cards, and a demo form.
@@ -24,8 +24,7 @@ Layouts can use one column, an overview grid, or a sidebar.
 
 ## Chat
 
-Choose the **Chat** purpose to preselect **Basic Chat**. The library can also be selected for other purposes
-under **Bring your tools**, alongside other libraries. Basic Chat and Workbench Chat use the same session and renderer
+Choose **Basic Chat** or **Workbench Chat** in **Starter template**. Both use the same session and renderer
 as Coding Agent. Both support streamed Markdown, highlighted code, SVG and Mermaid previews, and source copy.
 Basic Chat keeps the conversation in the open page and has a separate **Configuration** page.
 Basic Chat uses the **Chat** profile for date and time, calculations, and web fetches. Set their availability in **Tool Definitions**.
@@ -43,24 +42,19 @@ export. API keys stay in the current browser tab.
 
 ### Full Chat workbench
 
-Select **Workbench Chat** under **Bring your tools** for a project sidebar, conversation history, agent profiles,
-tool calls, attachments, and prompt retry. The selected design styles both the
-workbench and the starter. Choose the workbench by itself with the Chat purpose for a full-page layout, or combine
-it with other blocks to put it on the starter page. The Chat library group also offers the simple chat and an option
-to omit chat. Set the workbench model in `agent-chat-config.html`.
-Edit the selected design stylesheet under `css/` to theme both the starter and the workbench.
+Select **Workbench Chat** for the same left-hand timeline as Builder’s Chat. Search earlier questions and replies,
+rename chats, attach files, and import or export a conversation as JSON. Adding a content block places this same
+timeline in the starter page. Set the model in `agent-chat-config.html` and choose tools for the Chat profile in
+`agent-tools.html`. The app uses its own settings, credentials and conversation history.
 
-The workbench initially opens the empty `/Projects/` folder. Start right there or create a subfolder for a separate
-project and conversation. Folders can hold any files, including scripts or notes.
-The workbench uses the fixed **Builder** profile. Open **Tool Definitions** from the profile information to adjust its tools.
+The generated `js/chat-timeline.js`, `js/chat-services.js` and `js/chat-workbench.js` are the sources used by
+`chat.html`. To embed the timeline in another page of the app, include the styles and deferred scripts from its
+generated chat page in order. Set the body's `data-app-id` to the generated ID and use `js/workbench-start.js`
+as the example for calling `susiChatApp.mount({ container, modelHref, toolsHref })` once the page is ready.
 
-To reuse it in another app, copy the scripts and local assets referenced by the generated Chat page. Keep their order
-and load `js/susi-chat.js` with `data-vfs-standalone`. Call `susiChatApp.mount({ appId, modelHref, container })`
-from a deferred script. Use the generated 32-character app ID to keep the app's data in its own workspace.
-Preview limits the workbench to its app directory. A standalone export uses the same IndexedDB database with
-an app-specific path. Enter model keys in Configuration. They stay in the current tab and are kept out of app files.
-
-The generated app has its own model settings. Browser tools and speech settings are managed in SUSI Builder.
+Builder preview keeps timeline records under `.chat-workspace/Chat/` in the project. Downloading the app from
+**Apps** leaves the preview workspace out of the ZIP. A standalone copy saves history in IndexedDB under the
+app ID on the visitor’s origin. Use **Export JSON** to share a chosen conversation.
 
 ### Browser inference in a standalone app
 

@@ -58,7 +58,7 @@ const chatTimelineMessages = {
 	}
 };
 
-function createChatTimeline(vfs) {
+function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = true } = {}) {
 	const directory = "/Chat/";
 	const path = key => directory + key + ".json";
 	const timestampPattern = /^\d{4}(?:-\d{2}){5}\.json$/;
@@ -176,6 +176,12 @@ function createChatTimeline(vfs) {
 		await services.saveChatModel(key, null).catch(() => {});
 	}
 
+	// Preview credentials can live in the parent tab, so resolve them before starting inference.
+	async function clientFor(config) {
+		const key = config.chatProvider === "api" ? await readApiKey(config.apihost) : "";
+		return llmClient.create({ readApiKey: () => key });
+	}
+
 	async function generateTitle(key, turn, config) {
 		if (titles.has(key)) return;
 		const question = turn.prompt;
@@ -183,7 +189,7 @@ function createChatTimeline(vfs) {
 		if (!answer?.trim()) return;
 		const request = (async () => {
 			const { chatTitle } = systemPromptSettings.resolve(await new WorkspaceConfigStore(vfs).read());
-			const client = llmClient.create({ readApiKey: readLLMApiKey });
+			const client = await clientFor(config);
 			return requestChatTitle(client, llmClient.requestOptions(config), chatTitle, question, answer);
 		})();
 		if (config.chatProvider === "browser") browserTitle = request;
@@ -229,7 +235,7 @@ function createChatTimeline(vfs) {
 		return createChatFile(JSON.stringify(addTitle(record.messages, title)));
 	}
 
-	const services = createChatServices(() => vfs, { modelPreferences: "chatTimelineModels", followDefaultChanges: true });
+	const services = createChatServices(() => vfs, { modelPreferences: "chatTimelineModels", followDefaultChanges: true, readApiKey, libraryLinks });
 	return Object.assign(services, {
 		notebookContext({ turns, config }, prompts) {
 			return [...chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) }),
@@ -291,7 +297,7 @@ function createChatTimeline(vfs) {
 			const registry = new WorkstationToolRegistry({ profile, enabledTools, attachments, libraryVfs: vfs, libraryPage: services.libraryPage });
 			turns[0].systemMessage ??= { role: "system", content: [prompts.chat, profile.instructions].filter(Boolean).join("\n\n") };
 			await seedChatAttachments(attachments, enabledTools, registry, signal, onMessage);
-			await runAgent({ client: llmClient.create({ readApiKey: readLLMApiKey }), config, registry,
+			await runAgent({ client: await clientFor(config), config, registry,
 				messages: chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) }),
 				tools: registry.listTools(settings.toolDescriptions),
 				maxToolCalls: settings.maxToolCalls, signal, onRound, onToken, onRestart, onMessage, onToolStart, onStatus, onProgress });
@@ -299,14 +305,16 @@ function createChatTimeline(vfs) {
 	});
 }
 
-async function mountTimelineChat() {
-	const status = document.getElementById("chat-opening");
+async function mountTimelineChat({ storage = window.vfsReady, readApiKey, libraryLinks = true, notebook = false, demo = false,
+	container, modelHref, toolsHref, conversation, status } = {}) {
 	try {
-		const timeline = createChatTimeline(await window.vfsReady);
-		timeline.launch = { project: new URLSearchParams(location.search).get("conversation") };
-		mountChatWorkbench({ workspace: timeline, timeline: true, notebook: true, conversationStore: timeline.store, fixedProfile: "chat" });
-		status.remove();
+		const workspace = demo ? undefined : createChatTimeline(await storage, { readApiKey, libraryLinks });
+		if (workspace) workspace.launch = { project: conversation };
+		mountChatWorkbench({ timeline: true, fixedProfile: "chat", workspace, conversationStore: workspace?.store,
+			notebook, demo, container, modelHref, toolsHref });
+		status?.remove();
 	} catch (error) {
+		if (!status) throw error;
 		status.textContent = "Could not open Chat. " + (error.message || error);
 	}
 }

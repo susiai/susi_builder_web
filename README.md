@@ -65,8 +65,9 @@ Add `&menu=false` to a `view.html?path=…` link to open the app without the SUS
 A generated chat app has its own **Configuration** page for its API host and model. Preview allows API calls,
 including to Ollama on localhost, when the endpoint permits them.
 
-In **Create App**, add **Workbench Chat** under **Bring your tools** to use the same Chat interface and agent loop
-as SUSI Builder. The generated app includes its own projects, conversation history, attachments, and tool logs.
+In **Create App**, choose **Workbench Chat** to build a standalone app with the same searchable timeline, saved
+conversations, and file attachments as Builder’s Chat. Download the app from **Apps** to share it. Each user has
+their own browser history and can transfer a conversation using **Export JSON** and **Import JSON**.
 
 ## Tools and integrations
 

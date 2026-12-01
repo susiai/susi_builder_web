@@ -38,6 +38,11 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.4rem); margin: 0 0 0.75rem; }
 h3 { font-size: 1.2rem; margin: 0 0 0.5rem; }
 p { margin: 0 0 1rem; color: var(--color-text); }
 small { color: var(--color-muted); }
+.app-credit { display: block; text-align: center; font: 0.75rem/1.5 var(--font-body); }
+.app-credit a { display: inline-block; padding: 0.2rem; color: var(--color-muted); text-decoration: none; }
+.app-credit strong { color: var(--color-primary); font-family: var(--font-mono); letter-spacing: 0.06em; }
+.app-credit a:is(:hover, :focus-visible) { text-decoration: underline; }
+#chat-page > .app-footer { grid-row: 4; width: 100%; padding: 0; border-top: 1px solid var(--color-line); }
 section, article, aside { min-width: 0; }
 article, main > section, aside { padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-background-box); }
 main > section { margin-bottom: 1.25rem; }

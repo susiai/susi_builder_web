@@ -6,9 +6,9 @@
 
 Find the tool in **Tool definitions**, use the checkbox for the intended profile, and choose **Save settings**. A dash means the tool is outside that profile’s scope.
 
-- **Chat** serves general conversations and Basic Chat. Its supported tools can include a calculator, a date and time lookup, web fetching, and, in Builder’s Chat page, attachments and Library searches.
+- **Chat** serves general conversations and both chat starters. Its supported tools can include a calculator, a date and time lookup, web fetching, and, in Chat and Workbench Chat, attachments and Library searches. A generated app searches its own workspace.
 - **Planner** can read and search a selected project and review it. When configured, it can read a shared browser app. Use it for inspection and planning.
-- **Builder** can change project files and run enabled tools such as Bash, Python, and JavaScript. Workbench Chat, Code Studio File chat, Linux Terminal Console Chat, and Table Chat use a subset of the Builder tools appropriate to their screen.
+- **Builder** can change project files and run enabled tools such as Bash, Python, and JavaScript. Code Studio File chat, Linux Terminal Console Chat, and Table Chat use a subset of the Builder tools appropriate to their screen.
 
 A tool may also need a ready runtime, a selected project, an active connector, or approval. **Browser Connector** controls permission for interactive browser actions. **MCP connectors** controls which external tools the servers expose to the agent. The file and folder checkboxes in [Library Editor](../06-library/02-library_editor.md) control which documents each Library search can return.
 

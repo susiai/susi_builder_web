@@ -46,6 +46,10 @@
       /^[^/]+\/index\.html$/.test(path.slice(root.length));
   }
 
+  function isTimelineChatApp(entries) {
+    return ['index.html', 'js/chat-app.js', 'js/chat-timeline.js'].every(path => entries.some(entry => entry.path === path));
+  }
+
   const vfsSessions = new WeakMap();
   const localResets = new EventTarget();
   const vfsDatabaseName = 'vfs';
@@ -63,7 +67,7 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 9; // Set by tools/sync-vfs-preload.py.
+  const bundledManualEdition = 19; // Set by tools/sync-vfs-preload.py.
   const manualRoutesMigration = 'manual-page-names-v4';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
@@ -1173,7 +1177,7 @@
       async function exportFolder(path) {
         const folder = vfs.normalizeDirPath(path);
         const name = vfs.baseName(folder) || "VFS";
-        const entries = await vfs.readFolderTree(folder);
+        const entries = await vfs.readFolderForExport(folder);
         const app = isVfsProjectIndex(folder.slice(1) + "index.html") && entries.some(entry => entry.path === "index.html");
         const prefix = app ? "" : `${name}/`;
         const zip = await loadVfsZipLibrary();
@@ -2261,6 +2265,15 @@
       });
     }
 
+    async readFolderForExport(path) {
+      const entries = await this.readFolderTree(path);
+      // A distributable timeline app carries the chat software. Personal conversations travel via Export JSON.
+      if (isTimelineChatApp(entries)) {
+        return entries.filter(entry => !entry.path.startsWith('.chat-workspace/'));
+      }
+      return entries;
+    }
+
     addFolderTree(name, entries, options) {
       return this.fileSystem.addFolderTree(name, entries, options);
     }
@@ -2404,7 +2417,7 @@
   // Workstation scripts also use these compatibility entry points. Storage internals stay private.
   Object.assign(globalThis, { VirtualFileSystem, LibraryFileActivation, manualChapterPath, manualPageFilename,
     isRetiredManualChapter: path => retiredSkillChapters.has(path), openVfs, clearVfsWorkspace, vfsSnapshotDigest,
-    newVfsGeneration, readInstalledResource, isWorkspaceRecovering, isVfsProjectIndex, VFS_APPS_DIRECTORY });
+    newVfsGeneration, readInstalledResource, isWorkspaceRecovering, isVfsProjectIndex, isTimelineChatApp, VFS_APPS_DIRECTORY });
 
   if (vfsSkipPreload || globalThis.document?.currentScript?.hasAttribute('data-vfs-workspace') ||
       (vfsStandaloneApp && !window.susi?.files && !document.body?.hasAttribute('data-chat-demo'))) {

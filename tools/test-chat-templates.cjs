@@ -53,13 +53,17 @@ test("Basic and Workbench Chat share one copy of the renderer and session in an 
 		assert.ok(typeof value === "string" ? value === hosted.get(name) : Buffer.from(value).equals(Buffer.from(hosted.get(name))), name);
 	}
 	assertChatPage(local, "index.html", "js/chat.js");
-	assertChatPage(local, "agent-chat.html", "js/susi-chat.js");
-	assert.doesNotMatch(local.get("index.html"), /src="js\/susi-chat.js"/);
-	assert.doesNotMatch(local.get("js/susi-chat.js"), /class ChatSession|const ChatRenderer =/);
-	assert.match(local.get("js/susi-chat.js"), /function mountCodingAgent\(/);
+	assertChatPage(local, "agent-chat.html", "js/chat-timeline.js");
+	assert.doesNotMatch(local.get("index.html"), /src="js\/chat-timeline.js"/);
+	assert.doesNotMatch(local.get("js/chat-timeline.js"), /class ChatSession|const ChatRenderer =/);
+	for (const name of ["chat-timeline", "chat-services", "chat-workbench", "chat-app"]) {
+		const file = "js/" + name + ".js";
+		assert.equal(local.get(file), fs.readFileSync(path.join(docs, file), "utf8"));
+	}
+	assert.ok(!local.has("Projects/") && !local.has("js/coding-agent-chat.js"));
 	assert.match(local.get("index.html"), /Profile · Chat/);
 	assert.match(local.get("tools.html"), /data-tool-profile="chat"/);
-	assert.match(local.get("agent-tools.html"), /data-tool-profile="builder"/);
+	assert.match(local.get("agent-tools.html"), /data-tool-profile="chat"/);
 	for (const page of ["tools.html", "agent-tools.html"]) {
 		const html = local.get(page);
 		assert.match(html, /href="css\/context-help.css"/);
@@ -68,7 +72,7 @@ test("Basic and Workbench Chat share one copy of the renderer and session in an 
 			assert.ok(html.includes(`interestfor="${guide}"`) && html.includes(`id="${guide}"`), page + " " + guide);
 		}
 	}
-	assert.match(local.get("js/chat-tool-defaults.js"), /"chat":\{"calculator":true\},"builder":\{"run_python":false\}/);
+	assert.match(local.get("js/chat-tool-defaults.js"), /"chat":\{"calculator":true\}\}/);
 	for (const page of ["config.html", "agent-chat-config.html"]) {
 		assert.match(local.get(page), /src="js\/chat-model-settings.js"/);
 		assert.doesNotMatch(local.get(page), /src="js\/chat-renderer.js"/);
@@ -101,13 +105,50 @@ test("Basic and Workbench Chat share one copy of the renderer and session in an 
 	}
 });
 
-test("Basic Chat ships no agent bundle and an embedded workbench loads the same core", async () => {
+test("Basic Chat ships no timeline and an embedded workbench loads the same core", async () => {
 	const [basic, workbench] = await Promise.all([
 		build("file:", { name: "Basic Chat", purpose: "chat" }),
 		build("file:", { name: "Embedded Workbench", purpose: "kanban", libraries: ["chat-workbench"] })
 	]);
 	assertChatPage(basic, "index.html", "js/chat.js");
-	assert.ok(!basic.has("js/susi-chat.js"));
-	assertChatPage(workbench, "index.html", "js/susi-chat.js");
+	assert.ok(!basic.has("js/chat-timeline.js"));
+	assertChatPage(workbench, "index.html", "js/chat-timeline.js");
 	assert.match(workbench.get("index.html"), /id="workbench-panel"/);
+});
+
+test("Workbench Chat is a standalone starter and supports optional page content", async () => {
+	const options = { name: "Project Chat", purpose: "chat-workbench" };
+	const [starter, withTable] = await Promise.all([
+		build("file:", options),
+		build("file:", { ...options, blocks: ["table"] })
+	]);
+	assertChatPage(starter, "index.html", "js/chat-timeline.js");
+	assert.match(starter.get("index.html"), /<body id="chat-page"/);
+	assert.match(starter.get("index.html"), /id="timeline-guide"/);
+	assert.match(starter.get("index.html"), /href="agent-chat-config.html">Models/);
+	assert.match(starter.get("js/chat-app.js"), /mountTimelineChat\(/);
+	assert.doesNotMatch(starter.get("index.html"), /build_explorer\.html|configuration_models\.html/);
+	for (const { 1: icon } of starter.get("js/chat-workbench.js").matchAll(/"(icons\/[\w-]+\.svg)"/g)) {
+		assert.ok(starter.has(icon), icon);
+	}
+	assert.match(starter.get("agent-tools.html"), /data-tool-profile="chat"/);
+	assert.match(starter.get("agent-chat-config.html"), /href="index.html">Back to chat/);
+	assert.ok(!starter.has("config.html"));
+	const manifest = JSON.parse(starter.get("app.json"));
+	assert.equal(manifest.purpose, "chat-workbench");
+	assert.deepEqual(manifest.libraries.map(library => library.id), ["chat-workbench"]);
+	assertChatPage(withTable, "index.html", "js/chat-timeline.js");
+	assert.match(withTable.get("index.html"), /id="workbench-panel".+id="table-filter"/s);
+});
+
+test("sharing a timeline app omits the preview conversations and settings", async () => {
+	const runtime = vm.createContext({ TextEncoder, TextDecoder, URL, EventTarget, location: new URL("https://susi.ai/") });
+	vm.runInContext(fs.readFileSync(path.join(docs, "js/vfs.js"), "utf8"), runtime);
+	const publishable = ["index.html", "js/chat-app.js", "js/chat-timeline.js"].map(path => ({ path }));
+	const privateFiles = [".chat-workspace/", ".chat-workspace/Chat/example.json", ".chat-workspace/config.json"].map(path => ({ path }));
+	const entries = [...publishable, ...privateFiles];
+	const vfs = { readFolderTree: async () => entries };
+	const exportFiles = () => runtime.VirtualFileSystem.prototype.readFolderForExport.call(vfs, "/Apps/Example/");
+	assert.deepEqual(await exportFiles(), publishable);
+	assert.equal((await vfs.readFolderTree()).length, 6);
 });

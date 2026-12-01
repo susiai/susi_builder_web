@@ -134,7 +134,7 @@ async function importDroppedVfsFolder(vfs, parent, directory) {
 }
 
 async function exportVfsFolderToDirectory(vfs, path, destination) {
-	const entries = await vfs.readFolderTree(path);
+	const entries = await vfs.readFolderForExport(path);
 	const base = vfs.baseName(path) || "VFS";
 	async function exists(parent, name) {
 		try { await parent.getFileHandle(name); return true; }

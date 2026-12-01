@@ -4,7 +4,10 @@
 	const form = document.getElementById('template-form');
 	const name = document.getElementById('template-name');
 	const purpose = document.getElementById('template-purpose');
-	const layout = document.getElementById('template-layout');
+	const starterPicker = document.getElementById('template-starter-picker');
+	const starterSelection = document.getElementById('template-starter-selection');
+	const starterMenu = document.getElementById('template-starter-menu');
+	const layout = form.elements.layout;
 	const status = document.getElementById('template-status');
 	const create = document.getElementById('template-create');
 	const previewStatus = document.getElementById('template-preview-status');
@@ -15,10 +18,8 @@
 	const narrow = matchMedia('(max-width: 43rem)');
 	const libraryOptions = document.getElementById('template-library-options');
 	const independentLibraries = document.querySelector('#template-independent-libraries > div');
-	const libraryGroups = [
-		{ name: 'chart', title: 'Chart library', none: 'No chart library', choices: ['plotly', 'uplot'] },
-		{ name: 'chat-library', title: 'Chat library', none: 'No chat library', choices: ['chat', 'chat-workbench'] }
-	];
+	const chartChoices = ['plotly', 'uplot'];
+	const chatLibraries = ['chat-workbench', 'chat'];
 	const dataSource = document.getElementById('template-data-source');
 	const dataSelect = document.getElementById('template-dataset');
 	const dataFile = document.getElementById('template-data-file');
@@ -30,13 +31,13 @@
 	let creating = false;
 	let phoneOverride;
 	let selectionChanged = false;
+	let includedChat;
 	let gameDraft, notesDraft, notebookText, kanbanText, editToken;
 	let editRevision = 0;
 	let dataset, localDataset, preferredDataset;
 	let datasetKey = '', sourceRequest = 0, readingData = false, listingTables = false;
 	const size = bytes => bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-	for (const item of templateCatalog.layouts) layout.add(new Option(item.name, item.id));
 	for (const block of templateCatalog.blocks) {
 		const label = document.createElement('label');
 		const input = document.createElement('input');
@@ -57,8 +58,7 @@
 		input.type = type; input.name = group; input.value = library.id;
 		const text = document.createElement('span');
 		const title = document.createElement('strong');
-		const version = group === 'chat-library' ? '' : library.version;
-		title.textContent = version ? `${library.name} ${version}` : library.name;
+		title.textContent = library.version ? `${library.name} ${library.version}` : library.name;
 		text.append(title);
 		if (library.summary) {
 			const summary = document.createElement('small');
@@ -69,33 +69,30 @@
 		label.append(input, text);
 		return label;
 	}
-	const groupedIds = new Set(libraryGroups.flatMap(group => group.choices));
-	for (const group of libraryGroups) {
-		const fieldset = document.createElement('fieldset');
-		const legend = document.createElement('legend');
-		legend.textContent = group.title;
-		fieldset.append(legend, libraryOption({ id: 'none', name: group.none }, 'radio', group.name));
-		for (const id of group.choices) {
-			const library = templateCatalog.libraries.find(item => item.id === id);
-			fieldset.append(libraryOption(library, 'radio', group.name));
-		}
-		libraryOptions.insertBefore(fieldset, independentLibraries.parentElement);
+	const chartGroup = document.createElement('fieldset');
+	const chartLegend = document.createElement('legend');
+	chartLegend.textContent = 'Chart library';
+	chartGroup.append(chartLegend, libraryOption({ id: 'none', name: 'No chart library' }, 'radio', 'chart'));
+	for (const id of chartChoices) {
+		const library = templateCatalog.libraries.find(item => item.id === id);
+		chartGroup.append(libraryOption(library, 'radio', 'chart'));
 	}
+	libraryOptions.insertBefore(chartGroup, independentLibraries.parentElement);
 	for (const library of templateCatalog.libraries) {
-		if (!groupedIds.has(library.id)) independentLibraries.append(libraryOption(library, 'checkbox', 'library'));
+		if (!chartChoices.includes(library.id) && !chatLibraries.includes(library.id)) {
+			independentLibraries.append(libraryOption(library, 'checkbox', 'library'));
+		}
 	}
-	const selectedLibraries = () => [...libraryOptions.querySelectorAll('input:checked')]
-		.map(input => input.value).filter(id => id !== 'none');
+	const chart = form.elements.chart;
+	const selectedLibraries = () => [includedChat, chart.value, ...Array.from(independentLibraries.querySelectorAll('input:checked'), input => input.value)]
+		.filter(id => id && id !== 'none');
 	const selectedBlocks = () => [...form.querySelectorAll('[name="block"]:checked')].map(input => input.value);
 	const libraryPreferences = () => ({
-		libraries: selectedLibraries().filter(id => id !== form.elements.chart.value), librarySelectionVersion: 2
+		libraries: selectedLibraries().filter(id => id !== chart.value), librarySelectionVersion: 2
 	});
 
 	function selectLibraries(ids) {
-		for (const group of libraryGroups) {
-			// A saved selection containing both chat variants keeps Workbench and its full set of features.
-			form.elements[group.name].value = group.choices.findLast(id => ids.includes(id)) || 'none';
-		}
+		chart.value = chartChoices.findLast(id => ids.includes(id)) || 'none';
 		for (const input of independentLibraries.querySelectorAll('input')) input.checked = ids.includes(input.value);
 	}
 
@@ -121,9 +118,12 @@
 			!selected.blocks.some(id => ['level-editor', 'sprite-editor', 'playtest'].includes(id));
 		document.getElementById('template-notebook-help').hidden = !selected.blocks.includes('project-notebook');
 		document.getElementById('template-kanban-help').hidden = !selected.blocks.includes('kanban-board');
-		document.getElementById('template-library-summary').textContent = `${selected.libraries.length} ${selected.libraries.length === 1 ? 'library' : 'libraries'} · ` +
-			size(packages.reduce((bytes, item) => bytes + item.bytes, 0)) + ' of bundled assets';
-		document.getElementById('template-layout-help').textContent = templateCatalog.layouts.find(item => item.id === layout.value).summary;
+		document.getElementById('template-design-help').textContent = templateCatalog.designs.find(item => item.id === selected.design).summary;
+		document.getElementById('template-block-summary').textContent = `${selected.blocks.length} selected`;
+		const optionalLibraries = selected.libraries.length - Number(Boolean(includedChat));
+		document.getElementById('template-library-summary').textContent = `${optionalLibraries} optional · ` +
+			size(packages.reduce((bytes, item) => bytes + item.bytes, 0)) + ' total assets';
+		document.getElementById('template-layout-summary').textContent = templateCatalog.layouts.find(item => item.id === layout.value).name;
 	}
 
 	async function listTables() {
@@ -204,9 +204,14 @@
 	function recommend() {
 		const selected = templateCatalog.purposes.find(item => item.id === purpose.value);
 		layout.value = selected.layout;
+		includedChat = chatLibraries.find(id => selected.libraries.includes(id));
 		selectLibraries([...selected.libraries, selected.chart]);
 		for (const input of form.querySelectorAll('[name="block"]')) input.checked = selected.blocks.includes(input.value);
 		document.getElementById('template-purpose-help').textContent = selected.summary;
+		starterSelection.textContent = selected.name;
+		for (const choice of starterMenu.querySelectorAll('[data-starter]')) {
+			choice.setAttribute('aria-current', String(choice.dataset.starter === selected.id));
+		}
 		showSelection();
 	}
 
@@ -321,11 +326,11 @@
 		else showSelection();
 		const control = event.target;
 		if (control === purpose) {
-			pageSettings.save('templates', { purpose: purpose.value, layout: layout.value, chart: form.elements.chart.value,
+			pageSettings.save('templates', { purpose: purpose.value, layout: layout.value, chart: chart.value,
 				blocks: selectedBlocks(), ...libraryPreferences() });
 		} else if (control.name === 'block') {
 			pageSettings.save('templates', { blocks: selectedBlocks() });
-		} else if (control.name === 'design' || control === layout || control.name === 'chart') {
+		} else if (['design', 'layout', 'chart'].includes(control.name)) {
 			pageSettings.save('templates', { [control.name]: control.value });
 		} else if (libraryOptions.contains(control)) {
 			pageSettings.save('templates', libraryPreferences());
@@ -335,12 +340,53 @@
 			previewTimer = setTimeout(refreshPreview, 350);
 		}
 	});
-	document.getElementById('template-catalog').addEventListener('click', event => {
-		const link = event.target.closest('a[data-template-purpose]');
-		if (!link || creating || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-		purpose.value = link.dataset.templatePurpose;
+	function chooseStarter(id) {
+		if (purpose.value === id) return;
+		purpose.value = id;
+		purpose.dispatchEvent(new Event('input', { bubbles: true }));
 		purpose.dispatchEvent(new Event('change', { bubbles: true }));
-	});
+	}
+
+	if (typeof starterMenu.showPopover === 'function') {
+		purpose.hidden = true;
+		starterPicker.hidden = false;
+		document.getElementById('template-starter-label').htmlFor = starterPicker.id;
+		starterMenu.addEventListener('toggle', event => {
+			if (event.newState === 'open') starterMenu.querySelector('[aria-current="true"]')?.focus();
+		});
+		starterMenu.addEventListener('click', event => {
+			const choice = event.target.closest('[data-starter]');
+			if (!choice || creating) return;
+			chooseStarter(choice.dataset.starter);
+			starterMenu.hidePopover();
+			starterPicker.focus({ preventScroll: true });
+		});
+		starterMenu.addEventListener('keydown', event => {
+			const current = event.target.closest('[data-starter]');
+			if (!current || event.altKey || event.ctrlKey || event.metaKey) return;
+			const choices = [...starterMenu.querySelectorAll('[data-starter]')];
+			const index = choices.indexOf(current);
+			const offset = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+			let next;
+			if (offset) next = choices[(index + offset + choices.length) % choices.length];
+			else if (event.key === 'Home') next = choices[0];
+			else if (event.key === 'End') next = choices.at(-1);
+			else if (/^[\p{L}\p{N}]$/u.test(event.key)) {
+				const letter = event.key.toLowerCase();
+				const ordered = [...choices.slice(index + 1), ...choices.slice(0, index + 1)];
+				next = ordered.find(choice => choice.querySelector('strong').textContent.toLowerCase().startsWith(letter));
+			}
+			if (!next) return;
+			event.preventDefault();
+			next.focus();
+		});
+		starterPicker.addEventListener('keydown', event => {
+			if (!['ArrowDown', 'ArrowUp', 'F4'].includes(event.key) || event.ctrlKey || event.metaKey) return;
+			event.preventDefault();
+			starterMenu.showPopover({ source: starterPicker });
+		});
+	}
+
 	function startPreview() {
 		previewObserver.disconnect();
 		previewEnabled = true;
@@ -382,7 +428,7 @@
 		const attempt = journal?.captureAttempt?.();
 		creating = true;
 		for (const control of form.querySelectorAll('input, select, button')) control.disabled = true;
-		status.textContent = 'Creating the app in the virtual file system…';
+		status.textContent = 'Creating your app…';
 		status.removeAttribute('data-error');
 		try {
 			const project = await templateEngine.create(vfs, selected);
@@ -402,8 +448,7 @@
 			document.getElementById('template-created-links').replaceChildren(chat, play, studio);
 			const created = document.getElementById('template-created');
 			created.hidden = false;
-			const fileCount = project.entries.filter(entry => !entry.path.endsWith('/')).length;
-			status.textContent = `Created ${project.path} in the virtual file system with ${fileCount} files.`;
+			status.textContent = '';
 			created.scrollIntoView({ block: 'nearest' });
 			chat.focus({ preventScroll: true });
 		} catch (error) {
@@ -418,7 +463,7 @@
 	function updateCreateStatus() {
 		create.disabled = !vfs || creating || (readingData && !dataSource.hidden);
 		if (vfs) {
-			status.textContent = readingData && !dataSource.hidden ? 'Reading table…' : 'Ready to create an app.';
+			status.textContent = readingData && !dataSource.hidden ? 'Reading table…' : '';
 			status.removeAttribute('data-error');
 		}
 	}
@@ -429,15 +474,16 @@
 		const selected = (select, value) => [...select.options].some(option => option.value === value);
 		if (!selectionChanged && Object.keys(settings).length) {
 			if (selected(purpose, settings.purpose)) purpose.value = settings.purpose;
+			const libraryIds = Array.isArray(settings.libraries) ? settings.libraries : null;
+			const savedChat = libraryIds && chatLibraries.find(id => libraryIds.includes(id));
+			if (purpose.value === 'chat' && savedChat === 'chat-workbench') purpose.value = 'chat-workbench';
 			recommend();
 			for (const radio of form.querySelectorAll('[name="design"]')) {
 				if (radio.value === settings.design) radio.checked = true;
 			}
-			if (selected(layout, settings.layout)) layout.value = settings.layout;
-			// Older Chat selections included the Chat files implicitly, outside the saved library list.
-			const libraryIds = purpose.value === 'chat' && settings.librarySelectionVersion !== 2 && Array.isArray(settings.libraries)
-				? [...settings.libraries, 'chat'] : settings.libraries;
-			const chart = form.elements.chart;
+			if ([...layout].some(radio => radio.value === settings.layout)) layout.value = settings.layout;
+			// Keep chat in an already saved custom starter until the user chooses another starter.
+			includedChat ??= savedChat;
 			if (Array.isArray(libraryIds)) selectLibraries([...libraryIds, chart.value]);
 			if ([...chart].some(radio => radio.value === settings.chart)) chart.value = settings.chart;
 			if (Array.isArray(settings.blocks)) {

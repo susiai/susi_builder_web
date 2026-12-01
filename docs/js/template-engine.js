@@ -4,6 +4,8 @@ const templateEngine = (() => {
 	const siteRoot = new URL('../', document.currentScript.src);
 	const { chatModelAssets, chatCoreAssets, chatToolAssets } = templateCatalog;
 	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.notebookAssets, templateCatalog.kanbanAssets];
+	const timelineLibrary = templateCatalog.libraries.find(library => library.id === 'chat-workbench');
+	const isChatStarter = id => id === 'chat' || id === 'chat-workbench';
 	const byId = (items, id, label) => {
 		const item = items.find(item => item.id === id);
 		if (!item) throw new Error(`Unknown ${label}: ${id}`);
@@ -27,7 +29,8 @@ const templateEngine = (() => {
 	function libraryPackages(ids) {
 		const selected = new Set(ids);
 		const chat = selected.has('chat') || selected.has('chat-workbench');
-		if (chat) selected.add('zip'); // Ship the VFS codec for offline use. The VFS loads it on demand.
+		// Ship the VFS codec for offline use. The VFS loads it on demand.
+		if (chat) for (const id of templateCatalog.chatSupportLibraries) selected.add(id);
 		const libraries = templateCatalog.libraries.filter(item => selected.has(item.id));
 		return chat ? [chatModelAssets, chatCoreAssets, chatToolAssets, ...libraries] : libraries;
 	}
@@ -172,46 +175,38 @@ const templateEngine = (() => {
 		if (files.has('notes.md') && typeof options.notebookText === 'string') files.set('notes.md', options.notebookText);
 		if (settings.libraries.includes('matter')) files.set('js/physics.js', '"use strict";\n(' + startTemplatePhysics.toString() + ')();\n');
 		const withChat = settings.libraries.includes('chat');
-		const workbench = libraries.find(library => library.id === 'chat-workbench');
-		const workbenchHome = Boolean(workbench && libraries.length === 1 && !settings.blocks.length && purpose.id === 'chat');
-		let modelSettings, chatIntro, toolSettings;
+		const workbench = libraries.includes(timelineLibrary);
+		const workbenchHome = workbench && libraries.length === 1 && !settings.blocks.length && isChatStarter(purpose.id);
+		let modelSettings, chatIntro, toolSettings, timelineHelp;
 		if (withChat || workbench) {
-			[modelSettings, chatIntro, toolSettings] = await Promise.all([
+			[modelSettings, chatIntro, toolSettings, timelineHelp] = await Promise.all([
 				loadSharedHTML('configuration_models.html', 'chat model settings', reader), loadSharedHTML('chat.html', 'chat intro', reader),
-				loadSharedHTML('configuration_tools.html', 'tool settings', reader)
+				loadSharedHTML('configuration_tools.html', 'tool settings', reader),
+				workbench && loadSharedHTML('chat.html', 'timeline help', reader)
 			]);
 			settings.appId = newVfsGeneration();
-			const profiles = [...(withChat ? ['chat'] : []), ...(workbench ? ['builder'] : [])];
-			const defaults = Object.fromEntries(profiles.map(id => [id, Object.fromEntries(
-				Object.entries(options.toolAvailability?.[id] ?? {}).filter(([, value]) => typeof value === 'boolean'))]));
+			const defaults = { chat: Object.fromEntries(Object.entries(options.toolAvailability?.chat ?? {})
+				.filter(([, value]) => typeof value === 'boolean')) };
 			files.set('js/chat-tool-defaults.js', 'const chatToolDefaults = ' + JSON.stringify(defaults) + ';\n');
 		}
 		const basicIntro = withChat && chatIntro.split('<!-- workbench-only help -->', 1)[0].trimEnd()
 			.replace('href="configuration_models.html"', 'href="config.html"');
-		const workbenchIntro = workbench && chatIntro.replace('href="configuration_models.html"', 'href="agent-chat-config.html"');
+		const workbenchIntro = workbench && (chatIntro + '\n' + timelineHelp).replaceAll('href="configuration_models.html"', 'href="agent-chat-config.html"');
 		const pageAssets = packages.filter(item => item.blocks);
 		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, basicIntro || workbenchIntro, files.get('kanban.json')));
 		if (withChat) {
 			files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
-			files.set('tools.html', makeTemplateTools(settings, design, toolSettings, 'chat', 'index.html'));
+			files.set('tools.html', makeTemplateTools(settings, design, toolSettings, 'index.html'));
 		}
 		if (workbench) {
 			const destination = withChat ? 'agent-chat.html' : 'index.html';
-			const bundle = workbench.bundle.map(path => {
-				const code = files.get(path);
-				files.delete(path);
-				return code;
-			});
-			files.set('js/susi-chat.js', '"use strict";\n(() => {\n' + bundle.join('\n;\n') +
-				'\n;\nglobalThis.susiChatApp = susiChatApp;\n})();\n');
 			files.set('js/workbench-start.js', 'const container = document.getElementById("workbench-panel") || document.body;\n' +
 				'susiChatApp.mount({ container }).catch(error => {\n' +
 				'  document.getElementById("workbench-status").textContent = error.message || String(error);\n});\n');
 			if (workbenchHome || withChat) files.set(destination, makeTemplateWorkbench(settings, design, withChat, workbenchIntro));
 			const returnTo = workbenchHome || withChat ? destination : 'index.html#workbench-panel';
 			files.set('agent-chat-config.html', makeTemplateChatConfig(settings, design, modelSettings, returnTo));
-			files.set('agent-tools.html', makeTemplateTools(settings, design, toolSettings, 'builder', returnTo));
-			files.set('Projects/', '');
+			files.set('agent-tools.html', makeTemplateTools(settings, design, toolSettings, returnTo, true));
 		}
 		const ace = libraries.find(library => library.id === 'ace');
 		const runtime = { ...settings, ...(ace ? { acePath: ace.scripts[0].slice(0, ace.scripts[0].lastIndexOf('/')) } : {}) };
@@ -228,12 +223,12 @@ const templateEngine = (() => {
 				'Model settings include a test prompt and Ollama setup help. The endpoint must allow the browser origin via CORS.\n' +
 				'Preview saves chat-settings.json in the app folder. Standalone copies use the shared vfs database for this origin.\n' +
 				'API keys stay in the current browser tab.\n\n' :
-				'The sample data and forms are a starting point; no remote service is configured.\n\n') +
+				workbench ? '' : 'The sample data and forms are a starting point; no remote service is configured.\n\n') +
 			(workbench ?
 				'Open ' + (withChat ? 'agent-chat.html' : 'index.html') + ' for the full Chat workbench. Configure its model in agent-chat-config.html.\n' +
-				'The workbench starts in the empty /Projects/ folder. Create more folders there for separate projects and histories.\n' +
+				'Choose New chat to start a conversation. Search or reopen earlier conversations in the timeline. History stays in the user’s browser. Export JSON to share one conversation.\n' +
 				'To embed the workbench, copy the scripts, styles and assets used by the generated chat page, keeping their order.\n' +
-				'See js/workbench-start.js for the mount call, which accepts appId, modelHref and container.\n\n' : '') +
+				'See js/workbench-start.js for the mount call. Set data-app-id on the body and pass container, modelHref or toolsHref to customize the host page.\n\n' : '') +
 			(settings.blocks.includes('kanban-board') ?
 				'Board edits save to kanban.json in Builder. Standalone exports autosave in this browser. Use Import JSON and Export JSON to transfer a board.\n' : '') +
 			(settings.blocks.includes('project-notebook') ?
@@ -267,11 +262,10 @@ const templateEngine = (() => {
 			if (config.agents) {
 				await loadBuilderScripts('tool-registry.js', 'workstation-tools.js', 'agent-runtime.js', 'agent-settings.js');
 				const settings = agentSettings(config);
-				const { builder, chat } = agentProfiles(config);
+				const { chat } = agentProfiles(config);
 				const names = WorkstationToolRegistry.configurableTools().map(tool => tool.function.name);
-				const toolAvailability = Object.fromEntries([[builder, 'coding'], [chat, 'basic']].map(([profile, scope]) =>
-					[profile.id, Object.fromEntries(names.filter(name => agentToolSupported(profile, name, scope))
-						.map(name => [name, agentToolEnabled(profile, name, settings, scope)]))]));
+				const toolAvailability = { chat: Object.fromEntries(names.filter(name => agentToolSupported(chat, name))
+					.map(name => [name, agentToolEnabled(chat, name, settings)])) };
 				options = { ...options, toolAvailability };
 			}
 		}
@@ -307,7 +301,7 @@ const templateEngine = (() => {
 			labels: ['Playtest sessions', 'Routes tested', 'Open questions'], values: ['4', '7', '2'],
 			headers: ['Mechanic', 'Input', 'Feedback'], rows: [['Move', 'Arrow key', 'One tile'], ['Collect', 'Reach a crystal', 'Counter advances'],
 				['Finish', 'Reach the open gate', 'Level complete']]
-		} : profiles[settings.purpose];
+		} : profiles[isChatStarter(purpose.id) ? 'chat' : purpose.id];
 		const hasBlock = id => settings.blocks.includes(id);
 		const chat = has('chat');
 		const workbench = has('chat-workbench');
@@ -478,7 +472,7 @@ const templateEngine = (() => {
 			'<button type="submit">Leave a note</button><p id="contact-status" class="demo-status" role="status"></p></form>');
 		if (embeddedWorkbench) {
 			add('workbench-panel', 'Chat Workbench', chatIntro + '<p id="workbench-status" role="status"></p>');
-			if (purpose.id === 'chat') sections.unshift(sections.pop());
+			if (isChatStarter(purpose.id)) sections.unshift(sections.pop());
 		}
 		if (!sections.length) add('start', 'A little room to begin', '<p>This is your starting canvas. Add a section, try a new layout, or tell a new story.</p>');
 		const sectionLink = section => `<li><a href="#${section.id}">${section.title}</a></li>`;
@@ -491,9 +485,9 @@ const templateEngine = (() => {
 			...(embeddedWorkbench ? ['css/chat-workbench.css', 'css/speech-dictation.css'] : [])];
 		const scripts = [...(design.scripts || []), ...(chat || embeddedWorkbench
 			? [...chatModelAssets.scripts, ...chatToolAssets.scripts, ...chatCoreAssets.scripts] : []),
-			...libraries.flatMap(lib => lib.scripts), ...pagePackages.flatMap(item => item.scripts),
+			...libraries.filter(lib => lib !== timelineLibrary || embeddedWorkbench).flatMap(lib => lib.scripts), ...pagePackages.flatMap(item => item.scripts),
 			...(has('matter') ? ['js/physics.js'] : []), 'js/app.js',
-			...(embeddedWorkbench ? ['js/susi-chat.js', 'js/workbench-start.js'] : [])];
+			...(embeddedWorkbench ? ['js/workbench-start.js'] : [])];
 		return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
 			'<meta name="viewport" content="width=device-width, initial-scale=1" />\n' +
 			`<title>${escapeHTML(settings.name)}</title>\n` + styleTags(styles) +
@@ -507,11 +501,16 @@ const templateEngine = (() => {
 			`<a class="button" href="#${firstTarget}">${firstAction} ↓</a></header>\n`) +
 			'<div id="layout"><main>' + sections.map(section => section.html).join('\n') + '</main>' +
 			`<aside><h2>On this page</h2><ul>${links}</ul><p class="project-note">A ${escapeHTML(purpose.name.toLowerCase())} in the ${escapeHTML(design.name)} design.</p></aside></div>\n` +
-			'<footer>' + (chatPurpose ? '' : '<p>Sample content. A starting point for something of your own.</p>') +
+			templateFooter((chatPurpose ? '' : '<p>Sample content. A starting point for something of your own.</p>') +
 			(libraries.length ? '<ul class="library-list" aria-label="Included libraries">' + libraries.map(lib => `<li>${escapeHTML(lib.name)} ${escapeHTML(lib.version)}</li>`).join('') + '</ul>' : '') +
-			'<p id="starter-status" role="status"></p></footer>\n' +
+			'<p id="starter-status" role="status"></p>') + '\n' +
 			scriptTags(scripts) +
 			'\n</body>\n</html>\n';
+	}
+
+	function templateFooter(content = '') {
+		return '<footer class="app-footer">' + content +
+			'<small class="app-credit"><a href="https://susi.ai" target="_blank" rel="noopener noreferrer">Made with <strong>SUSI.AI</strong></a></small></footer>';
 	}
 
 	function designStyles(design) {
@@ -523,7 +522,7 @@ const templateEngine = (() => {
 	}
 
 	function scriptTags(paths) {
-		return paths.map(path => `<script defer src="${path}"${['js/vfs.js', 'js/susi-chat.js'].includes(path) ? ' data-vfs-standalone' : ''}></script>`)
+		return paths.map(path => `<script defer src="${path}"${path === 'js/vfs.js' ? ' data-vfs-standalone' : ''}></script>`)
 			.join('\n');
 	}
 
@@ -540,15 +539,16 @@ const templateEngine = (() => {
 	${styleTags(chatCoreAssets.styles)}
 	<link rel="stylesheet" href="css/context-help.css" />
 	<link rel="stylesheet" href="css/speech-dictation.css" />
-	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, ...chatCoreAssets.scripts, 'js/susi-chat.js', 'js/workbench-start.js'])}
+	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, ...chatCoreAssets.scripts, ...timelineLibrary.scripts, 'js/workbench-start.js'])}
 </head>
 <body id="chat-page" data-app-id="${appId}">
 	${showAppLink ? '<nav class="workbench-nav" aria-label="App"><a href="index.html">App home</a></nav>' : ''}
 	<header class="chat-page-heading">
-		<h1>Chat</h1>
+		<h1>${escapeHTML(name)}</h1>
 		${chatIntro}
 	</header>
 	<p id="workbench-status" role="status"></p>
+	${templateFooter()}
 </body>
 </html>
 `;
@@ -567,7 +567,7 @@ const templateEngine = (() => {
 	<link rel="stylesheet" href="css/chat.css" />
 	<link rel="stylesheet" href="css/chat-model-settings.css" />
 	<link rel="stylesheet" href="css/context-help.css" />
-	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, workbenchPage ? 'js/susi-chat.js' : 'js/vfs.js',
+	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, ...(workbenchPage ? timelineLibrary.workspaceScripts : ['js/vfs.js']),
 		'js/chat-model-settings.js', 'js/system-prompt-form.js', 'js/chat.js'])}
 </head>
 <body data-purpose="chat" data-app-id="${appId}"${workbenchPage ? ' data-chat-workspace' : ''}>
@@ -593,13 +593,13 @@ const templateEngine = (() => {
 			</section>
 		</main>
 	</div>
+	${templateFooter()}
 </body>
 </html>
 `;
 	}
 
-	function makeTemplateTools({ name, appId }, design, toolSettings, profileId, returnTo) {
-		const workbench = profileId === 'builder';
+	function makeTemplateTools({ name, appId }, design, toolSettings, returnTo, workbench = false) {
 		return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -609,12 +609,13 @@ const templateEngine = (() => {
 	<title>Tools · ${escapeHTML(name)}</title>
 	${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/context-help.css', 'css/tools.css'])}
 	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts,
-		workbench ? 'js/susi-chat.js' : 'js/vfs.js', 'js/tool-settings.js', 'js/chat.js'])}
+		...(workbench ? timelineLibrary.workspaceScripts : ['js/vfs.js']), 'js/tool-settings.js', 'js/chat.js'])}
 </head>
-<body data-app-id="${appId}" data-tool-profile="${profileId}"${workbench ? ' data-chat-workspace' : ''}>
+<body data-app-id="${appId}" data-tool-profile="chat"${workbench ? ' data-chat-workspace' : ''}>
 	<nav class="project-nav" aria-label="App"><strong>${escapeHTML(name)}</strong><a href="${returnTo}">Back to chat</a></nav>
 	<header class="project-header"><h1>Tools</h1></header>
 	<div id="layout"><main>${toolSettings}</main></div>
+	${templateFooter()}
 </body>
 </html>
 `;

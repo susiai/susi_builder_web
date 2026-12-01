@@ -64,7 +64,7 @@
 			store = workbench
 				? new WorkspaceConfigStore(await susiChatApp.open(appId).ready) : (await openBasicChat()).settingsStore;
 		}
-		mountToolSettings({ store, demo, profileId: document.body.dataset.toolProfile, toolScope: workbench ? 'coding' : 'basic' });
+		mountToolSettings({ store, demo, profileId: document.body.dataset.toolProfile, toolScope: workbench ? undefined : 'basic' });
 	}
 
 	async function configure() {

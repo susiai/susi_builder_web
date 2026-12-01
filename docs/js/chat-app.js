@@ -1,7 +1,7 @@
 "use strict";
 
-// Entry point for generated apps. The full Chat UI and agent loop are shared with build_codingagent.html.
-const susiChatApp = (() => {
+// Generated apps supply their own storage and settings links to the same timeline mounted by chat.html.
+globalThis.susiChatApp = (() => {
 	let workspace;
 
 	function open(appId = document.body.dataset.appId) {
@@ -17,7 +17,7 @@ const susiChatApp = (() => {
 			return createChatWorkspace(createChatWorkspaceAccess(vfs, "/.webstation/apps/" + appId + "/chat/"));
 		});
 		const ready = scoped.then(async vfs => {
-			await seedChatToolSettings(new WorkspaceConfigStore(vfs), "builder");
+			await seedChatToolSettings(new WorkspaceConfigStore(vfs), "chat");
 			return vfs;
 		});
 		window.vfsReady = ready;
@@ -28,16 +28,9 @@ const susiChatApp = (() => {
 	}
 
 	async function mount({ appId, modelHref = "agent-chat-config.html", toolsHref = "agent-tools.html", container = document.body } = {}) {
-		const projectsRoot = "/Projects/";
-		if (document.body.hasAttribute("data-chat-demo")) {
-			mountCodingAgent({ demo: true, modelHref, toolsHref, fixedBuilder: true, container, projectsRoot });
-			return;
-		}
-		const { ready, apiKey } = open(appId);
-		const vfs = await ready;
-		await vfs.mkdir(projectsRoot);
-		mountCodingAgent({ conversationStore: ConversationStore.forProject(vfs), modelHref, toolsHref, fixedBuilder: true, container, projectsRoot, readApiKey: apiKey,
-			allowBrowser: !window.susi?.workspace, showProjectPreview: false });
+		const demo = document.body.hasAttribute("data-chat-demo");
+		const app = demo ? undefined : open(appId);
+		return mountTimelineChat({ storage: app?.ready, readApiKey: app?.apiKey, modelHref, toolsHref, container, demo, libraryLinks: false });
 	}
 
 	return { open, mount };

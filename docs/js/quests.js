@@ -10,6 +10,7 @@
 	const skill = "/Library/Skills/accessibility-review.md";
 	const viewChapter = "/Library/Manual/10-reference/02-view.md";
 	const skillSwitch = `input[data-library-file="${skill}"]`;
+	const starterPicker = "#template-starter-picker:not([hidden]), #template-purpose:not([hidden])";
 	const pages = { template: "Create App", configuration_models: "Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
 		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codingagent: "Coding Agent", build_codestudio: "Code Studio", build_linux: "Linux Terminal", configuration_workspace: "Workspace" };
 
@@ -18,7 +19,7 @@
 	const viewApp = step("view", "view", "#preview-frame", "Open View for your saved app and wait for its first page to appear.");
 	const quests = {
 		maker: { title: "Hello, Maker Night", medal: "Beacon Keeper", steps: [
-			step("template", "landing", "#template-name", "Enter Maker Night as the app name, or choose your own name. Under Give it a purpose, choose Landing page."),
+			step("template", "landing", "#template-name", "Choose Landing page as the starter template, then enter Maker Night or your own app name."),
 			step("template", "design", "#template-designs", "Pick a design for the landing page. Select its swatch to see it in the live preview."),
 			step("template", "phone", "#template-phone", "Choose Phone view in the live preview to see how your design fits a narrow screen."),
 			step("template", "created", "#template-create", "Choose Create App to save your landing page in the workspace.", { purpose: "landing" }), viewApp
@@ -60,7 +61,7 @@
 			step("apps", "external", null, "Unzip the downloaded app on your computer. Open its index.html in a fresh browser tab, then return here.", { confirm: "I opened my exported app" })
 		]},
 		arcade: { title: "One-Room Arcade", medal: "Crystal Scout", steps: [
-			step("template", "created", "#template-purpose", "Open a saved game below, or create a 2D game with a playfield and a reachable crystal.", { purpose: "game", reuse: true }), viewApp,
+			step("template", "created", starterPicker, "Open a saved game below, or create a 2D game with a playfield and a reachable crystal.", { purpose: "game", reuse: true }), viewApp,
 			step("view", "crystal", "#preview-frame", "Focus the game board and use the arrow keys, WASD, or the on-screen pad to collect a crystal.")
 		]},
 		crew: { title: "Teach the Crew", medal: "Guild Mentor", steps: [
@@ -74,7 +75,7 @@
 			step("build_codestudio", "undone", "#studio-chat-undo", "If File chat shows a reply, choose Continue to editor. Then choose Undo AI edit to restore the passage.")
 		]},
 		data: { title: "Data Detective", medal: "Signal Sleuth", steps: [
-			step("template", "created", "#template-purpose", "Open a saved dashboard below, or create a Dashboard with the sample weekly chart and Community visitor table.", { purpose: "dashboard", reuse: true }), viewApp,
+			step("template", "created", starterPicker, "Open a saved dashboard below, or create a Dashboard with the sample weekly chart and Community visitor table.", { purpose: "dashboard", reuse: true }), viewApp,
 			step("view", "chart-answer", "#preview-frame", "Read the chart A signal over time. Which day has the highest value for This week?", { answers: ["Day 4","Day 6","Day 7"], correct: "Day 7" }),
 			step("view", "filtered", "#preview-frame", "Scroll inside the preview to The details. Type Community into Filter entries to isolate that channel."),
 			step("view", "table-answer", "#preview-frame", "How many visitors came from Community? Read the Visitors column.", { answers: ["1,610","2,410","4,820"], correct: "2,410" })
@@ -85,7 +86,7 @@
 			step("build_linux", "shell-read", "#console-output", "Read the same file back in Bash. The extra echo finishes the line even if you saved it without a newline.", { command: run => "cat ~/susi" + run.file + "; echo" })
 		]},
 		card: { title: "Move One Card", medal: "Board Keeper", steps: [
-			step("template", "created", "#template-purpose", "Open a saved board below, or create a Kanban board with Backlog and Done columns.", { purpose: "kanban", reuse: true }),
+			step("template", "created", starterPicker, "Open a saved board below, or create a Kanban board with Backlog and Done columns.", { purpose: "kanban", reuse: true }),
 			step("view", "card-created", "#preview-frame", "In Backlog, choose Add card. Title it “Test the RSVP link”. Add two checklist items, such as “Open the form” and “Submit a test RSVP”, then save the card."),
 			step("view", "card-done", "#preview-frame", "Open your card and check both items. Choose Done under Move to column and save, or save the checks and drag the card into Done."),
 			step("view", "card-reopened", "#preview-frame", "Reopen the board to see your card and its completed checklist in Done.")
