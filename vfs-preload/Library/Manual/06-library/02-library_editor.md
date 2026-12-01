@@ -31,4 +31,6 @@ The Explorer sorts files and folders together by name at each level.
 
 Click or double-click a filename to open it. You can also tap it or activate it with the keyboard. You can keep several files open in tabs. File chat, selection-based edits, undo, and dictation work as described in [Code Studio](../05-build-tools/03-build_codestudio.md).
 
+Open the **Keyboard shortcuts** info button (ⓘ) at the right end of the toolbar for File chat, Explorer, and the full text editor reference. Ctrl+I or Command+I opens File chat for a saved text file. Press Space on a focused publishing checkbox to toggle the file or folder.
+
 Each editor remembers its own tabs, drafts, and expanded folders. Saving updates the same workspace file in either editor. If another tab changes that file, review your draft against the latest saved version before trying to save it again.

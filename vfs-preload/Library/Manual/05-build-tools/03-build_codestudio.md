@@ -12,6 +12,14 @@ The Explorer sorts files and folders together by name at each level.
 
 The editor shows syntax highlighting for supported text and code formats. Supported image files open in an image preview. For a spreadsheet, use **Open in Table editor** on its tree row. When a file changes outside Code Studio, review the saved version and any recovered editor draft before saving over it.
 
+## Keyboard shortcuts
+
+Open the **Keyboard shortcuts** info button (ⓘ) at the right end of the editor toolbar. **File chat** appears first, with Ctrl+I or Command+I for a saved text file. The reference also lists file and Explorer shortcuts, the bundled text editor’s Windows/Linux and Mac bindings, and the separate shortcuts used inside Find and Replace. Press Esc to dismiss it.
+
+- Use Ctrl+F on Windows or Linux, or Command+F on Mac, to find text. In the Find box, Enter and Shift+Enter move between matches.
+- Focus a file tab and use Left or Right to switch tabs, Home or End to jump to the first or last tab, and Delete to close the focused tab.
+- Focus an item in Explorer and use Shift+F10 or the Menu key to open its actions. Use Up and Down to move, Enter to choose an action, or Esc to close the menu.
+
 ## Ask File chat to explain or change one file
 
 Open a saved file and click **Chat**, or press Ctrl+I or Command+I. Select a passage first to focus the request. For example, select a JavaScript function and ask “Explain how this function handles empty input,” or highlight a paragraph and ask “Shorten this without changing its meaning.”

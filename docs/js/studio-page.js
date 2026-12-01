@@ -1,5 +1,73 @@
 "use strict";
 
+async function renderStudioEditorShortcuts(table) {
+	await loadBuilderScript("vendor/ace-1.45.2/ace.js");
+	const { CommandManager } = ace.require("ace/commands/command_manager");
+	const { commands } = ace.require("ace/commands/default_commands");
+	const { defaultCommands, multiSelectCommands } = ace.require("ace/commands/multi_select_commands");
+	const bindings = [...commands, ...defaultCommands, ...multiSelectCommands];
+	const labels = {
+		fold: "Fold at cursor",
+		unfold: "Unfold at cursor",
+		openlink: "Open link at cursor",
+		overwrite: "Toggle overwrite mode",
+		singleSelection: "Exit multiple selection",
+		togglerecording: "Start or stop macro recording",
+		jumptomatching: "Jump to matching bracket",
+		selecttomatching: "Select to matching bracket",
+		expandToMatching: "Expand selection to matching bracket",
+		openCommandPalette: "Open command palette (extension unavailable)",
+		gotoline: "Go to line (extension unavailable)",
+		showSettingsMenu: "Show editor settings (extension unavailable)",
+		goToNextError: "Go to next diagnostic (when available)",
+		goToPreviousError: "Go to previous diagnostic (when available)"
+	};
+	const rows = new Map([
+		["Copy", [["ctrl-c"], ["cmd-c"]]],
+		["Cut", [["ctrl-x"], ["cmd-x"]]],
+		["Paste", [["ctrl-v"], ["cmd-v"]]],
+		["Insert a new line", [["enter"], ["enter"]]]
+	]);
+	for (const [column, platform] of ["win", "mac"].entries()) {
+		const manager = new CommandManager(platform, bindings);
+		for (const [key, command] of Object.entries(manager.commandKeyBinding)) {
+			// Ace tries the last command first when two commands share a key.
+			const action = Array.isArray(command) ? command.at(-1) : command;
+			const label = labels[action.name] ?? action.description ?? action.name;
+			if (!rows.has(label)) rows.set(label, [[], []]);
+			rows.get(label)[column].push(key);
+		}
+	}
+
+	const names = {
+		ctrl: "Ctrl", cmd: "⌘", alt: "Alt", shift: "Shift", left: "←", right: "→", up: "↑", down: "↓",
+		pageup: "Page Up", pagedown: "Page Down", esc: "Esc", escape: "Esc",
+		return: "Enter", enter: "Enter", home: "Home", end: "End",
+		tab: "Tab", insert: "Insert", delete: "Delete", backspace: "Backspace"
+	};
+	const macModifiers = { cmd: "⌘", alt: "⌥", shift: "⇧" };
+	const body = table.tBodies[0];
+	for (const [label, columns] of [...rows].sort(([first], [second]) => first.localeCompare(second))) {
+		const row = body.insertRow();
+		const heading = document.createElement("th");
+		heading.scope = "row";
+		heading.textContent = label;
+		row.append(heading);
+		for (const [column, keys] of columns.entries()) {
+			const cell = row.insertCell();
+			if (!keys.length) cell.textContent = "—";
+			for (const [index, key] of keys.entries()) {
+				if (index) cell.append(" / ");
+				const parts = key.split("-");
+				const kbd = document.createElement("kbd");
+				kbd.textContent = parts.map(part => (column === 1 ? macModifiers[part] : undefined) ?? names[part] ?? part.toUpperCase()).join("+");
+				cell.append(kbd);
+			}
+		}
+	}
+	table.hidden = false;
+}
+
 // Both editor pages use this shell, including when Builder runs from disk.
 (async () => {
 	document.body.insertAdjacentHTML("beforeend", `
@@ -36,6 +104,66 @@
 							<span aria-hidden="true"></span>
 						</button>
 					</div>
+					<button type="button" class="info-button" popovertarget="studio-shortcuts"
+						aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><span aria-hidden="true">ⓘ</span></button>
+					<section id="studio-shortcuts" class="info-panel" popover="auto" aria-labelledby="studio-shortcuts-title" tabindex="0">
+						<header>
+							<h2 id="studio-shortcuts-title">Keyboard shortcuts</h2>
+							<button type="button" class="info-button" popovertarget="studio-shortcuts"
+								popovertargetaction="hide" aria-label="Close keyboard shortcuts"><span aria-hidden="true">×</span></button>
+						</header>
+						<h3>File chat</h3>
+						<dl>
+							<dt>Open or toggle File chat for a saved text file</dt>
+							<dd><kbd>Ctrl+I</kbd> or <kbd>Command+I</kbd></dd>
+							<dt>Send a prompt / insert a new line in the prompt</dt>
+							<dd><kbd>Enter</kbd> / <kbd>Shift+Enter</kbd></dd>
+							<dt>Close File chat or cancel a running request</dt>
+							<dd><kbd>Esc</kbd></dd>
+							<dt>Return to the editor from the reply dialog</dt>
+							<dd><kbd>Enter</kbd> on <b>Continue to editor</b>, or <kbd>Esc</kbd></dd>
+						</dl>
+						<h3>Files, tabs, and Explorer</h3>
+						<dl>
+							<dt>Save the active file</dt>
+							<dd><kbd>Ctrl+S</kbd> or <kbd>Command+S</kbd></dd>
+							<dt>Switch tabs when a file tab has focus</dt>
+							<dd><kbd>←</kbd> / <kbd>→</kbd> · <kbd>Home</kbd> / <kbd>End</kbd> for first / last</dd>
+							<dt>Close the focused tab</dt>
+							<dd><kbd>Delete</kbd></dd>
+							<dt>Open the Explorer context menu</dt>
+							<dd><kbd>Shift+F10</kbd> or the <kbd>Menu</kbd> key</dd>
+							<dt>Move, choose, or dismiss in the context menu</dt>
+							<dd><kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>Enter</kbd>, or <kbd>Esc</kbd> / <kbd>Tab</kbd></dd>
+							<dt>Open a focused file or toggle a folder</dt>
+							<dd><kbd>Enter</kbd> or <kbd>Space</kbd> (<kbd>Enter</kbd> for file links)</dd>
+							<dt class="studio-library-shortcut">Toggle a focused Library publishing checkbox</dt>
+							<dd class="studio-library-shortcut"><kbd>Space</kbd></dd>
+						</dl>
+						<h3>Text editor</h3>
+						<p>On Mac, ⌘ is Command, ⌥ is Option, and ⇧ is Shift. Some shortcuts depend on the file type or what is selected. Your browser or system may reserve a key combination.</p>
+						<p id="studio-shortcut-status" role="status"></p>
+						<table id="studio-editor-shortcuts" aria-label="Text editor shortcuts by platform" hidden>
+							<thead><tr><th scope="col">Action</th><th scope="col">Windows / Linux</th><th scope="col">macOS</th></tr></thead>
+							<tbody></tbody>
+						</table>
+						<h3>While the Find or Replace box has focus</h3>
+						<table aria-label="Find and Replace box shortcuts by platform">
+							<thead><tr><th scope="col">Action</th><th scope="col">Windows / Linux</th><th scope="col">macOS</th></tr></thead>
+							<tbody>
+								<tr><th scope="row">Show or hide Replace</th><td><kbd>Ctrl+F</kbd></td><td><kbd>⌘F</kbd> or <kbd>Ctrl+F</kbd></td></tr>
+								<tr><th scope="row">Focus the Replace field</th><td><kbd>Ctrl+H</kbd></td><td><kbd>⌘⌥F</kbd> or <kbd>Ctrl+H</kbd></td></tr>
+								<tr><th scope="row">Find next / previous</th><td><kbd>Ctrl+G</kbd> / <kbd>Ctrl+Shift+G</kbd></td><td><kbd>⌘G</kbd> / <kbd>⌘⇧G</kbd> or <kbd>Ctrl+G</kbd> / <kbd>Ctrl+⇧G</kbd></td></tr>
+								<tr><th scope="row">Next / previous match. In Replace, replace the current match first.</th><td colspan="2"><kbd>Enter</kbd> / <kbd>Shift+Enter</kbd></td></tr>
+								<tr><th scope="row">Select all matches in Find or replace all in Replace</th><td><kbd>Alt+Enter</kbd></td><td><kbd>⌥Enter</kbd></td></tr>
+								<tr><th scope="row">Switch between Find and Replace fields</th><td colspan="2"><kbd>Tab</kbd> or <kbd>Shift+Tab</kbd></td></tr>
+								<tr><th scope="row">Match case</th><td><kbd>Alt+C</kbd> or <kbd>Alt+I</kbd></td><td><kbd>Ctrl+⌥I</kbd></td></tr>
+								<tr><th scope="row">Match whole words</th><td><kbd>Alt+B</kbd> or <kbd>Alt+W</kbd></td><td><kbd>Ctrl+⌥B</kbd> or <kbd>Ctrl+⌥W</kbd></td></tr>
+								<tr><th scope="row">Use regular expressions</th><td><kbd>Alt+R</kbd> or <kbd>Alt+/</kbd></td><td><kbd>Ctrl+⌥/</kbd></td></tr>
+								<tr><th scope="row">Close Find or Replace</th><td colspan="2"><kbd>Esc</kbd></td></tr>
+							</tbody>
+						</table>
+					</section>
 				</header>
 				<div id="studio-panel" role="tabpanel" hidden>
 					<header>
@@ -119,6 +247,23 @@
 		</div>
 	`);
 	document.getElementById("studio-title").textContent = document.title;
+	const shortcutPanel = document.getElementById("studio-shortcuts");
+	const shortcutTable = document.getElementById("studio-editor-shortcuts");
+	const shortcutStatus = document.getElementById("studio-shortcut-status");
+	let loadingShortcuts = false;
+	shortcutPanel.addEventListener("toggle", async event => {
+		if (event.newState !== "open" || !shortcutTable.hidden || loadingShortcuts) return;
+		loadingShortcuts = true;
+		shortcutStatus.textContent = "Loading text editor shortcuts…";
+		try {
+			await renderStudioEditorShortcuts(shortcutTable);
+			shortcutStatus.textContent = "";
+		} catch {
+			shortcutStatus.textContent = "Text editor shortcuts could not load. Reopen this panel to try again.";
+		} finally {
+			loadingShortcuts = false;
+		}
+	});
 	const explorerHelp = document.getElementById("studio-explorer-help");
 	if (explorerHelp) document.querySelector("#studio-explorer > header").append(explorerHelp.content.cloneNode(true));
 	try {

@@ -231,6 +231,62 @@ html:has(#studio-page) {
 	background: var(--color-background-box);
 }
 
+#studio-tabbar > .info-button {
+	align-self: center;
+	margin-inline: 0.25rem;
+	cursor: pointer;
+}
+
+#studio-shortcuts {
+	inset: 0;
+	margin: auto;
+	width: min(38rem, calc(100vw - 1rem));
+	max-height: min(34rem, 75dvh);
+}
+
+@supports (position-area: bottom span-left) {
+	#studio-shortcuts {
+		inset: auto;
+		margin: 0;
+		position-area: bottom span-left;
+		position-try-fallbacks: flip-block, --help-in-viewport;
+	}
+}
+
+#studio-shortcuts > header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+#studio-shortcuts header button { cursor: pointer; }
+#studio-shortcuts h2 { margin: 0; font-size: 1.15rem; }
+#studio-shortcuts h3 { margin: 0.85rem 0 0.35rem; font-size: 0.95rem; }
+
+#studio-shortcuts dl {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+	margin: 0;
+}
+
+#studio-shortcuts :is(dt, dd, th, td) {
+	margin: 0;
+	padding: 0.4rem 0.35rem;
+	border-bottom: 1px solid var(--color-line);
+	text-align: start;
+	vertical-align: top;
+}
+
+#studio-shortcuts table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+#studio-shortcuts tbody th { font-weight: normal; }
+#studio-shortcuts kbd { display: inline-block; }
+body:not([data-studio-library-switches]) .studio-library-shortcut { display: none; }
+
 #studio-tabs {
 	display: flex;
 	flex: 1;
