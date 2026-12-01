@@ -9,6 +9,10 @@
 3. Choose **Add server** and wait for tool discovery. New functions start unchecked. Enable the individual functions you want the agent to use. The **Select all tools** checkbox enables the functions listed for that server.
 4. Open [Coding Agent](../05-build-tools/01-build_codingagent.md) with a profile and model that can use the integration. Ask for a task that matches the enabled function, such as looking up a named web API in a documentation connector.
 
+The featured list includes **Exa** for general web search, **RTC.news** for WebRTC and real-time media coverage, and **Pipeworx World News Feeds** and **Pipeworx US News Feeds** for curated headlines. For example, enable the relevant tools for RTC.news and ask “What’s new in WebRTC this week?”
+
+Use **UK Data News Feeds** to read an RSS or Atom feed or browse Hacker News. **Pipeworx Currents** searches international news by keyword and filters. **Newsflash** groups articles by developing story, and **Sell The News** provides market news by ticker and market recaps.
+
 ## Troubleshoot a server or missing function
 
 Use **Refresh tools** if the server changed its catalog, **Edit server** to correct its address or credentials, or **Remove server** to disconnect it from Builder. A failed discovery can mean the server is stopped, the endpoint path is wrong, the token expired, or its CORS policy blocks the Builder origin. Some servers accept a hosted or localhost Builder page but reject a page opened directly from disk. Check the guidance under the suggested server and test from the right origin.

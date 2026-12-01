@@ -20,4 +20,8 @@ Yes. Use [Create App](04-template.md) for a starter, then ask [Coding Agent](05-
 
 ## Where do I run Bash or find the workspace on Linux?
 
-Open [Linux Terminal](05-build-tools/02-build_linux.md). Bash starts in `~/susi`, which is the browser workspace mount. Type `ls` to see its files, or `exit` and choose **Open Bash** to get another shell. Linux packages and native home files live on a separate Debian disk. Use [File Explorer](05-build-tools/04-build_explorer.md) to inspect the shared files in the browser.
+Open [Linux Terminal](05-build-tools/02-build_unkernel-linux-bash.md). Bash starts in `~/susi`, which is the browser workspace mount. Type `ls` to see its files, or `exit` and choose **Open Bash** to get another shell. Linux packages and native home files live on a separate Debian disk. Use [File Explorer](05-build-tools/04-build_explorer.md) to inspect the shared files in the browser.
+
+## How do I recall a decision or look up a passage in a PDF?
+
+For a decision, use **Create Notebook Entry** on the original conversation, review the generated note, then ask a new chat to search the [Interaction Notebook](06-library/05-library_notebook.md). For a PDF, upload it to a topic in the [Document Archive](06-library/03-library_archive.md) and include the topic and a specific question in your request. Both workflows need a tool-capable model, the corresponding search enabled for its profile, and the source file checked in [Library Editor](06-library/02-library_editor.md).

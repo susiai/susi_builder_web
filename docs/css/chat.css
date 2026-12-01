@@ -297,6 +297,7 @@ html:has(#chat-page) {
 
 #chat-workbench {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr) auto;
 	min-width: 0;
 	min-height: 0;
@@ -304,6 +305,7 @@ html:has(#chat-page) {
 
 .chat-header {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.5rem;
 	min-height: var(--chat-bar-height);
@@ -313,8 +315,8 @@ html:has(#chat-page) {
 }
 
 #chat-project-path {
-	flex: 1;
 	min-width: 0;
+	max-width: max(26ch, 35%);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -330,9 +332,11 @@ html:has(#chat-page) {
 
 #chat-model {
 	display: flex;
-	align-items: baseline;
+	flex: auto;
+	flex-wrap: wrap;
+	align-items: center;
 	min-width: 0;
-	max-width: 48%;
+	max-width: 100%;
 	gap: 0.55rem;
 	margin: 0;
 	padding-inline-start: 0.6rem;
@@ -347,20 +351,22 @@ html:has(#chat-page) {
 	white-space: nowrap;
 }
 
-#chat-model:has(#chat-model-picker) {
-	flex-wrap: wrap;
+.chat-model-controls {
+	display: flex;
 	align-items: center;
+	gap: inherit;
+	/* Reserve a usable picker and link, then give them any space after the model name. */
+	flex: auto;
+	width: 9rem;
+	min-width: 0;
 }
 
 #chat-model-picker {
+	field-sizing: content;
 	width: auto;
 	max-width: 100%;
 	min-width: 0;
 	padding-block: 0.28rem;
-}
-
-.chat-header:has(#chat-model-warning:not([hidden]), #chat-model-loading:not([hidden])) {
-	flex-wrap: wrap;
 }
 
 #chat-model-warning, #chat-model-loading {
@@ -609,7 +615,7 @@ html:has(#chat-page) {
 
 #chat-agent {
 	flex: none;
-	width: 10.5rem;
+	width: auto;
 	max-width: 100%;
 	min-height: 2rem;
 	padding: 0.25rem 1.5rem 0.25rem 0.6rem;
@@ -620,22 +626,6 @@ html:has(#chat-page) {
 .chat-shortcut { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.3rem 1rem; }
 #chat-task { margin: 0; padding: 0.5rem 1rem; border-bottom: 1px solid var(--color-line); color: var(--color-primary); font-size: 0.8rem; }
 #chat-workbench:has(> #chat-task:not([hidden])) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-@media (max-width: 56rem) {
-	.chat-header { flex-wrap: wrap; }
-	#chat-model {
-		flex: 1 1 100%;
-		max-width: none;
-		padding: 0.35rem 0 0;
-		border-inline-start: 0;
-		border-block-start: 1px solid var(--color-line);
-	}
-}
-
-@container chat-layout (max-width: 42rem) {
-	#chat-project-path { flex: 1 0 calc(100% - 6rem); }
-	#chat-status { margin-inline-start: auto; }
-}
-
 .chat-reply {
 	min-width: 0;
 	padding-inline-start: 0.8rem;

@@ -394,7 +394,6 @@ body > header {
 }
 
 body > header > p {
-	max-width: 62ch;
 	margin: 0.38rem 0 0;
 	color: var(--color-muted);
 	font-size: clamp(0.78rem, 2vw, 1rem);

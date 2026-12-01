@@ -67,8 +67,8 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 31; // Set by tools/sync-vfs-preload.py.
-  const manualRoutesMigration = 'manual-page-names-v4';
+  const bundledManualEdition = 38; // Set by tools/sync-vfs-preload.py.
+  const manualRoutesMigration = 'manual-page-names-v6';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
     ['06-library/06-library_notebook.md', '06-library/05-library_notebook.md'],
@@ -84,7 +84,9 @@
   for (const [prefix, oldStem, newStem, newPrefix = prefix] of [
     ['04-', 'create_app', 'template'],
     ['05-build-tools/01-', 'coding_agent', 'build_codingagent'],
-    ['05-build-tools/02-', 'linux', 'build_linux'],
+    ['05-build-tools/02-', 'linux', 'build_unkernel-linux-bash'],
+    ['05-build-tools/02-', 'build_linux', 'build_unkernel-linux-bash'],
+    ['05-build-tools/02-', 'build_unkernel_linux_bash', 'build_unkernel-linux-bash'],
     ['05-build-tools/03-', 'code-studio', 'build_codestudio'],
     ['05-build-tools/04-', 'explorer', 'build_explorer'],
     ['05-build-tools/05-', 'table', 'build_table'],
@@ -605,6 +607,14 @@
         Object.assign(chapter, { edition, text });
         chapters.set(path, chapter);
       }
+    }
+    for (const [previous, renamed] of renamedManualChapters) {
+      const former = chapters.get(manualRoot + previous);
+      const chapter = chapters.get(manualRoot + renamed);
+      if (!former || former.text !== null || !chapter) continue;
+      // A renamed chapter inherits the defaults used to recognize unedited copies.
+      chapter.first = Math.min(chapter.first, former.first);
+      for (const version of former.versions) chapter.versions.add(version);
     }
     await vfsTransaction(database, 'readwrite', async (store, meta) => {
       // Recheck the edition and the actual file under the same lock as the writes.

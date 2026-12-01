@@ -4,8 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>SUSI Builder Browser Connector</title>
-		<meta name="robots" content="noindex" />
+		<title>Browser Connector for Sharing Tabs with AI · SUSI Builder</title>
+		<meta name="description" content="Share an app tab or a screenshot with Coding Agent. Choose read-only access or allow the agent to request browser actions." />
+		<meta name="keywords" content="browser connector, tab sharing, screenshot capture, read-only access, browser action approval" />
+		<link rel="canonical" href="https://susi.ai/configuration_browser.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/configuration_browser.html" />
+		<meta property="og:title" content="Browser Connector for Sharing Tabs with AI · SUSI Builder" />
+		<meta property="og:description" content="Share an app tab or a screenshot with Coding Agent. Choose read-only access or allow the agent to request browser actions." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<script defer src="js/quest-journal.js"></script>
@@ -68,7 +74,7 @@
 					</form>
 					<div id="browser-practice-guide" class="info-panel" popover="hint" role="region" aria-labelledby="browser-practice-guide-title">
 						<strong id="browser-practice-guide-title">How the practice tab works</strong>
-						<p>You can leave <b>App URL</b> empty. The practice tab opens a sample launch checklist that resets when you reload it.</p>
+						<p>You can leave <b>App URL</b> empty. <b>Open practice tab</b> opens a sample <a href="browser-lab.html">launch checklist</a> that resets when you reload it.</p>
 						<p>In the practice tab, choose <b>Read only</b> to ask the Coding Agent which items are open, or <b>Read and request actions</b> to try checking one off. Then select <b>Share with SUSI Builder</b>. You approve each requested action here in Browser Connector.</p>
 					</div>
 					<p><a id="browser-chat" href="build_codingagent.html?profile=builder" target="_blank" rel="noopener">Open Coding Agent ↗</a>
@@ -76,7 +82,7 @@
 					<details><summary>Connect your own app</summary>
 						<p>Add the sharing script and mark the content and controls your app offers.
 							A tab that is already open can also start its connection from its share button.</p>
-						<p><a href="../README.md#browser-connections">App integration example</a></p>
+						<p><a href="https://github.com/susiai/susi_builder_web/blob/master/docs/browser-lab.html">See the sharing controls in the practice app’s HTML</a>.</p>
 					</details>
 				</section>
 			</div>

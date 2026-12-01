@@ -4,13 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>FAQ · SUSI Builder</title>
+		<title>FAQ for Offline AI, App Downloads and Browser Storage · SUSI Builder</title>
 		<meta name="description" content="Learn how SUSI Builder runs in your browser without a cloud service, keeps your workspace local, and helps you build and share apps without coding." />
+		<meta name="keywords" content="offline AI, app builder FAQ, browser storage, web app ZIP export, local language models" />
 		<link rel="canonical" href="https://susi.ai/FAQ.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/FAQ.html" />
-		<meta property="og:title" content="FAQ · SUSI Builder" />
+		<meta property="og:title" content="FAQ for Offline AI, App Downloads and Browser Storage · SUSI Builder" />
 		<meta property="og:description" content="Learn how SUSI Builder runs in your browser without a cloud service, keeps your workspace local, and helps you build and share apps without coding." />
 		<meta property="og:image" content="https://susi.ai/assets/share/home.jpg" />
 		<meta property="og:image:type" content="image/jpeg" />
@@ -49,6 +50,12 @@
 
 				<h3>How do I share an app or take it with me?</h3>
 				<p>Open <a href="apps.html">Apps</a> and download your project as a ZIP. Unzip it to keep editing the source, or publish the files on a static web host and share the link.</p>
+
+				<h3>How can my AI remember a project decision in a new chat?</h3>
+				<p>In <a href="chat.html">Chat</a>, choose <b>Create Notebook Entry</b> after discussing the decision. Read the Markdown summary in the <a href="library_notebook.html">Interaction Notebook</a> and correct it in the <a href="library_editor.html">Library Editor</a>. Leave the file checked. In a new chat with Notebook search enabled and a tool-capable model, ask “Search my notebook. Why did we choose that layout?”</p>
+
+				<h3>How can I ask questions about my own PDF manual?</h3>
+				<p>Create a topic in the <a href="library_archive.html">Document Archive</a>, drop in the PDF, and leave archive search activated. In Chat, ask for a specific passage and name the topic. For questions about SUSI Builder’s own controls, use the <a href="library_manual.html">Builder Manual</a>.</p>
 			</section>
 			<section>
 				<h2>Privacy, storage, and local AI</h2>
@@ -64,15 +71,18 @@
 
 				<h3>Can I use my own AI model?</h3>
 				<p>Yes. In <a href="configuration_models.html">Models</a>, choose a model to run in the browser with WebGPU, WebGL2, or a WASM fallback, connect to Ollama running on your computer, or enter an OpenAI-compatible API endpoint you already use.</p>
+
+				<h3>What’s the difference between a model, a skill, and a tool?</h3>
+				<p>A language model (LLM) generates the reply. A <a href="library_skillcreator.html">skill</a> gives it written instructions, such as a checklist for reviewing keyboard accessibility. A <a href="configuration_tools.html">tool</a> is a function the model can ask Builder to run, such as searching a file for a matching passage. An <a href="configuration_mcp.html">MCP server</a> can provide more functions through the Model Context Protocol.</p>
 			</section>
 			<section>
 				<h2>Development and source code</h2>
 
 				<h3>Can I edit the code and run scripts myself?</h3>
-				<p>Open <a href="build_codestudio.html">Code Studio</a> to edit your app’s HTML, CSS, or JavaScript. Open <a href="build_linux.html">Linux Terminal</a> to run Bash commands and shell scripts. Your workspace files are available in <code>~/susi</code>, so edits you make there also appear in Code Studio.</p>
+				<p>Open <a href="build_codestudio.html">Code Studio</a> to edit your app’s HTML, CSS, or JavaScript. Open <a href="build_unkernel-linux-bash.html">Linux Terminal</a> to run Bash commands and shell scripts. Your workspace files are available in <code>~/susi</code>, so edits you make there also appear in Code Studio.</p>
 
-				<h3>How do I use my project files in Linux?</h3>
-				<p>Debian starts when you first open <a href="build_linux.html">Linux Terminal</a> or the Coding Agent first runs a Linux command. The first start downloads the kernel and Debian image over HTTPS, including when you open Builder from disk. Subsequent sessions can use the cached files. Bash opens in <code>~/susi</code>. For example, run <code>echo hello &gt; linux-test.txt</code> and open <code>/linux-test.txt</code> in File Explorer. To provide a command, save a script in SUSI’s <code>/bin</code> and give it execute permission with <code>chmod +x</code>. Linux also mounts this folder at <code>~/.local/bin</code>.</p>
+				<h3>How do I open Debian Linux and Bash in my browser?</h3>
+				<p>Open <a href="build_unkernel-linux-bash.html">Linux Terminal</a>. Unkernel runs Debian Linux in your browser, and Bash opens in your shared workspace at <code>~/susi</code>. Debian also starts when the Coding Agent first runs a Linux command. The first start downloads the kernel and Debian image over HTTPS, including when you open Builder from disk. Subsequent sessions can use the cached files. To check the workspace mount, run <code>echo hello &gt; linux-test.txt</code> and open <code>/linux-test.txt</code> in File Explorer. To provide a command, save a script in SUSI’s <code>/bin</code> and give it execute permission with <code>chmod +x</code>. Linux also mounts this folder at <code>~/.local/bin</code>.</p>
 
 				<h3>How do I open another Bash shell?</h3>
 				<p>Type <code>exit</code>, then choose <b>Open Bash</b>. The new shell starts in <code>~/susi</code> on the running Debian system. On a hosted Builder, browsers with shared worker support can also open a second terminal tab on the same system. When a browser restricts local files to a single page, keep that page open to retain running processes.</p>

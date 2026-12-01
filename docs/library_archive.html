@@ -4,8 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<meta name="robots" content="noindex" />
 		<title>Document Archive</title>
+		<meta name="description" content="Import PDF, Word, PowerPoint, Excel, or plain text into topic folders. Search the extracted text with Chat or Coding Agent and open the matching document." />
+		<meta name="keywords" content="document archive, PDF text extraction, Word DOCX, PowerPoint PPTX, searchable reference library" />
+		<link rel="canonical" href="https://susi.ai/library_archive.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/library_archive.html" />
+		<meta property="og:title" content="Document Archive" />
+		<meta property="og:description" content="Import PDF, Word, PowerPoint, Excel, or plain text into topic folders. Search the extracted text with Chat or Coding Agent and open the matching document." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -42,6 +48,7 @@
 					accept="text/*,.txt,.md,.markdown,.csv,.tsv,.log,.json,.jsonl,.yaml,.yml,.xml,.docx,.pptx,.pdf,.xlsx" />
 				<p id="archive-formats">Add one or more files. Text and Markdown keep their format. Word (.docx), PowerPoint (.pptx), Excel (.xlsx), and PDF become Markdown.</p>
 				<label for="archive-activate"><input type="checkbox" id="archive-activate" checked disabled /> Activate content for archive tool</label>
+				<p>For example, upload a product manual to a topic named Hardware. With archive search enabled, ask <a href="chat.html">Chat</a> “Find the battery capacity in my Hardware archive.” You can review the extracted text in the <a href="library_editor.html">Library Editor</a>.</p>
 				<p id="archive-status" role="status" data-vfs-open-status>Opening the archive…</p>
 				<ul id="archive-errors" aria-label="Upload errors" hidden></ul>
 				<h3 id="archive-folder">Topic files</h3>

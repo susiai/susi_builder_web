@@ -22,7 +22,7 @@ If a lookup is missing, check the relevant profile in [Tools](07-configuration/0
 
 On the first step of **One-Room Arcade**, **Move One Card**, and **Data Detective**, the guide lists saved apps that have the sample content for the task. Select one and choose **Open saved app** to go straight to View. You can also use the Create App form to start fresh. When you reuse a Kanban app, add a new practice card to that board.
 
-- **A File in Two Worlds** starts in [Linux Terminal](05-build-tools/02-build_linux.md). Run the guide’s command at the Bash prompt, then choose **Check shared file**. Bash sees the file under `~/susi`. [Code Studio](05-build-tools/03-build_codestudio.md) opens the same file at the workspace root. Replace the first line with `Hello from Studio`, save, and return to Bash to print it with `cat`. Each replay gets its own filename.
+- **A File in Two Worlds** starts in [Linux Terminal](05-build-tools/02-build_unkernel-linux-bash.md). Run the guide’s command at the Bash prompt, then choose **Check shared file**. Bash sees the file under `~/susi`. [Code Studio](05-build-tools/03-build_codestudio.md) opens the same file at the workspace root. Replace the first line with `Hello from Studio`, save, and return to Bash to print it with `cat`. Each replay gets its own filename.
 - **One-Room Arcade** asks you to collect a crystal in a saved or newly created 2D game.
 - **The Undo Button** makes a small edit in Code Studio File chat. If a reply dialog opens, choose **Continue to editor**, then **Undo AI edit**.
 - **Teach the Crew** enables the accessibility skill in Library Editor and uses the Planner profile in Coding Agent to review a project.

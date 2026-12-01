@@ -4,8 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>Preview · SUSI Builder</title>
-		<meta name="robots" content="noindex" />
+		<title>Saved Web App Preview · SUSI Builder</title>
+		<meta name="description" content="Preview a saved web app from your SUSI Builder browser workspace. Try its controls and reload to see edits made in Code Studio." />
+		<meta name="keywords" content="web app preview, sandboxed iframe, saved project, HTML preview" />
+		<link rel="canonical" href="https://susi.ai/view.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/view.html" />
+		<meta property="og:title" content="Saved Web App Preview · SUSI Builder" />
+		<meta property="og:description" content="Preview a saved web app from your SUSI Builder browser workspace. Try its controls and reload to see edits made in Code Studio." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 
@@ -34,7 +40,9 @@
 				</div>
 			</div>
 			<div id="preview-notice">
-				<p id="preview-status" data-vfs-open-status role="status">Loading project from the VFS…</p>
+				<h1>Saved web app preview</h1>
+				<p>To run a project, choose <b>View</b> on a card in <a href="apps.html">Apps</a> or <b>Play</b> on a folder containing <code>index.html</code> in <a href="build_explorer.html">File Explorer</a>. Save any changes in <a href="build_codestudio.html">Code Studio</a>, then reload the preview.</p>
+				<p id="preview-status" data-vfs-open-status role="status"></p>
 			</div>
 			<iframe id="preview-frame" title="VFS website preview"
 				sandbox="allow-scripts allow-forms allow-modals allow-downloads" hidden></iframe>

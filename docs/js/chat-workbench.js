@@ -2094,8 +2094,10 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			<button id="chat-new" type="button"${timeline ? " hidden" : ""} disabled>New chat</button>
 			<p id="chat-model">
 				<span id="chat-model-name" aria-live="polite">Loading model…</span>
-				<select id="chat-model-picker" aria-label="${modelPickerLabel}" disabled><option>Workspace default</option></select>
-				<a href="configuration_models.html">Models</a>
+				<span class="chat-model-controls">
+					<select id="chat-model-picker" aria-label="${modelPickerLabel}" disabled><option>Workspace default</option></select>
+					<a href="configuration_models.html">Models</a>
+				</span>
 			</p>
 			<p id="chat-model-warning" class="model-required" role="alert" hidden>
 				<strong>No model active.</strong> <a href="configuration_models.html">Choose a model in Models</a> to start chatting.

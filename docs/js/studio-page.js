@@ -73,9 +73,7 @@ async function renderStudioEditorShortcuts(table) {
 	document.body.insertAdjacentHTML("beforeend", `
 		<main id="code-studio" aria-labelledby="studio-title" data-explorer-open="true">
 			<aside id="studio-explorer" aria-label="Explorer">
-				<header>
-					<h1 id="studio-title"></h1>
-				</header>
+				<header></header>
 				<div id="studio-tree-scroll" role="region" aria-label="VFS files and folders" tabindex="0" aria-haspopup="menu">
 					<p id="studio-tree-empty">Loading files…</p>
 					<ul id="studio-tree" aria-label="VFS files"></ul>
@@ -214,7 +212,6 @@ async function renderStudioEditorShortcuts(table) {
 				</div>
 				<div id="studio-empty">
 					<img src="icons/mime-text-x-generic.svg" alt="" />
-					<p>Open a file from the Explorer.</p>
 				</div>
 				<p id="studio-message" data-vfs-open-status role="status" hidden></p>
 			</div>
@@ -246,7 +243,10 @@ async function renderStudioEditorShortcuts(table) {
 			</button>
 		</div>
 	`);
-	document.getElementById("studio-title").textContent = document.title;
+	const intro = document.getElementById("studio-intro");
+	document.querySelector("#studio-explorer > header").append(document.getElementById("studio-title"));
+	document.getElementById("studio-empty").append(...intro.children);
+	intro.remove();
 	const shortcutPanel = document.getElementById("studio-shortcuts");
 	const shortcutTable = document.getElementById("studio-editor-shortcuts");
 	const shortcutStatus = document.getElementById("studio-shortcut-status");

@@ -4,8 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>SUSI Builder MCP connectors</title>
-		<meta name="robots" content="noindex" />
+		<title>Model Context Protocol (MCP) Connectors · SUSI Builder</title>
+		<meta name="description" content="Connect Model Context Protocol servers to SUSI Builder. Discover and choose which tools the Coding Agent can call." />
+		<meta name="keywords" content="Model Context Protocol, MCP server, tool discovery, bearer token, coding agent integration" />
+		<link rel="canonical" href="https://susi.ai/configuration_mcp.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/configuration_mcp.html" />
+		<meta property="og:title" content="Model Context Protocol (MCP) Connectors · SUSI Builder" />
+		<meta property="og:description" content="Connect Model Context Protocol servers to SUSI Builder. Discover and choose which tools the Coding Agent can call." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -49,8 +55,7 @@
 								<button id="mcp-pack-more" type="button" hidden>Show more results</button>
 								<div id="mcp-featured">
 									<h3 id="mcp-featured-title">Featured servers</h3>
-									<p id="mcp-file-help" hidden>Opening SUSI Builder from disk? Try MDN or DeepWiki directly.
-										For Internet Archive, Hugging Face and Open-Meteo, open SUSI Builder on localhost.</p>
+									<p id="mcp-file-help" hidden>Opening SUSI Builder from disk? Try MDN, DeepWiki, Exa, or any of the news servers listed here.</p>
 									<ul aria-labelledby="mcp-featured-title">
 										<li>
 											<h4>MDN Web Docs</h4>
@@ -71,34 +76,6 @@
 											</div>
 										</li>
 										<li>
-											<h4>Internet Archive</h4>
-											<p>Find earlier versions of a website in the Wayback Machine or read items from the archive.</p>
-											<code>https://internet-archive.caseyjhand.com/mcp</code>
-											<div>
-												<button type="button" aria-label="Use Internet Archive">Use server</button>
-												<a href="https://internet-archive.caseyjhand.com/" target="_blank" rel="noopener" aria-label="Internet Archive documentation">Docs ↗</a>
-											</div>
-										</li>
-										<li>
-											<h4>Mint</h4>
-											<p>Generate 3D models, worlds and asset packs using Mint OAuth and credits.
-												Mint blocks connections from local SUSI Builder pages.</p>
-											<code>https://mcp.mint.gg/mcp</code>
-											<div>
-												<button type="button" aria-label="Use Mint">Use server</button>
-												<a href="https://mcp.mint.gg/" target="_blank" rel="noopener" aria-label="Mint documentation">Docs ↗</a>
-											</div>
-										</li>
-										<li>
-											<h4>Hugging Face</h4>
-											<p>Find models, datasets, papers and Spaces on the Hub, or search the Hugging Face docs.</p>
-											<code>https://huggingface.co/mcp</code>
-											<div>
-												<button type="button" aria-label="Use Hugging Face">Use server</button>
-												<a href="https://huggingface.co/docs/hub/agents-mcp" target="_blank" rel="noopener" aria-label="Hugging Face documentation">Docs ↗</a>
-											</div>
-										</li>
-										<li>
 											<h4>Iconify</h4>
 											<p>Search icon collections by keyword and retrieve SVGs for your interface.</p>
 											<code>https://gateway.pipeworx.io/iconify/mcp</code>
@@ -108,21 +85,84 @@
 											</div>
 										</li>
 										<li>
-											<h4>Open-Meteo</h4>
-											<p>Look up a place and explore its forecast, historical weather and air quality.</p>
-											<code>https://open-meteo.caseyjhand.com/mcp</code>
-											<div>
-												<button type="button" aria-label="Use Open-Meteo">Use server</button>
-												<a href="https://open-meteo.caseyjhand.com/" target="_blank" rel="noopener" aria-label="Open-Meteo documentation">Docs ↗</a>
-											</div>
-										</li>
-										<li>
 											<h4>Pipeworx Science</h4>
 											<p>Track the space station, look up recent earthquakes or fetch NASA’s astronomy picture of the day.</p>
 											<code>https://gateway.pipeworx.io/science/mcp</code>
 											<div>
 												<button type="button" aria-label="Use Pipeworx Science">Use server</button>
 												<a href="https://pipeworx.io/packs/science/" target="_blank" rel="noopener" aria-label="Pipeworx Science documentation">Docs ↗</a>
+											</div>
+										</li>
+										<li>
+											<h4>Exa</h4>
+											<p>Search the web by topic and retrieve the contents of matching pages.</p>
+											<code>https://mcp.exa.ai/mcp</code>
+											<div>
+												<button type="button" aria-label="Use Exa">Use server</button>
+												<a href="https://exa.ai/mcp" target="_blank" rel="noopener" aria-label="Exa documentation">Docs ↗</a>
+											</div>
+										</li>
+										<li>
+											<h4>RTC.news</h4>
+											<p>Find news, jobs, and events about WebRTC, real-time media, and voice AI.</p>
+											<code>https://rtc.news/api/mcp</code>
+											<div>
+												<button type="button" aria-label="Use RTC.news">Use server</button>
+												<a href="https://rtc.news/mcp" target="_blank" rel="noopener" aria-label="RTC.news documentation">Docs ↗</a>
+											</div>
+										</li>
+										<li>
+											<h4>Pipeworx World News Feeds</h4>
+											<p>Browse international news feeds and filter recent headlines by keyword.</p>
+											<code>https://gateway.pipeworx.io/world-news-feeds/mcp</code>
+											<div>
+												<button type="button" aria-label="Use Pipeworx World News Feeds">Use server</button>
+												<a href="https://pipeworx.io/packs/world-news-feeds/" target="_blank" rel="noopener" aria-label="Pipeworx World News Feeds documentation">Docs ↗</a>
+											</div>
+										</li>
+										<li>
+											<h4>Pipeworx US News Feeds</h4>
+											<p>Read curated feeds for US news, politics, and government updates.</p>
+											<code>https://gateway.pipeworx.io/us-news-feeds/mcp</code>
+											<div>
+												<button type="button" aria-label="Use Pipeworx US News Feeds">Use server</button>
+												<a href="https://pipeworx.io/packs/us-news-feeds/" target="_blank" rel="noopener" aria-label="Pipeworx US News Feeds documentation">Docs ↗</a>
+											</div>
+										</li>
+										<li>
+											<h4>UK Data News Feeds</h4>
+											<p>Search global news by keyword and time range, browse Hacker News, or read an RSS or Atom feed.</p>
+											<code>https://ukdata.reliness.co.uk/mcp/news-feeds</code>
+											<div>
+												<button type="button" aria-label="Use UK Data News Feeds">Use server</button>
+												<a href="https://ukdata.reliness.co.uk/" target="_blank" rel="noopener" aria-label="UK Data News Feeds documentation">Docs ↗</a>
+											</div>
+										</li>
+										<li>
+											<h4>Pipeworx Currents</h4>
+											<p>Search international news articles by keyword, language, country, category, or date.</p>
+											<code>https://gateway.pipeworx.io/currents/mcp</code>
+											<div>
+												<button type="button" aria-label="Use Pipeworx Currents">Use server</button>
+												<a href="https://www.pipeworx.io/docs/reference/currents/" target="_blank" rel="noopener" aria-label="Pipeworx Currents documentation">Docs ↗</a>
+											</div>
+										</li>
+										<li>
+											<h4>Newsflash</h4>
+											<p>Browse developing news stories and find articles from multiple sources covering the same event.</p>
+											<code>https://newsflash.sh/mcp</code>
+											<div>
+												<button type="button" aria-label="Use Newsflash">Use server</button>
+												<a href="https://newsflash.sh/" target="_blank" rel="noopener" aria-label="Newsflash documentation">Docs ↗</a>
+											</div>
+										</li>
+										<li>
+											<h4>Sell The News</h4>
+											<p>Search US market news by ticker and read intraday, daily, or weekly market recaps.</p>
+											<code>https://mcp.sellthenews.org/mcp</code>
+											<div>
+												<button type="button" aria-label="Use Sell The News">Use server</button>
+												<a href="https://sellthenews.org/about?lang=en" target="_blank" rel="noopener" aria-label="Sell The News documentation">Docs ↗</a>
 											</div>
 										</li>
 									</ul>
@@ -154,7 +194,7 @@
 				</section>
 				<section aria-labelledby="mcp-connectors-title">
 					<h2 id="mcp-connectors-title">Connectors</h2>
-					<p>Each server contributes the functions you select. New functions start unchecked.</p>
+					<p>New functions start unchecked after tool discovery. Enable a function, then ask the <a href="build_codingagent.html">Coding Agent</a> a matching question. For a documentation server, try asking which browsers support a particular CSS property.</p>
 					<div id="mcp-connectors"></div>
 				</section>
 			</main>

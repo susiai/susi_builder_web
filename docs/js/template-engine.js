@@ -605,7 +605,6 @@ const templateEngine = (() => {
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<meta name="robots" content="noindex" />
 	<title>Tools · ${escapeHTML(name)}</title>
 	${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/context-help.css', 'css/tools.css'])}
 	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts,

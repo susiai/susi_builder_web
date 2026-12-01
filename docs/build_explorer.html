@@ -4,8 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>SUSI Builder Explorer</title>
-		<meta name="robots" content="noindex" />
+		<title>File Explorer for the Browser Workspace · SUSI Builder</title>
+		<meta name="description" content="Browse, preview, upload, and download files in the SUSI Builder workspace. Move files between folders or download a folder as a ZIP." />
+		<meta name="keywords" content="virtual file system, browser file manager, folder upload, ZIP import, file preview" />
+		<link rel="canonical" href="https://susi.ai/build_explorer.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/build_explorer.html" />
+		<meta property="og:title" content="File Explorer for the Browser Workspace · SUSI Builder" />
+		<meta property="og:description" content="Browse, preview, upload, and download files in the SUSI Builder workspace. Move files between folders or download a folder as a ZIP." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -84,6 +90,7 @@
 						<p>In desktop Chrome or Edge, drag a file or folder <b>out to your desktop</b> to save a copy. Folders download as ZIP files.</p>
 						<p><b>Upload Files</b> adds files at the top level. Use a folder’s upload arrow to add files directly to that folder.</p>
 						<p><b>Upload ZIP</b> unpacks an archive into a new folder. Apps with a top-level <code>index.html</code> go under <code>/Apps/</code>. Other archives go at the top level of the workspace.</p>
+						<p>The virtual file system is shared across Builder. Open the same project in <a href="build_codestudio.html">Code Studio</a> to edit its source, or look under <code>~/susi</code> in the <a href="build_unkernel-linux-bash.html">Bash terminal</a>.</p>
 					</div>
 				</div>
 				<p id="finder-status" data-vfs-open-status role="status"></p>

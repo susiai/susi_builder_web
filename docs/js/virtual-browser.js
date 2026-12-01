@@ -15,9 +15,9 @@
 	let preview;
 
 	if (!isVfsPreviewFolder(folder)) {
-		status.textContent = "Select View in Apps or Play on a folder with index.html in Explorer.";
 		return;
 	}
+	status.textContent = "Loading project from the VFS…";
 
 	function showError(text) {
 		status.textContent = text;

@@ -107,7 +107,7 @@ async function exercise(browser, site, host, fromDisk, noJspi = false) {
         assert.equal(project.file, "project");
         assert.equal(boots(), 1, "Concurrent tool calls share one boot");
 
-        await page.goto(url("build_linux.html"), { waitUntil: "domcontentloaded" });
+        await page.goto(url("build_unkernel-linux-bash.html"), { waitUntil: "domcontentloaded" });
         const ready = p => p.waitForSelector("#console-chat-toggle:enabled", { timeout: 90000 });
         await ready(page);
         assert.equal(boots(), 2, "The full terminal gets its own permissions");
@@ -122,7 +122,7 @@ async function exercise(browser, site, host, fromDisk, noJspi = false) {
         assert.equal(await bootID(page), id);
         if (!fromDisk) {
             const other = await context.newPage();
-            await other.goto(url("build_linux.html"));
+            await other.goto(url("build_unkernel-linux-bash.html"));
             await ready(other);
             assert.equal(await bootID(other), id);
             await page.close();

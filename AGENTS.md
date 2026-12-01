@@ -6,7 +6,9 @@ Consider SEO with every change so the application stays easy to discover and wel
 
 Keep `docs/sitemap.xml` updated in the same change whenever a public page is added, moved, removed, or changes indexing status. Include each indexable page's absolute canonical HTTPS URL on `susi.ai`, using `/` for the homepage. Keep canonical links, internal links, and sitemap URLs consistent.
 
-Exclude workspace tools, previews, and other utility pages from the sitemap. Use a `noindex` meta tag on pages intended to stay out of search and leave them crawlable so search engines can read the tag. Keep the sitemap URL in `docs/robots.txt` current.
+All published Builder pages, including workspace tools, previews, and utility pages, are eligible for search indexing. Include them in the sitemap and keep them crawlable. Do not add directives that exclude pages from search indexing. Keep the sitemap URL in `docs/robots.txt` current.
+
+Give each published page a descriptive title, an initial HTML heading, and a short set of page-specific keywords. Use the terms naturally in task descriptions and examples. Keep every page reachable from Home through ordinary HTML links, including the tool directory. Run `python3 tools/check-search-index.py` to check coverage.
 
 Keep each public page's Open Graph URL, title, and description aligned with its canonical URL and search metadata. When changing a share image, update its dimensions and alt text in the same change.
 

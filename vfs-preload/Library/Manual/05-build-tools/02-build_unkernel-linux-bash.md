@@ -1,6 +1,6 @@
 # Debian Linux Terminal and Bash
 
-[Linux Terminal](https://susi.ai/build_linux.html) opens Debian and a Bash shell in the browser. Use it for command-line file operations, scripts, build tools, and package installation. It shares the browser’s virtual file system with File Explorer, Code Studio, and Apps.
+[Linux Terminal](https://susi.ai/build_unkernel-linux-bash.html) opens Debian and a Bash shell in the browser. Use it for command-line file operations, scripts, build tools, and package installation. It shares the browser’s virtual file system with File Explorer, Code Studio, and Apps.
 
 ## First boot and a safe check
 
@@ -13,6 +13,8 @@ echo hello > linux-test.txt
 ```
 
 Bash starts in `~/susi`. Open [File Explorer](04-build_explorer.md) and look for `/linux-test.txt` to see the shared mount. Tab completes paths, the up and down arrows recall commands, and Ctrl+C interrupts the foreground command. Type `exit` and choose **Open Bash** to get another shell on the running system.
+
+Long command output scrolls inside the terminal. Scroll back to the bottom for the current prompt. The terminal fits whole rows inside its panel as the browser window changes size.
 
 ## Shared files, native files, and packages
 

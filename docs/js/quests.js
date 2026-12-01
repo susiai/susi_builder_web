@@ -12,7 +12,7 @@
 	const skillSwitch = `input[data-library-file="${skill}"]`;
 	const starterPicker = "#template-starter-picker:not([hidden]), #template-purpose:not([hidden])";
 	const pages = { template: "Create App", configuration_models: "Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
-		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codingagent: "Coding Agent", build_codestudio: "Code Studio", build_linux: "Linux Terminal", configuration_workspace: "Workspace" };
+		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codingagent: "Coding Agent", build_codestudio: "Code Studio", "build_unkernel-linux-bash": "Linux Terminal", configuration_workspace: "Workspace" };
 
 	function step(page, event, target, text, extra = {}) { return { page, event, target, text, ...extra }; }
 	const chooseApp = step("apps", "project", "#project-list", "Choose an existing app below, or create a fresh practice app for this run.");
@@ -81,9 +81,9 @@
 			step("view", "table-answer", "#preview-frame", "How many visitors came from Community? Read the Visitors column.", { answers: ["1,610","2,410","4,820"], correct: "2,410" })
 		]},
 		worlds: { title: "A File in Two Worlds", medal: "Shell Traveler", steps: [
-			step("build_linux", "shell-file", "#console-output", "At the Bash prompt, run this command to create your practice file. Then choose Check shared file.", { command: run => "echo 'Hello from Debian' > ~/susi" + run.file }),
+			step("build_unkernel-linux-bash", "shell-file", "#console-output", "At the Bash prompt, run this command to create your practice file. Then choose Check shared file.", { command: run => "echo 'Hello from Debian' > ~/susi" + run.file }),
 			step("build_codestudio", "studio-saved", "#studio-editor", "Replace Hello from Debian with Hello from Studio on its own line. Save the file, then return to your Linux Terminal tab."),
-			step("build_linux", "shell-read", "#console-output", "Read the same file back in Bash. The extra echo finishes the line even if you saved it without a newline.", { command: run => "cat ~/susi" + run.file + "; echo" })
+			step("build_unkernel-linux-bash", "shell-read", "#console-output", "Read the same file back in Bash. The extra echo finishes the line even if you saved it without a newline.", { command: run => "cat ~/susi" + run.file + "; echo" })
 		]},
 		card: { title: "Move One Card", medal: "Board Keeper", steps: [
 			step("template", "created", starterPicker, "Open a saved board below, or create a Kanban board with Backlog and Done columns.", { purpose: "kanban", reuse: true }),
@@ -740,10 +740,10 @@
 
 					} else {
 						const open = link("Open " + pages[item.page] + " ↗", locationFor(item, run));
-						if (state.active === "worlds" && page === "build_codestudio" && item.page === "build_linux") {
+						if (state.active === "worlds" && page === "build_codestudio" && item.page === "build_unkernel-linux-bash") {
 							actions.append(element("p", "Switch back to your terminal tab, or open it here if you closed it."));
 						}
-						if ((state.active === "operator" && item.page === "build_codingagent") || (page === "build_linux" && item.page === "build_codestudio")) { open.target = "_blank"; open.rel = "noopener"; }
+						if ((state.active === "operator" && item.page === "build_codingagent") || (page === "build_unkernel-linux-bash" && item.page === "build_codestudio")) { open.target = "_blank"; open.rel = "noopener"; }
 						actions.append(open);
 					}
 				} else if (item.event === "shell-file") {

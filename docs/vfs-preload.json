@@ -758,7 +758,7 @@
   "Library/Manual/04-template.md",
   "Library/Manual/05-build-tools/",
   "Library/Manual/05-build-tools/01-build_codingagent.md",
-  "Library/Manual/05-build-tools/02-build_linux.md",
+  "Library/Manual/05-build-tools/02-build_unkernel-linux-bash.md",
   "Library/Manual/05-build-tools/03-build_codestudio.md",
   "Library/Manual/05-build-tools/04-build_explorer.md",
   "Library/Manual/05-build-tools/05-build_table.md",

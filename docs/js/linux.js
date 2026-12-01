@@ -27,7 +27,7 @@
         reopen.hidden = Boolean(session) || unavailable;
     }
     if (location.protocol !== "file:" && navigator.serviceWorker) {
-        navigator.serviceWorker.register("linux-offline.js", { scope: "./build_linux.html" })
+        navigator.serviceWorker.register("linux-offline.js", { scope: "./build_unkernel-linux-bash.html" })
             .catch(error => console.warn("Linux page offline cache:", error));
     }
     // Subframe navigations have their own worker scope. Reuse the cached menu on an offline reload.

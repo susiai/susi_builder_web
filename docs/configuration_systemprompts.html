@@ -4,8 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<meta name="robots" content="noindex" />
-		<title>System Prompts · SUSI Builder</title>
+		<title>System Prompts for AI Chat and Code Editing · SUSI Builder</title>
+		<meta name="description" content="Customize the system prompts for Chat replies, conversation titles, notebook summaries, and Code Studio edits in SUSI Builder." />
+		<meta name="keywords" content="system prompts, chat instructions, conversation titles, notebook summary prompt, File chat" />
+		<link rel="canonical" href="https://susi.ai/configuration_systemprompts.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/configuration_systemprompts.html" />
+		<meta property="og:title" content="System Prompts for AI Chat and Code Editing · SUSI Builder" />
+		<meta property="og:description" content="Customize the system prompts for Chat replies, conversation titles, notebook summaries, and Code Studio edits in SUSI Builder." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -38,7 +44,7 @@
 						<textarea id="chat-title-prompt" data-system-prompt="chatTitle" rows="3" aria-describedby="chat-title-help" required disabled></textarea>
 						<section aria-labelledby="chat-summary-title">
 							<h3 id="chat-summary-title">Summary</h3>
-							<p id="chat-summary-help">Append this prompt after the full conversation to request a standalone document.</p>
+						<p id="chat-summary-help">Builder appends this prompt to the full conversation when creating an <a href="library_notebook.html">Interaction Notebook</a> entry. For a decision log, try “Explain the options we considered, what we chose, and why.”</p>
 							<textarea id="chat-summary-prompt" data-system-prompt="chatSummary" rows="7"
 								aria-labelledby="chat-summary-title" aria-describedby="chat-summary-help" required disabled></textarea>
 						</section>

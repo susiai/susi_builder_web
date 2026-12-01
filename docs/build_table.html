@@ -4,8 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
 		<meta name="color-scheme" content="dark" />
-		<title>SUSI Builder Table editor</title>
-		<meta name="robots" content="noindex" />
+		<title>Spreadsheet and CSV Table Editor · SUSI Builder</title>
+		<meta name="description" content="Edit CSV, Excel XLSX, JSON Lines, and Parquet files in your browser. Filter rows, calculate spreadsheet formulas, and chart data across worksheets in a workbook." />
+		<meta name="keywords" content="browser spreadsheet, CSV editor, Excel XLSX, JSON Lines, Apache Parquet, spreadsheet formulas" />
+		<link rel="canonical" href="https://susi.ai/build_table.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/build_table.html" />
+		<meta property="og:title" content="Spreadsheet and CSV Table Editor · SUSI Builder" />
+		<meta property="og:description" content="Edit CSV, Excel XLSX, JSON Lines, and Parquet files in your browser. Filter rows, calculate spreadsheet formulas, and chart data across worksheets in a workbook." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -148,6 +154,7 @@
 			<p id="table-status" role="status"></p>
 			<details id="table-assistance">
 				<summary>Table help <span class="key-hints"><kbd>F2</kbd> Edit cell <span>·</span> <kbd>Shift</kbd> + arrow to extend selection</span></summary>
+				<p>Use <b>Open…</b> to import CSV, Excel (.xlsx), JSON Lines (.jsonl), or Apache Parquet. For a sales report, select the date and total columns in a workbook, then choose <b>Insert → Chart from selection…</b>. Save as XLSX to keep the chart with your data.</p>
 				<p id="table-help">Double-click a cell to edit. Click a heading to select rows or columns. Drag a column header or row number to move it.
 					Drag the selection handle to extend a series. Drag a column edge to resize or double-click it to fit.
 					<span id="workbook-help">Start a formula with <code>=</code>, for example <code>=SUM(A1:A5)</code> or <code>=IF(B1&gt;0,B1,0)</code>. Use <code>PI</code> or <code>E</code> as a constant, for example <code>=LN(E)</code>. Choose a suggestion with the arrow keys and <kbd>Tab</kbd> or <kbd>Enter</kbd>. Press <kbd>F4</kbd> on a reference to cycle through <code>B2</code>, <code>$B$2</code>, <code>B$2</code> and <code>$B2</code>. For a range, select one endpoint to change it separately. Trigonometric functions take angles in radians. For degrees, use <code>=SIN(RADIANS(30))</code>.

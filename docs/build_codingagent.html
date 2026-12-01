@@ -4,14 +4,15 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
 		<meta name="color-scheme" content="dark" />
-		<title>Coding Agent · SUSI Builder</title>
-		<meta name="description" content="Choose a project and ask the coding agent to explain its code, plan changes, or edit files. Chat history is saved in your browser." />
+		<title>AI Coding Agent for Browser Projects · SUSI Builder</title>
+		<meta name="description" content="Select a web app, ask Planner to explain its files, then use Builder to edit HTML, CSS, or JavaScript. Open the saved app to try the change." />
+		<meta name="keywords" content="AI coding agent, browser IDE, project files, code review, agent tools" />
 		<link rel="canonical" href="https://susi.ai/build_codingagent.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/build_codingagent.html" />
-		<meta property="og:title" content="Coding Agent · SUSI Builder" />
-		<meta property="og:description" content="Choose a project and ask the coding agent to explain its code, plan changes, or edit files. Chat history is saved in your browser." />
+		<meta property="og:title" content="AI Coding Agent for Browser Projects · SUSI Builder" />
+		<meta property="og:description" content="Select a web app, ask Planner to explain its files, then use Builder to edit HTML, CSS, or JavaScript. Open the saved app to try the change." />
 		<meta property="og:image" content="https://susi.ai/assets/share/chat.jpg" />
 		<meta property="og:image:type" content="image/jpeg" />
 		<meta property="og:image:width" content="1200" />
@@ -35,6 +36,11 @@
 		<iframe id="site-menu" title="Pages" src="navigation.html#coding-agent"></iframe>
 		<header class="chat-page-heading">
 			<h1>Coding Agent</h1>
+			<button class="info-button" type="button" interestfor="project-profile-guide" aria-label="How to edit a project with Coding Agent"><span aria-hidden="true">ⓘ</span> Project help</button>
+			<div class="info-panel" id="project-profile-guide" popover="hint" role="region" aria-label="Edit a web app with AI">
+				<strong>How do I edit an app with the coding agent?</strong>
+				<p>Select your project and choose <b>Planner</b> to ask “Which file defines the navigation?” Switch to <b>Builder</b> to request a change, such as adding a Home link. Choose <b>View</b> in <a href="apps.html">Apps</a> to try the saved result.</p>
+			</div>
 			<!-- shared chat intro -->
 			<div class="with-info">
 				<p class="chat-intro">Describe what you want to do and include any relevant details.</p>
@@ -42,7 +48,7 @@
 			</div>
 			<div class="info-panel" id="chat-guide" popover="hint" role="region" aria-label="Getting started">
 				<strong>Getting started</strong>
-				<p>Write one request and choose <b>Send</b>. The first time you use the browser model, allow time for it to download. For more demanding tasks, you can connect a larger model running on your computer through Ollama or another compatible engine in <a href="configuration_models.html">model settings</a>.</p>
+				<p>Write a question and choose <b>Send</b>. The browser downloads the local language model on first use. To use Ollama on your computer or connect to a hosted API such as OpenAI or OpenRouter, open <a href="configuration_models.html">model settings</a>.</p>
 			</div>
 			<button id="chat-download-info" class="info-button" type="button" interestfor="chat-download-guide" aria-label="About the first download" hidden><span aria-hidden="true">ⓘ</span></button>
 			<div class="info-panel" id="chat-download-guide" popover="hint" role="region" aria-labelledby="chat-download-title">

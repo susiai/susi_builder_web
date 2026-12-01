@@ -4,8 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
 		<meta name="color-scheme" content="dark" />
-		<title>Linux Terminal · SUSI Builder</title>
-		<meta name="robots" content="noindex" />
+		<title>Unkernel Debian Linux and Bash Terminal · SUSI Builder</title>
+		<meta name="description" content="Open an Unkernel Debian Linux terminal in your browser. Run Bash scripts, install packages with APT, and edit shared workspace files under ~/susi." />
+		<meta name="keywords" content="Unkernel, Debian Linux, browser Bash terminal, WebAssembly, APT packages, shell scripts" />
+		<link rel="canonical" href="https://susi.ai/build_unkernel-linux-bash.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/build_unkernel-linux-bash.html" />
+		<meta property="og:title" content="Unkernel Debian Linux and Bash Terminal · SUSI Builder" />
+		<meta property="og:description" content="Open an Unkernel Debian Linux terminal in your browser. Run Bash scripts, install packages with APT, and edit shared workspace files under ~/susi." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 
@@ -38,7 +44,7 @@
 				</div>
 				<div id="debian-info" class="info-panel" popover="hint" role="region" aria-labelledby="debian-info-title">
 					<strong id="debian-info-title">Debian Linux in your browser</strong>
-					<p>Unkernel runs Debian in your browser. Bash opens in <code>~/susi</code>,
+					<p>Unkernel runs a Debian Linux system in your browser with WebAssembly. Its Bash shell opens in <code>~/susi</code>,
 						where the SUSI Builder virtual file system is mounted in your Linux home directory. Files you edit
 						there are also available in Builder.</p>
 					<p>Builder’s <code>/bin</code> directory is also mounted at <code>~/.local/bin</code>, which is on
@@ -79,7 +85,7 @@
 		<dialog id="linux-guide" aria-labelledby="linux-guide-title">
 			<h2 id="linux-guide-title">Working with Linux</h2>
 			<p>Opening this page requests a Bash shell. Builder starts Debian on the first request and reuses it for later shells. Bash opens in <code>~/susi</code>. Try <code>ls</code> or <code>mkdir -p Apps/linux-test</code>.
-				Files you write here appear in File Explorer. Use <code>pwd</code> to see your current directory.</p>
+				Files you write here appear in <a href="build_explorer.html">File Explorer</a> and <a href="build_codestudio.html">Code Studio</a>. Use <code>pwd</code> to see your current directory.</p>
 			<p>When you return, scroll up above “New Bash session” to read the previous terminal output.
 				Builder saves recent terminal text in <code>/.webstation/linux-terminal.txt</code> in the shared workspace.
 				This includes commands and values shown on screen. When multiple terminals are open, one saves the shared history.</p>
