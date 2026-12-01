@@ -82,6 +82,42 @@ globalThis.llmClient = (() => {
     const apiEnginePorts = Object.freeze({
         ollama: DEFAULT_OLLAMA_PORT, "lm-studio": "1234", "llama-cpp": "9931", vllm: "8000", jan: "1337"
     });
+    const hostedApiEndpoints = Object.freeze({
+        openai: "https://api.openai.com", openrouter: "https://openrouter.ai/api"
+    });
+    const reasoningEfforts = Object.freeze(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+    const saveReasoning = Symbol('saveReasoning');
+    const reasoningKey = (endpoint, model) => JSON.stringify([endpoint, model]);
+
+    function modelReasoning(config) {
+        const effort = config.apiReasoningByModel?.[reasoningKey(config.apihost, config.model)];
+        return effort === 'none' || reasoningEfforts.includes(effort) ? effort : undefined;
+    }
+
+    function reasoningSetting(config, effort) {
+        return { apiReasoningByModel: { [reasoningKey(config.apihost, config.model)]: effort } };
+    }
+
+    function requiresToolFreeChat(config) {
+        return config?.chatProvider !== 'browser' && config?.apihost === hostedApiEndpoints.openai &&
+            /^gpt-6\.2-sol(?:-\d{4}-\d{2}-\d{2})?$/.test(config.model);
+    }
+
+    function withoutFunctionCalls(messages) {
+        return messages.flatMap(message => {
+            if (message.role === 'tool' || message.role === 'function') return [];
+            if (message.role !== 'assistant' || !(message.tool_calls || message.function_call)) return [message];
+            return message.content ? [{ role: 'assistant', content: message.content }] : [];
+        });
+    }
+
+    function withoutDisplayMetadata(messages) {
+        return messages.map(message => {
+            if (!Object.hasOwn(message, 'reasoningText')) return message;
+            const { reasoningText, ...input } = message;
+            return input;
+        });
+    }
     const DEFAULT_LLM_API_HOST = `http://localhost:${DEFAULT_OLLAMA_PORT}`;
 
     function normalizeLLMConfig(config) {
@@ -105,9 +141,12 @@ globalThis.llmClient = (() => {
                 ? { chatDefaultModelVersion: config.chatDefaultModelVersion } : {}),
             // Older configs leave the reasoning setting to the API.
             thinking: typeof config?.thinking === "boolean" ? config.thinking : undefined,
+            ...(config?.apiReasoningByModel && typeof config.apiReasoningByModel === 'object' && !Array.isArray(config.apiReasoningByModel)
+                ? { apiReasoningByModel: config.apiReasoningByModel } : {}),
             ...(config?.requestTimeoutMs !== undefined ? { requestTimeoutMs: config.requestTimeoutMs } : {}),
             ...(provider !== undefined ? { chatProvider: provider } : {}),
-            ...(Object.hasOwn(apiEnginePorts, config?.chatApiEngine) || config?.chatApiEngine === "openai-compatible"
+            ...(Object.hasOwn(apiEnginePorts, config?.chatApiEngine) || config?.chatApiEngine === "openai-compatible" ||
+                (Object.hasOwn(hostedApiEndpoints, config?.chatApiEngine) && hostedApiEndpoints[config.chatApiEngine] === endpoint)
                 ? { chatApiEngine: config.chatApiEngine } : {}),
             ...(typeof config?.chatLocalPrimary === 'string' ? { chatLocalPrimary: config.chatLocalPrimary } : {}),
             ...(typeof config?.chatLocalPrimaryDesktop === 'string' ? { chatLocalPrimaryDesktop: config.chatLocalPrimaryDesktop } : {}),
@@ -124,6 +163,9 @@ globalThis.llmClient = (() => {
             changes = { [llmLocal.primaryConfigKey]: chatLocalPrimary, ...settings };
         }
         const updated = { ...current, ...changes };
+        if (changes.apiReasoningByModel) {
+            updated.apiReasoningByModel = { ...current.apiReasoningByModel, ...changes.apiReasoningByModel };
+        }
         if (isRetiredEndpoint(updated.apihost)) {
             Object.assign(updated, { apihost: "", model: "", chatProvider: globalThis.llmLocal ? "browser" : "api" });
         }
@@ -157,6 +199,16 @@ globalThis.llmClient = (() => {
         const store = new WorkspaceConfigStore(vfs, path);
         function resolveConfig(saved) {
             const config = normalizeLLMConfig(saved);
+            config[saveReasoning] = async (endpoint, model, effort) => {
+                const key = reasoningKey(endpoint, model);
+                const previous = config.apiReasoningByModel?.[key];
+                const next = await store.update(current => {
+                    // Let an edit made while this request was running take precedence.
+                    if (current.apiReasoningByModel?.[key] !== previous) return;
+                    return { ...current, apiReasoningByModel: { ...current.apiReasoningByModel, [key]: effort } };
+                });
+                config.apiReasoningByModel = next.apiReasoningByModel;
+            };
             if (globalThis.llmLocal && config.chatProvider === "browser") {
                 Object.assign(config, llmLocal.localConfig(config));
             }
@@ -228,9 +280,15 @@ globalThis.llmClient = (() => {
 
     function requestOptions(config) {
         const settings = { thinking: config.thinking, timeoutMs: config.requestTimeoutMs };
-        return config.chatProvider === 'browser'
-            ? { ...settings, provider: 'browser', model: config.chatLocalPrimary, webgl2Model: config.chatLocalWebGL2, fallbackModel: config.chatLocalFallback }
-            : { ...settings, baseUrl: config.apihost, model: config.model };
+        if (config.chatProvider === 'browser') {
+            return { ...settings, provider: 'browser', model: config.chatLocalPrimary, webgl2Model: config.chatLocalWebGL2, fallbackModel: config.chatLocalFallback };
+        }
+        const effort = modelReasoning(config) ?? (config.thinking === true ? 'low' : undefined);
+        const remember = config[saveReasoning];
+        const { apihost: baseUrl, model } = config;
+        return { ...settings, baseUrl, model, apiReasoning: {
+            effort, save: remember && (value => remember(baseUrl, model, value))
+        } };
     }
 
     async function inlineBrowserImages(messages, { signal, timeoutMs }) {
@@ -293,6 +351,35 @@ globalThis.llmClient = (() => {
         }
         return headers;
     };
+
+    function nextReasoningEffort(detail, current) {
+        if (current !== undefined && current !== 'none') return;
+        if (Array.isArray(detail)) {
+            for (const issue of detail) {
+                const effort = nextReasoningEffort(issue, current);
+                if (effort) return effort;
+            }
+            return;
+        }
+        const param = detail?.param ?? detail?.loc?.at(-1);
+        const message = typeof detail === 'string' ? detail : detail?.message ?? detail?.msg;
+        if (current === 'none') {
+            if (typeof message !== 'string' || (param && param !== 'reasoning_effort')) return;
+            if (param !== 'reasoning_effort' && !/\breasoning_effort\b/i.test(message)) return;
+            const supported = /['"]none['"].*?\bsupported values(?: are)?\s*:?\s*((?:['"][\w-]+['"])(?:\s*,?\s*(?:and\s+)?['"][\w-]+['"])*)/is.exec(message);
+            if (!supported) return;
+            const available = Array.from(supported[1].matchAll(/['"]([\w-]+)['"]/g), match => match[1].toLowerCase());
+            return reasoningEfforts.find(effort => available.includes(effort));
+        }
+        if (param === 'reasoning_effort' &&
+            ['missing_required_parameter', 'missing', 'value_error.missing'].includes(detail.code ?? detail.type)) return 'none';
+        if (typeof message !== 'string') return;
+        const text = message.replace(/['"`]/g, '');
+        if (/(?:^|[.;,:]\s*|\b(?:or|please|must|should)\s+)(?:set|use)\s+reasoning_effort\s*(?:to\s+|[=:]\s*)none\b/i.test(text) ||
+            /\breasoning_effort\s+must be\s+(?:set to\s+)?none\b/i.test(text) ||
+            /\bmissing (?:required )?(?:(?:parameter|field)\s*:?\s*)?reasoning_effort\b/i.test(text) ||
+            /\breasoning_effort (?:field |parameter )?is (?:required|missing)\b/i.test(text)) return 'none';
+    }
 
     // Decode complete SSE events even when a response splits a line across chunks.
     async function* readChatEvents(body, onActivity) {
@@ -418,7 +505,7 @@ globalThis.llmClient = (() => {
             if (!browserBackend) throw new Error('Browser inference is unavailable on this page.');
             // The browser backend times downloads and each device attempt independently.
             options.signal?.throwIfAborted();
-            const messages = this.#normalizeMessages(options.messages || this.#getMessages());
+            const messages = withoutDisplayMetadata(this.#normalizeMessages(options.messages || this.#getMessages()));
             const { model, message, finishReason, promptTokens, completionTokens } = await browserBackend.generate({
                 model: options.model, webgl2Model: options.webgl2Model, fallbackModel: options.fallbackModel, device: options.device, thinking: options.thinking,
                 stream: options.stream, maxTokens: options.maxTokens, temperature: options.temperature, stopTokens: options.stopTokens,
@@ -433,7 +520,7 @@ globalThis.llmClient = (() => {
         // Build /v1/chat/completions payload from history + overrides.
         buildChatPayload(options = {}) {
             const model = options.model;
-            const messages = this.#normalizeMessages(options.messages || this.#getMessages());
+            const messages = withoutDisplayMetadata(this.#normalizeMessages(options.messages || this.#getMessages()));
             if (!model) {
                 throw new Error('Missing model');
             }
@@ -448,17 +535,27 @@ globalThis.llmClient = (() => {
             const stopTokens = Array.isArray(options.stopTokens) ? options.stopTokens : null;
             const tools = Array.isArray(options.tools) ? options.tools : null;
             const toolChoice = options.toolChoice;
-            if (model && (model.startsWith('o4') || model.startsWith('gpt-4.1'))) {
-                if (typeof maxTokens === 'number') payload.max_completion_tokens = maxTokens;
-            } else {
-                if (typeof maxTokens === 'number') payload.max_tokens = maxTokens;
+            const openAI = options.baseUrl === hostedApiEndpoints.openai;
+            const openRouter = options.baseUrl === hostedApiEndpoints.openrouter;
+            const limitedSampling = model.startsWith('o4') || model.startsWith('gpt-4.1');
+            if (typeof maxTokens === 'number') {
+                if (openAI || limitedSampling) payload.max_completion_tokens = maxTokens;
+                else payload.max_tokens = maxTokens;
+            }
+            if (!limitedSampling) {
                 if (typeof temperature === 'number') payload.temperature = temperature;
                 if (stopTokens && stopTokens.length) payload.stop = stopTokens;
             }
             if (tools && tools.length) payload.tools = tools;
             if (toolChoice) payload.tool_choice = toolChoice;
-            if (options.thinking === false) {
-                payload.enable_thinking = false;
+            const effort = options.apiReasoning?.effort;
+            if (reasoningEfforts.includes(effort)) {
+                if (openRouter) payload.reasoning = { effort };
+                else payload.reasoning_effort = effort;
+            } else if ((effort === 'none' || options.thinking === false) && openRouter) {
+                payload.reasoning = { enabled: false };
+            } else if (effort === 'none' || (options.thinking === false && !openAI)) {
+                if (!openAI) payload.enable_thinking = false;
                 payload.reasoning_effort = 'none';
             }
             return payload;
@@ -469,6 +566,7 @@ globalThis.llmClient = (() => {
                 throw new Error('Missing baseUrl');
             }
             const payload = this.buildChatPayload(options);
+            let learnedEffort;
             const lifetime = llmRequestLifetime(options.signal, options.timeoutMs);
             try {
                 const headers = buildHeaders(llmEndpointKey(options.baseUrl, options.apiKey ?? this.#readApiKey(options.baseUrl)));
@@ -476,16 +574,28 @@ globalThis.llmClient = (() => {
                     const response = await fetch(options.baseUrl + '/v1/chat/completions', {
                         method: 'POST', headers, body: JSON.stringify(payload), signal: lifetime.signal
                     });
-                    if (response.ok) return { response, ...lifetime };
+                    if (response.ok) return { response, learnedEffort, ...lifetime };
                     const data = await readLLMJSON(response, lifetime.touch).catch(() => null);
-                    // Some compatible endpoints reject the optional usage field during request validation.
                     const detail = data?.error ?? data?.detail ?? data?.message;
-                    if (payload.stream_options && [400, 422].includes(response.status) &&
-                        /\b(stream_options|include_usage)\b/i.test(JSON.stringify(detail))) {
-                        delete payload.stream_options;
-                        continue;
+                    if ([400, 422].includes(response.status)) {
+                        // Some compatible endpoints reject the optional usage field during request validation.
+                        if (payload.stream_options && /\b(stream_options|include_usage)\b/i.test(JSON.stringify(detail))) {
+                            delete payload.stream_options;
+                            continue;
+                        }
+                        const effort = nextReasoningEffort(detail, payload.reasoning_effort ?? payload.reasoning?.effort);
+                        if (effort) {
+                            delete payload.reasoning;
+                            delete payload.enable_thinking;
+                            if (effort !== 'none' && options.baseUrl === hostedApiEndpoints.openrouter) {
+                                delete payload.reasoning_effort;
+                                payload.reasoning = { effort };
+                            } else payload.reasoning_effort = effort;
+                            if (effort !== 'none') learnedEffort = effort;
+                            continue;
+                        }
                     }
-                    throw new Error(data?.error?.message || 'HTTP ' + response.status);
+                    throw new Error((typeof detail === 'string' ? detail : detail?.message) || 'HTTP ' + response.status);
                 }
             } catch (error) { lifetime.dispose(); throw lifetime.signal.aborted ? lifetime.signal.reason : error; }
         }
@@ -494,6 +604,7 @@ globalThis.llmClient = (() => {
             let model;
             let usage;
             let content = '';
+            let reasoningText = '';
             let finishReason;
             let responseCharacters = 0;
             const calls = new Map();
@@ -510,8 +621,14 @@ globalThis.llmClient = (() => {
             const addDelta = (delta) => {
                 if (!delta || typeof delta !== 'object' || (delta.content != null && typeof delta.content !== 'string') ||
                     (delta.tool_calls != null && !Array.isArray(delta.tool_calls))) throw new Error('The model returned an invalid message delta.');
-                responseCharacters += (delta.content?.length || 0) + JSON.stringify(delta.tool_calls || []).length;
+                const reasoning = [delta.reasoning, delta.reasoning_content, delta.thinking]
+                    .find(value => typeof value === 'string' && value) || '';
+                responseCharacters += (delta.content?.length || 0) + reasoning.length + JSON.stringify(delta.tool_calls || []).length;
                 if (responseCharacters > 4194304) throw new Error('The model response exceeded the 4-million-character limit.');
+                if (reasoning) {
+                    reasoningText += reasoning;
+                    options.onReasoning?.(reasoning);
+                }
                 if (delta.content) {
                     content += delta.content;
                     options.onToken?.(delta.content);
@@ -556,13 +673,14 @@ globalThis.llmClient = (() => {
                 }
 
                 const message = { role: 'assistant', content };
+                if (reasoningText.trim()) message.reasoningText = reasoningText;
                 if (calls.size) {
                     message.tool_calls = Array.from(calls.keys()).sort((a, b) => a - b).map((index) => calls.get(index));
                     if (message.tool_calls.some((call) => !call.id || !call.function.name)) {
                         throw new Error('The model returned an incomplete tool call.');
                     }
                 }
-                return { model, message, finishReason, usage };
+                return { model, message, finishReason, usage, learnedEffort: request.learnedEffort };
             } catch (error) {
                 throw request.signal.aborted ? request.signal.reason : error;
             } finally {
@@ -583,6 +701,14 @@ globalThis.llmClient = (() => {
             try {
                 const reply = options.provider === 'browser' ? await this.#generateInBrowser(request) : await this.#generateAtEndpoint(request);
                 options.signal?.throwIfAborted();
+                if (reply.learnedEffort && (options.apiReasoning?.effort === 'none' ||
+                    (options.apiReasoning?.effort === undefined && options.thinking === false))) {
+                    if (options.apiReasoning) {
+                        options.apiReasoning.effort = reply.learnedEffort;
+                        try { await options.apiReasoning.save?.(reply.learnedEffort); }
+                        catch (error) { console.warn('Could not save the discovered reasoning effort.', error); }
+                    }
+                }
                 const usage = tokenUsage(reply.usage);
                 const result = { model: reply.model || options.model, message: reply.message, finishReason: reply.finishReason,
                     usage, tokenCount: usage?.completion_tokens, startedAt, firstTokenAt, endedAt: performance.now() };
@@ -669,7 +795,8 @@ globalThis.llmClient = (() => {
     return { create, requestOptions, normalizeConfig: normalizeLLMConfig, createConfigStore,
         parseConfigFile: (source, path) => WorkspaceConfigStore.parse(source, path),
         createSessionKeyStore,
-        validateApiKey: llmEndpointKey, isRetiredEndpoint, defaultOllamaPort: DEFAULT_OLLAMA_PORT, apiEnginePorts };
+        validateApiKey: llmEndpointKey, isRetiredEndpoint, defaultOllamaPort: DEFAULT_OLLAMA_PORT, apiEnginePorts, hostedApiEndpoints,
+        reasoningEfforts, modelReasoning, reasoningSetting, requiresToolFreeChat, withoutFunctionCalls, withoutDisplayMetadata };
 })();
 
 /* end susi source */

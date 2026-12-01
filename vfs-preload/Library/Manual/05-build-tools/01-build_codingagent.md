@@ -21,6 +21,8 @@ Configure tool availability and call limits in [Tools](../07-configuration/03-co
 
 Choose **Create Notebook Entry** below the conversation to capture a project decision or implementation detail. The selected model uses the project conversation, including its tool results, to write a Markdown document in [Interaction Notebook](../06-library/05-library_notebook.md).
 
+If your API model returns reasoning text, expand **Model reasoning** above the reply to inspect what it returned. The file review and tool results show the actions the agent actually took.
+
 ## Review files and run code
 
 Ask Builder to identify the relevant file before a complex edit. You can ask it to check a saved file, search source code, apply a targeted patch, or run a test. As the agent works, the conversation can show tool calls, results, and tracked file changes. **Stop** interrupts the active reply. Review the project before assuming that already committed edits were undone.

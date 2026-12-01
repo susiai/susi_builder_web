@@ -9,6 +9,8 @@
 3. The first browser model request may wait for a model download. The header shows the selected model and the backend that actually runs. Choose **Stop** to interrupt a reply. Prompts sent during a reply can wait in **Queued prompts**. Use **Resume queue** if the queue pauses.
 4. Use **Edit and retry prompt** beside a message to rework an earlier turn. Retrying replaces that turn’s reply and removes the later turns in the same chat. Export a copy first if you want to keep those messages.
 
+When an API model returns reasoning text, such as a thinking-capable model in Ollama, expand **Model reasoning** above the reply to read it as it arrives. Completed reasoning is saved with the reply in the chat history and JSON export. Follow-up prompts, copied replies, and Markdown exports use the answer text separately.
+
 ## Search, rename, and export a chat
 
 Use **Search chats** in the Timeline or press Ctrl+K or Command+K. Search checks titles, questions, and answers. All typed words must occur in the same chat, in any order. **Find in chat** searches inside the selected conversation and jumps between matching turns.

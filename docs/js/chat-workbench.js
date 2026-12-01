@@ -988,6 +988,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		const reply = document.createElement("div");
 		reply.className = "chat-reply";
 		const replies = document.createElement("div");
+		const reasoning = renderer.reasoning(reply, ConversationStore.reasoningText(turn));
 		const note = document.createElement("p");
 		note.className = "chat-note";
 		note.setAttribute("role", "status");
@@ -1037,7 +1038,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		assistant.append(avatar, reply);
 		article.append(user, assistant);
 		chatLog.appendChild(article);
-		const view = { article, replies, note, retry, prompt, speech, copyReply, review };
+		const view = { article, replies, reasoning, note, retry, prompt, speech, copyReply, review };
 		retry.addEventListener("click", () => {
 			if (retry.disabled || !canSendPrompt()) return;
 			retryTarget = { turn, view };
@@ -1057,7 +1058,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	}
 
 	function showReadyStatus() {
-		setStatus(!activeProject ? chooseItem : modelReady ? "Ready" : "");
+		const toolFree = timeline && llmClient.requiresToolFreeChat(currentConfig);
+		setStatus(!activeProject ? chooseItem : modelReady ? (toolFree ? "Ready · GPT-6.2 Sol chat without function tools" : "Ready") : "");
 	}
 
 	function showProjects(open, remember = false) {
@@ -1528,6 +1530,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			updateSearch();
 			followLatest();
 		});
+		view.reasoning.replace(ConversationStore.reasoningText(turn));
 
 		let completed = false;
 		try {
@@ -1568,8 +1571,10 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					jumpToLatest();
 				},
 				onRound() {
+					const effort = selectedModel.options.apiReasoning?.effort;
+					const thinking = effort === undefined ? config.thinking !== false : effort !== "none";
 					view.note.textContent = selectedModel.canPrepareOnDemand ? "Loading reply…" :
-						config.thinking === false ? "Waiting for reply…" : "Thinking…";
+						thinking ? "Thinking…" : "Waiting for reply…";
 					setStatus("Generating…"); followLatest();
 					if (timeline) return session.persist();
 				},
@@ -1577,9 +1582,18 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					view.note.textContent = "";
 					reply.update(draft);
 				},
-				onRestart: reply.restart,
+				onReasoning(token) {
+					view.reasoning.append(token);
+					followLatest();
+				},
+				onRestart() {
+					view.reasoning.replace(ConversationStore.reasoningText(turn));
+					reply.restart();
+				},
 				async onMessage(message, results) {
 					reply.finish(message.content || "");
+					const reasoning = ConversationStore.reasoningText(turn);
+					view.reasoning.replace(reasoning && results.length ? reasoning + "\n\n" : reasoning);
 					for (const [index, result] of results.entries()) {
 						const call = message.tool_calls[index];
 						if (["search_manual", "search_notebook"].includes(call.function.name)) {

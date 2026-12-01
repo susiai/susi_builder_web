@@ -6,7 +6,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 
-function fixture({ titleResponse, browserBackend } = {}) {
+function fixture({ titleResponse, browserBackend, completeChat } = {}) {
 	const files = new Map(), requests = [];
 	const vfs = {
 		async mkdir(directory) { assert.equal(directory, "/Chat/"); },
@@ -31,8 +31,9 @@ function fixture({ titleResponse, browserBackend } = {}) {
 			if (url === "https://model.invalid/v1/models") {
 				return Response.json({ data: [{ id: "example" }, { id: "other-model" }] });
 			}
-			assert.equal(url, "https://model.invalid/v1/chat/completions");
 			requests.push(JSON.parse(request.body));
+			if (completeChat) return completeChat(url, requests.at(-1));
+			assert.equal(url, "https://model.invalid/v1/chat/completions");
 			if (titleResponse && !requests.at(-1).stream) {
 				const content = await titleResponse(requests.at(-1));
 				return Response.json({ choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }] });
@@ -495,4 +496,75 @@ test("retrying an edited prompt sends explicit object schemas for every Chat too
 		assert.equal(fn.parameters.type, "object", fn.name);
 		assert.equal(Object.prototype.toString.call(fn.parameters.properties), "[object Object]", fn.name);
 	}
+});
+
+test("OpenAI GPT-6.2 Sol chats with reasoning on Chat Completions when tool settings and history are present", async () => {
+	const { files, timeline, requests, session, env } = fixture({
+		completeChat(url, payload) {
+			assert.equal(url, "https://api.openai.com/v1/chat/completions");
+			assert.equal(payload.tools, undefined);
+			assert.equal(payload.tool_choice, undefined);
+			if (payload.reasoning_effort === "none") {
+				return Response.json({ error: { message: "Unsupported value: 'reasoning_effort' does not support 'none' with this model. Supported values are: 'low', 'high'." } }, { status: 400 });
+			}
+			assert.equal(payload.reasoning_effort, "low");
+			return Response.json({ choices: [{ message: { role: "assistant", content: "Reply." }, finish_reason: "stop" }] });
+		}
+	});
+	const key = await timeline.create();
+	files.set("/Chat/" + key + ".json", JSON.stringify([
+		{ role: "user", content: "Calculate 2 + 2." },
+		{ role: "assistant", content: "", tool_calls: [{ id: "calc", type: "function", function: { name: "calculator", arguments: "{}" } }] },
+		{ role: "tool", tool_call_id: "calc", content: "4" },
+		{ role: "assistant", content: "Four." }
+	]));
+	const configStore = vm.runInContext("llmClient.createConfigStore(vfs)", env);
+	const target = { chatProvider: "api", apihost: "https://api.openai.com", model: "gpt-6.2-sol" };
+	const settings = env.llmClient.reasoningSetting(target, "none");
+	const config = await configStore.write({ ...target, ...settings, toolAvailability: { chat: { calculator: true } } });
+	const chat = session();
+	await chat.open(key);
+	const turn = chat.addTurn({ prompt: "Explain the previous answer." });
+	assert.equal(await chat.reply(turn, { config, prepare() {} }), true, turn.note);
+	assert.deepEqual(requests.map(payload => payload.reasoning_effort), ["none", "low"]);
+	assert.deepEqual(requests[1].messages.map(({ role }) => role), ["system", "user", "assistant", "user"]);
+	assert.equal(requests[1].messages[2].content, "Four.");
+	assert.ok(JSON.parse(files.get("/Chat/" + key + ".json")).some(message => message.role === "tool"));
+	assert.equal(env.llmClient.modelReasoning(await configStore.read()), "low");
+});
+
+test("Ollama reasoning streams separately and is saved for display without entering the next prompt", async () => {
+	const { timeline, requests, session, env } = fixture({
+		completeChat(url, payload) {
+			assert.equal(url, "http://localhost:11434/v1/chat/completions");
+			assert.equal(payload.reasoning_effort, "low");
+			const chunks = [
+				{ delta: { reasoning: "First, " } },
+				{ delta: { reasoning: "check the inputs." } },
+				{ delta: { content: "Result." }, finish_reason: "stop" }
+			];
+			const stream = chunks.map(chunk => "data: " + JSON.stringify({ choices: [chunk] }) + "\n\n").join("");
+			return new Response(stream + "data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
+		}
+	});
+	const key = await timeline.create();
+	const chat = session();
+	await chat.open(key);
+	const config = { chatProvider: "api", apihost: "http://localhost:11434", model: "local-model", thinking: true };
+	const reasoning = [], answer = [];
+	const turn = chat.addTurn({ prompt: "Check the inputs." });
+	assert.equal(await chat.reply(turn, { config, prepare() {} }, {
+		onReasoning: chunk => reasoning.push(chunk), onToken: draft => answer.push(draft)
+	}), true, turn.note);
+	assert.deepEqual(reasoning, ["First, ", "check the inputs."]);
+	assert.deepEqual(answer, ["Result."]);
+	const reopened = session();
+	await reopened.open(key);
+	const store = env.ConversationStore;
+	assert.equal(store.reasoningText(reopened.turns[0]), "First, check the inputs.");
+	assert.equal(store.replyMarkdown(reopened.turns[0]), "Result.");
+	const followUp = reopened.addTurn({ prompt: "Continue." });
+	assert.equal(await reopened.reply(followUp, { config, prepare() {} }), true, followUp.note);
+	assert.ok(requests.at(-1).messages.some(message => message.content === "Result."));
+	assert.ok(requests.at(-1).messages.every(message => !Object.hasOwn(message, "reasoningText")));
 });

@@ -62,7 +62,7 @@
 								<li>Install the <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama desktop app</a> or use another OpenAI-compatible local engine. Pick a model that supports <em>tool calls</em> so Chat can read and edit project files.</li>
 								<li>Allow browser connections in your engine. See the <a id="open-ollama-guide" href="#ollama-setup">Ollama setup instructions</a> for installation and download commands.</li>
 								<li>Choose <b>API endpoint</b> and select your inference engine. Ollama uses <code>http://localhost</code> on port <code>11434</code> by default.</li>
-								<li>When the model list loads, select your default for Chat. Choose <b>Run test</b> to check that it replies.</li>
+								<li><b>Available models</b> refreshes as you change the engine, host, port, or API key. Select your default for Chat and choose <b>Run test</b> to check that it replies.</li>
 							</ol>
 						</div>
 						<form id="llm-config-form">
@@ -103,6 +103,8 @@
 											<option value="llama-cpp">llama.cpp</option>
 											<option value="vllm">vLLM</option>
 											<option value="jan">Jan</option>
+											<option value="openai">OpenAI</option>
+											<option value="openrouter">OpenRouter</option>
 											<option value="openai-compatible">OpenAI-compatible</option>
 										</select>
 										<div class="info-panel" id="ollama-engine-guide" popover="hint" role="region" aria-labelledby="ollama-engine-title">
@@ -130,6 +132,17 @@
 											<p>Install Jan Desktop and start its Local API Server on port <code>1337</code>.</p>
 											<a href="#jan-setup" data-engine-setup-link>Desktop and Docker setup</a>
 										</div>
+										<div class="info-panel" id="openai-engine-guide" popover="hint" role="region" aria-labelledby="openai-engine-title">
+											<strong id="openai-engine-title">OpenAI</strong>
+											<p>Use your OpenAI API account to chat directly with OpenAI. Enter a key and choose a model that supports Chat Completions. Available reasoning levels depend on the model.</p>
+											<p>GPT-6.2 Sol can answer in Chat with reasoning enabled. Choose a model that supports function calling through Chat Completions for Library searches, document attachments, or agent tools.</p>
+											<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Manage OpenAI API keys</a>
+										</div>
+										<div class="info-panel" id="openrouter-engine-guide" popover="hint" role="region" aria-labelledby="openrouter-engine-title">
+											<strong id="openrouter-engine-title">OpenRouter</strong>
+											<p>Use one OpenRouter key to chat with models from different providers. Select a model or paste its full ID, including the provider prefix.</p>
+											<a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Manage OpenRouter API keys</a>
+										</div>
 										<div class="info-panel" id="openai-compatible-engine-guide" popover="hint" role="region" aria-labelledby="compatible-engine-title">
 											<strong id="compatible-engine-title">OpenAI-compatible</strong>
 											<p>Enter the server address, its port if needed, and the API key it expects. For a Docker deployment, use the port published by the container.</p>
@@ -144,22 +157,35 @@
 												<input id="api-port" type="number" min="1" max="65535" step="1" placeholder="Default" />
 											</div>
 										</div>
-										<label for="api-key">API key (optional)</label>
+										<label for="api-key">API key <span id="api-key-optional">(optional)</span></label>
 										<div class="model-key-entry">
 											<input id="api-key" type="password" autocomplete="off" spellcheck="false"
 												aria-describedby="api-key-help" />
 											<button id="api-key-clear" type="button" title="Forget this endpoint's key">Forget key</button>
 										</div>
-										<p id="api-key-help">Your prompts and any attached content used by the model go to this endpoint. Saved keys stay in this tab. Use HTTPS for remote providers.</p>
+										<p id="api-key-help">This tab remembers each endpoint’s key as you enter it and fills it in when you switch back. Use <b>Forget key</b> to remove it. Your prompts and attachments go to the selected endpoint.</p>
 									</fieldset>
 									<div class="model-fields">
 										<div>
 											<label for="request-timeout">Idle timeout (seconds)</label>
 											<input id="request-timeout" type="number" min="10" max="600" step="1" required value="120" disabled />
 										</div>
-										<label id="thinking-option" for="thinking">
-											<input id="thinking" name="thinking" type="checkbox" checked disabled /> Allow thinking
-										</label>
+										<div>
+											<label id="thinking-option" for="thinking">
+												<input id="thinking" name="thinking" type="checkbox" checked disabled /> Allow thinking
+											</label>
+											<div id="reasoning-effort-field" hidden>
+												<label for="reasoning-effort">Reasoning effort</label>
+												<select id="reasoning-effort" disabled>
+													<option value="minimal">Minimal</option>
+													<option value="low" selected>Low</option>
+													<option value="medium">Medium</option>
+													<option value="high">High</option>
+													<option value="xhigh">Extra high</option>
+													<option value="max">Maximum</option>
+												</select>
+											</div>
+										</div>
 									</div>
 								</div>
 								<div id="model-panels">
@@ -283,6 +309,23 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 											<input id="model-id" autocomplete="off" spellcheck="false" placeholder="Choose or enter a model ID" />
 										</div>
 										<p>Choose a model from the list to make it the default in Chat.</p>
+										<div id="api-catalog-controls" hidden>
+											<div class="model-fields">
+												<div>
+													<label for="model-search">Search models</label>
+													<input id="model-search" type="search" placeholder="Name, ID, or provider" autocomplete="off" aria-controls="model-choices" />
+												</div>
+												<div>
+													<label for="model-sort">Sort by</label>
+													<select id="model-sort" aria-controls="model-choices">
+														<option value="newest">Newest first</option>
+														<option value="oldest">Oldest first</option>
+														<option value="id">Model ID (A–Z)</option>
+													</select>
+												</div>
+											</div>
+											<small id="model-match-count" role="status"></small>
+										</div>
 										<div id="model-choices" hidden></div>
 										<div id="models-local-progress" class="model-loading" hidden>
 											<progress aria-label="Browser model preparation"></progress>

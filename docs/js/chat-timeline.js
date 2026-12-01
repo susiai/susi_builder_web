@@ -276,7 +276,7 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 		},
 		readPreferences: () => pageSettings.read("chatTimeline"),
 		savePreferences: changes => pageSettings.save("chatTimeline", changes),
-		async runReply({ turn, turns, signal, onRound, onToken, onRestart, onMessage }, context) {
+		async runReply({ turn, turns, signal, onRound, onToken, onReasoning, onRestart, onMessage }, context) {
 			const { config, prepare, onToolStart, onStatus, onProgress } = context;
 			// The browser backend owns one inference worker. API requests can overlap freely.
 			if (config.chatProvider === "browser" && browserTitle) {
@@ -292,15 +292,20 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 			const prompts = systemPromptSettings.resolve(saved);
 			const profile = agentProfiles(saved).chat;
 			const settings = agentSettings(saved);
-			const enabledTools = agentEnabledTools(profile, settings);
+			const toolFree = llmClient.requiresToolFreeChat(config);
 			const attachments = turn.attachments?.filter(file => !file.imageUrl);
+			if (toolFree && attachments?.length) {
+				throw new Error("Choose a model with function tools to read document attachments. GPT-6.2 Sol can read images in Chat Completions.");
+			}
+			const enabledTools = toolFree ? new Set() : agentEnabledTools(profile, settings);
 			const registry = new WorkstationToolRegistry({ profile, enabledTools, attachments, libraryVfs: vfs, libraryPage: services.libraryPage });
 			turns[0].systemMessage ??= { role: "system", content: [prompts.chat, profile.instructions].filter(Boolean).join("\n\n") };
 			await seedChatAttachments(attachments, enabledTools, registry, signal, onMessage);
+			const messages = chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) });
 			await runAgent({ client: await clientFor(config), config, registry,
-				messages: chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) }),
-				tools: registry.listTools(settings.toolDescriptions),
-				maxToolCalls: settings.maxToolCalls, signal, onRound, onToken, onRestart, onMessage, onToolStart, onStatus, onProgress });
+				messages: toolFree ? llmClient.withoutFunctionCalls(messages) : messages,
+				tools: toolFree ? [] : registry.listTools(settings.toolDescriptions),
+				maxToolCalls: settings.maxToolCalls, signal, onRound, onToken, onReasoning, onRestart, onMessage, onToolStart, onStatus, onProgress });
 		}
 	});
 }

@@ -41,6 +41,7 @@ globalThis.ConversationStore = (() => {
 	function validMessage(item) {
 		if (item?.role === "assistant") {
 			return (item.content == null || typeof item.content === "string") &&
+				(item.reasoningText === undefined || typeof item.reasoningText === "string") &&
 				(item.tool_calls == null || (Array.isArray(item.tool_calls) && item.tool_calls.every(call =>
 					typeof call?.id === "string" && typeof call.function?.name === "string" && typeof call.function.arguments === "string")));
 		}
@@ -167,6 +168,11 @@ globalThis.ConversationStore = (() => {
 
 		static replyMarkdown(turn) {
 			return replyParts(turn).join("\n\n");
+		}
+
+		static reasoningText(turn) {
+			return turn.messages.filter(message => message.role === "assistant" && message.reasoningText)
+				.map(message => message.reasoningText).join("\n\n");
 		}
 
 		static exportMarkdown(project, turns) {

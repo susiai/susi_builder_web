@@ -21,7 +21,7 @@ async function runAgent(options) {
 }
 
 async function runAgentLoop({ client, registry = client, config, messages, tools = registry.listTools(),
-	refreshTools, maxToolCalls, allowEmptyReply = false, signal, context, onRound, onToken, onStatus, onProgress, onRestart, onMessage, onToolStart, onToolResult }) {
+	refreshTools, maxToolCalls, allowEmptyReply = false, signal, context, onRound, onToken, onReasoning, onStatus, onProgress, onRestart, onMessage, onToolStart, onToolResult }) {
 	validateAgentMaxToolCalls(maxToolCalls);
 	const conversation = [...messages];
 	const permitted = new Set(tools.map(tool => tool.function.name));
@@ -31,7 +31,7 @@ async function runAgentLoop({ client, registry = client, config, messages, tools
 	while (true) {
 		signal.throwIfAborted();
 		// Vision endpoints accept images on user messages. Keep the frame in this request only.
-		const contextMessages = frames.length ? [...conversation, { role: "user", content: frames }] : conversation;
+		const contextMessages = llmClient.withoutDisplayMetadata(frames.length ? [...conversation, { role: "user", content: frames }] : conversation);
 		frames = [];
 		if (JSON.stringify(contextMessages).length > 2 * 1024 * 1024) throw new Error("The conversation exceeds the 2-million-character context limit. Export it and start a focused new chat.");
 		await onRound?.();
@@ -40,7 +40,7 @@ async function runAgentLoop({ client, registry = client, config, messages, tools
 		const allowed = new Set(roundTools.map(tool => tool.function.name));
 		signal.throwIfAborted();
 		const { message, finishReason } = await client.streamChat({
-			...inference, tools: roundTools, messages: contextMessages, signal, onToken, onStatus, onProgress, onRestart
+			...inference, tools: roundTools, messages: contextMessages, signal, onToken, onReasoning, onStatus, onProgress, onRestart
 		});
 		signal.throwIfAborted();
 		if (!message.tool_calls?.length) {

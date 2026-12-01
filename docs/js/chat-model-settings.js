@@ -6,7 +6,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		if (element.textContent !== message) element.textContent = message;
 		element.toggleAttribute("data-error", error);
 	}
-	const { defaultOllamaPort, apiEnginePorts } = llmClient;
+	const { defaultOllamaPort, apiEnginePorts, hostedApiEndpoints } = llmClient;
 	const form = get("llm-config-form");
 	const method = form.elements["chat-provider"];
 	const providerOptions = get("chat-provider-options").querySelectorAll('input[type="radio"]');
@@ -16,8 +16,11 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	const host = get("apihost"), key = get("api-key"), modelID = get("model-id");
 	const forgetKey = get("api-key-clear");
 	const timeout = get("request-timeout"), thinking = get("thinking");
+	const effortField = get("reasoning-effort-field"), effort = get("reasoning-effort");
 	const choices = get("model-choices"), modelStatus = get("model-status"), refresh = get("refresh-models");
 	const modelList = get("model-list");
+	const catalogControls = get("api-catalog-controls"), search = get("model-search"), sort = get("model-sort");
+	const matchCount = get("model-match-count");
 	const ollamaControls = get("ollama-model-controls"), ollamaStatus = get("ollama-model-status");
 	const pullInput = get("ollama-pull-model"), pullSubmit = get("ollama-pull-submit");
 	const pullProgress = get("ollama-pull-progress"), pullCancel = get("ollama-pull-cancel");
@@ -70,10 +73,20 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		{ name: "chatLocalWebGL2", title: "Second · WebGL2", models: llmLocal.models.filter(model => model.device === "webgl2") },
 		{ name: "chatLocalFallback", title: "Third · WASM", models: llmLocal.models.filter(model => model.device === "wasm") }
 	];
-	let config, operation, modelRequest, modelTimer, localCheck, localStatus;
+	let config, operation, modelRequest, localCheck, localStatus;
 	let localSelection, apiCatalog = { models: [] };
 	let activeEngine = engine.value;
 	const apiDrafts = new Map();
+	let pendingKeyWrite = Promise.resolve();
+
+	function storeKey(endpoint, value) {
+		// Preview apps may write through an asynchronous bridge. Preserve edit order.
+		const write = pendingKeyWrite.then(async () => {
+			if (await writeKey(endpoint, value) === false) throw new Error("This browser could not update the saved API key.");
+		});
+		pendingKeyWrite = write.catch(() => {});
+		return write;
+	}
 
 	function explicitPort(address, value) {
 		// URL.port drops explicit ports that match the protocol default.
@@ -109,14 +122,31 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	}
 
 	function switchEngine() {
-		apiDrafts.set(activeEngine, { host: host.value, port: port.value, key: key.value, model: modelID.value });
+		apiDrafts.set(activeEngine, { host: host.value, port: port.value, model: modelID.value });
 		activeEngine = engine.value;
+		search.value = "";
+		sort.value = "newest";
 		const draft = apiDrafts.get(activeEngine);
 		const presetPort = apiEnginePorts[activeEngine];
-		host.value = draft?.host ?? (presetPort ? "http://localhost" : "");
+		const endpoint = hostedApiEndpoints[activeEngine];
+		host.value = endpoint ?? draft?.host ?? (presetPort ? "http://localhost" : "");
 		port.value = draft?.port ?? presetPort ?? "";
-		key.value = draft?.key ?? "";
+		key.value = "";
 		modelID.value = draft?.model ?? "";
+		loadReasoning();
+		loadSelectedApiModels();
+	}
+
+	function loadReasoning() {
+		let saved;
+		if (!isBrowser() && host.value.trim() && modelID.value.trim()) {
+			try {
+				const target = llmClient.normalizeConfig({ ...config, apihost: endpointAddress(), model: modelID.value.trim() });
+				saved = llmClient.modelReasoning(target);
+			} catch { /* The endpoint is still being edited. */ }
+		}
+		thinking.checked = saved === undefined ? config.thinking ?? true : saved !== "none";
+		effort.value = thinking.checked && saved ? saved : "low";
 	}
 
 	function matchesSavedPair(selection, saved = config) {
@@ -128,12 +158,17 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		const changes = {
 			chatProvider: method.value,
 			...(!modelOnly && {
-				thinking: thinking.checked,
+				...(isBrowser() && { thinking: thinking.checked }),
 				requestTimeoutMs: timeout.valueAsNumber * 1000
 			}),
 			...(isBrowser() ? localSelection : { chatApiEngine: engine.value, apihost: endpointAddress(), model: modelID.value.trim() })
 		};
 		const settings = llmClient.normalizeConfig({ ...config, ...changes });
+		if (!isBrowser() && settings.model) {
+			const reasoning = llmClient.reasoningSetting(settings, thinking.checked ? effort.value : "none");
+			Object.assign(changes, reasoning);
+			settings.apiReasoningByModel = { ...settings.apiReasoningByModel, ...reasoning.apiReasoningByModel };
+		}
 		const apiKey = isBrowser() ? undefined : llmClient.validateApiKey(settings.apihost, key.value.trim());
 		return { changes, settings, apiKey };
 	}
@@ -155,10 +190,17 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			engineInfo.setAttribute("aria-label", `About ${engine.selectedOptions[0].textContent}`);
 		}
 		const presetPort = apiEnginePorts[engine.value];
+		const hosted = Boolean(hostedApiEndpoints[engine.value]);
+		host.readOnly = port.readOnly = hosted;
+		key.required = modelID.required = hosted && !local;
+		get("api-key-optional").hidden = hosted;
 		host.placeholder = presetPort ? "http://localhost" : "https://server.example";
 		port.placeholder = presetPort || "Default";
 		for (const radio of providerOptions) radio.disabled = locked;
-		timeout.disabled = thinking.disabled = locked;
+		timeout.disabled = locked;
+		thinking.disabled = locked;
+		effortField.hidden = local || !thinking.checked;
+		effort.disabled = locked || effortField.hidden;
 		apiFields.hidden = refresh.hidden = local;
 		if (!local && !browserModelInfo.hidden) get("browser-model-guide").hidePopover?.();
 		browserModelInfo.hidden = !local;
@@ -171,7 +213,9 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		pullSubmit.disabled = pullInput.disabled || !pullInput.value.trim();
 		pullProgress.hidden = operation?.kind !== "ollama-pull";
 		choices.inert = locked;
-		save.disabled = locked || (!local && !hasHost);
+		catalogControls.hidden = local || !apiCatalog.models.length;
+		search.disabled = sort.disabled = locked;
+		save.disabled = locked || (!local && (!hasHost || (hosted && !key.value.trim())));
 		testRun.disabled = save.disabled || (!local && !modelID.value.trim());
 		testPrompt.readOnly = Boolean(operation);
 		testCancel.hidden = operation?.kind !== "test";
@@ -188,8 +232,17 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		}
 	}
 
+	function visibleApiModels() {
+		const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+		const matches = apiCatalog.models.filter(model => terms.every(term => model.searchText.includes(term)));
+		if (sort.value === "oldest") matches.sort((a, b) => (a.sortTime ?? Infinity) - (b.sortTime ?? Infinity));
+		if (sort.value === "id") matches.sort((a, b) => a.id.localeCompare(b.id));
+		notice(matchCount, terms.length ? (matches.length ? `${matches.length} of ${apiCatalog.models.length} models` : "No matching models.") : "");
+		return matches;
+	}
+
 	function renderChoices() {
-		const groups = isBrowser() ? browserGroups : [{ name: "model", models: apiCatalog.models }];
+		const groups = isBrowser() ? browserGroups : [{ name: "model", models: visibleApiModels() }];
 		const canDelete = isOllamaEndpoint();
 		choices.replaceChildren();
 		choices.hidden = groups.every(group => !group.models.length);
@@ -264,7 +317,6 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	}
 
 	function cancelApiList() {
-		clearTimeout(modelTimer);
 		modelRequest?.abort();
 		modelRequest = undefined;
 	}
@@ -282,19 +334,30 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		return { baseUrl: settings.apihost, apiKey: key.value.trim(), signal, timeoutMs: settings.requestTimeoutMs };
 	}
 
-	async function loadApiModels() {
+	async function loadApiModels({ restoreKey = false } = {}) {
 		cancelApiList();
 		if (demo || isBrowser()) return;
 		if (!host.value.trim()) {
 			showApiList([], "Enter an API host to find available models.");
 			return;
 		}
+		const hosted = Boolean(hostedApiEndpoints[engine.value]);
 		const request = modelRequest = new AbortController();
-		apiCatalog = { models: [], message: "Checking endpoint…", error: false };
-		renderChoices();
-		render();
+		showApiList([], "Checking endpoint…");
 		try {
-			const response = await client.listModels(apiRequestOptions(request.signal));
+			const options = apiRequestOptions(request.signal);
+			if (restoreKey) {
+				await pendingKeyWrite;
+				const savedKey = await readKey?.(options.baseUrl);
+				if (request.signal.aborted) return;
+				key.value = options.apiKey = savedKey || "";
+				render();
+			}
+			if (hosted && !options.apiKey) {
+				showApiList([], "Enter your " + engine.selectedOptions[0].textContent + " API key to load models.");
+				return;
+			}
+			const response = await client.listModels(options);
 			if (request.signal.aborted) return;
 			const items = response?.data ?? response?.models ?? response;
 			if (!Array.isArray(items)) throw new Error("The endpoint did not return a model list.");
@@ -305,18 +368,26 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 				const created = model.created ?? model.created_at;
 				const date = new Date(typeof created === "number" && created <= 1000000000000 ? created * 1000 : created ?? NaN);
 				const hasDate = Number.isFinite(date.getTime());
-				const detail = [model.owned_by || model.owner, hasDate ? date.toLocaleString() : ""]
+				const label = typeof model.name === "string" && model.name !== id ? model.name : "";
+				const owner = model.owned_by || model.owner;
+				const detail = [label && id, owner, hasDate ? date.toLocaleString() : ""]
 					.filter(Boolean).join(" · ");
-				// Keep undated models above dated ones so the oldest dated model is last.
-				models.set(id, { id, detail, sortTime: hasDate ? date.getTime() : Number.MAX_SAFE_INTEGER });
+				const searchText = [id, label, owner].filter(Boolean).join(" ").toLowerCase();
+				models.set(id, { id, label, detail, searchText, sortTime: hasDate ? date.getTime() : null });
 			}
-			const sortedModels = [...models.values()].sort((a, b) => b.sortTime - a.sortTime);
-			if (!modelID.value.trim() && sortedModels.length) modelID.value = sortedModels.at(-1).id;
+			// Local lists keep undated entries above dated ones and suggest the oldest installed model.
+			const undated = hosted ? -Infinity : Infinity;
+			const sortedModels = [...models.values()].sort((a, b) => (b.sortTime ?? undated) - (a.sortTime ?? undated));
+			if (!modelID.value.trim() && sortedModels.length) {
+				if (engine.value === "openrouter") modelID.value = sortedModels[0].id;
+				else if (!hosted) modelID.value = sortedModels.at(-1).id;
+				if (modelID.value) loadReasoning();
+			}
 			const emptyMessage = isOllamaEndpoint()
 				? "Connected. Download a model to add it to the list."
 				: "Connected. No models reported. Enter a model ID to test.";
 			showApiList(sortedModels, models.size ?
-				`${models.size} model${models.size === 1 ? "" : "s"} available.` :
+				`${models.size} model${models.size === 1 ? "" : "s"} available.` + (hosted ? " Choose a model that supports Chat Completions." : "") :
 				emptyMessage, { connected: true });
 		} catch (error) {
 			if (request.signal.aborted) return;
@@ -329,7 +400,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	function loadSelectedApiModels() {
 		const ollama = isOllamaEndpoint();
 		if (ollama) ollamaSetup.open = false;
-		void loadApiModels();
+		void loadApiModels({ restoreKey: true });
 		if (ollama && modelStatus.getBoundingClientRect().bottom > window.innerHeight) {
 			modelList.scrollIntoView?.({ block: "start" });
 		}
@@ -396,7 +467,10 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		if (isBrowser()) {
 			localSelection[input.name] = input.value;
 			stopLocalModel();
-		} else modelID.value = input.value;
+		} else if (modelID.value.trim() !== input.value) {
+			modelID.value = input.value;
+			loadReasoning();
+		}
 		void saveSettings({ modelOnly: true, focus: input });
 	}
 
@@ -413,8 +487,16 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		if (target.value === draft) chooseModel(target);
 	});
 
+	search.addEventListener("keydown", event => {
+		if (event.key === "Enter") event.preventDefault();
+	});
 	form.addEventListener("input", event => {
 		const input = event.target;
+		if (input === search || input === sort) {
+			renderChoices();
+			choices.scrollTop = 0;
+			return;
+		}
 		if (input === pullInput) {
 			render();
 			return;
@@ -424,6 +506,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		if (input.name === "chat-provider") {
 			showOllamaGuide = false;
 			notice(ollamaStatus, "");
+			loadReasoning();
 			if (isBrowser()) {
 				cancelApiList();
 				renderChoices();
@@ -436,14 +519,21 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			showOllamaGuide = false;
 			notice(ollamaStatus, "");
 			switchEngine();
-			loadSelectedApiModels();
 		} else if (input === host || input === port || input === key) {
 			notice(ollamaStatus, "");
-			if (input !== key) key.value = modelID.value = "";
-			cancelApiList();
-			showApiList([], host.value.trim() ? "Checking endpoint…" : "Enter an API host to find available models.");
-			modelTimer = setTimeout(loadApiModels, 300);
+			if (input === key) {
+				try {
+					const endpoint = llmClient.normalizeConfig({ apihost: endpointAddress() }).apihost;
+					const value = llmClient.validateApiKey(endpoint, key.value.trim());
+					void storeKey(endpoint, value).catch(error => notice(saveStatus, error.message, true));
+				} catch (error) { notice(saveStatus, error.message, true); }
+			} else {
+				key.value = modelID.value = "";
+				loadReasoning();
+			}
+			void loadApiModels({ restoreKey: input !== key });
 		} else if (input === modelID) {
+			loadReasoning();
 			for (const radio of choices.querySelectorAll("input")) radio.checked = radio.value === modelID.value.trim();
 		} else if (choices.contains(input) && input.checked) {
 			chooseModel(input);
@@ -458,19 +548,18 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		// A pasted address may already include a port. Show it in the Port field.
 		const value = host.value.trim();
 		if (URL.canParse(value) && explicitPort(new URL(value), value)) setEndpointFields(value);
-		void loadApiModels();
 	});
-	port.addEventListener("change", loadApiModels);
 
 	forgetKey.addEventListener("click", async () => {
 		try {
-			if (await writeKey(llmClient.normalizeConfig({ apihost: endpointAddress() }).apihost, "") === false) {
-				throw new Error("This browser could not remove the session key.");
-			}
+			const endpoint = llmClient.normalizeConfig({ apihost: endpointAddress() }).apihost;
 			key.value = "";
 			clearTest();
-			notice(saveStatus, "Session key removed.");
 			void loadApiModels();
+			await storeKey(endpoint, "");
+			if (!key.value && !isBrowser() && host.value && apiRequestOptions().baseUrl === endpoint) {
+				notice(saveStatus, "Session key removed.");
+			}
 		} catch (error) { notice(saveStatus, error.message, true); }
 	});
 	refresh.addEventListener("click", loadApiModels);
@@ -491,7 +580,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 				setEndpointFields(config.apihost);
 				modelID.value = config.model;
 				try {
-					if (await writeKey(config.apihost, apiKey) === false) throw new Error();
+					await storeKey(config.apihost, apiKey);
 				}
 				catch { notice(saveStatus, "Settings saved. This browser could not store the session key.", true); return; }
 			}
@@ -531,8 +620,9 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			const { settings, apiKey } = readDraft();
 			const { chatLocalPrimary, chatLocalWebGL2, chatLocalFallback } = settings;
 			if (local) llmLocal.requestPrimaryRetry(chatLocalPrimary, chatLocalFallback, { webgl2Model: chatLocalWebGL2 });
+			const inference = llmClient.requestOptions({ ...config, ...settings });
 			const { model, message, finishReason } = await client.streamChat({
-				...llmClient.requestOptions(settings), apiKey,
+				...inference, apiKey,
 				maxTokens: 512,
 				messages: [{ role: "user", content: text }],
 				signal: controller.signal,
@@ -549,6 +639,11 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 					replyText.appendData(token);
 				}
 			});
+			if (!local && !thinking.checked && inference.apiReasoning?.effort !== "none") {
+				config = await readConfig();
+				loadReasoning();
+				if (thinking.checked) notice(saveStatus, "The endpoint requires thinking. Its reasoning effort was saved for this model.");
+			}
 			if (!message.content.trim()) throw new Error("The model returned no text.");
 			replyText.data = message.content;
 			testReply.hidden = false;
@@ -600,13 +695,13 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		key.value = demo ? "" : (await readKey?.(saved.apihost)) || "";
 		modelID.value = saved.model;
 		timeout.value = (saved.requestTimeoutMs ?? 120000) / 1000;
-		thinking.checked = saved.thinking ?? true;
 		method.value = saved.chatProvider ?? "api";
 		localSelection = llmLocal.localConfig(saved);
 		for (const { name, models } of browserGroups) {
 			if (!models.some(model => model.id === localSelection[name])) localSelection[name] = llmLocal.defaultConfig[name];
 		}
 		config = saved;
+		loadReasoning();
 		notice(saveStatus, demo ? "Create an app to save settings and connect to a model." : "");
 		if (demo) {
 			renderChoices();

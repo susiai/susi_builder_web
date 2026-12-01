@@ -81,6 +81,13 @@ const notebookEntry = (() => {
 		try {
 			await loadBuilderScripts("llm-client.js", "llm.js", "chat-services.js", "workspace-config-store.js");
 			if (options.provider === "browser") await loadBuilderBrowserModel();
+			else {
+				// Reattach the workspace writer after crossing pages with a JSON ticket.
+				const config = await readLLMConfig();
+				const inference = llmClient.requestOptions({ ...config, chatProvider: "api", apihost: options.baseUrl, model: options.model });
+				options.thinking = inference.thinking;
+				options.apiReasoning = inference.apiReasoning;
+			}
 			const client = llmClient.create({ readApiKey: readLLMApiKey });
 			const { message, finishReason } = await client.streamChat({ ...options, messages, signal,
 				onStatus: text => { status.textContent = text; },

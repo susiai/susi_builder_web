@@ -81,6 +81,7 @@ class ChatSession {
 					turn, turns: this.#turns, signal,
 					stop: message => controller.abort(new DOMException(message, "AbortError")),
 					onRound: () => { if (acceptsUpdates()) return events.onRound?.(); },
+					onReasoning: token => { if (acceptsUpdates()) events.onReasoning?.(token); },
 					onToken: token => {
 						if (!acceptsUpdates()) return;
 						turn.draft += token;

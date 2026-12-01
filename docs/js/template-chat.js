@@ -97,6 +97,7 @@
 		const selectedModel = settings && client.selectModel(settings);
 		const inference = selectedModel?.options;
 		const usesKey = Boolean(inference && inference.provider !== 'browser');
+		const toolFree = llmClient.requiresToolFreeChat(settings);
 		const key = get('chat-api-key');
 		get('chat-auth').hidden = !usesKey;
 		if (demo) report(modelStatus, 'Template preview · sample replies');
@@ -104,7 +105,8 @@
 			const preparation = new AbortController();
 			window.addEventListener('pagehide', () => preparation.abort(), { once: true });
 			const model = await selectedModel.status({ signal: preparation.signal, prepare: false });
-			if (model.ready || model.pending) report(modelStatus, [model.label, model.fallbackReason].filter(Boolean).join(' · '));
+			if (model.ready || model.pending) report(modelStatus, [model.label, model.fallbackReason,
+				toolFree && 'Chat without function tools'].filter(Boolean).join(' · '));
 			else {
 				report(modelStatus, (model.message || 'No model active.') + ' ', true);
 				const setup = document.createElement('a');
@@ -125,7 +127,7 @@
 			container: log, status: get('chat-copy-status'), onLayoutChange: followLatest
 		});
 		const session = new ChatSession({
-			async runReply({ turn, turns, signal, onToken, onRestart, onMessage }) {
+			async runReply({ turn, turns, signal, onToken, onReasoning, onRestart, onMessage }) {
 				if (demo) {
 					await onMessage({ role: 'assistant', content: '**Sample reply.** Set a model in the new app to receive real replies.' });
 					return;
@@ -141,7 +143,7 @@
 							messages.push({ role: 'user', content: item.prompt }, ...item.messages);
 						}
 					}
-					const events = { signal, messages, onToken, onRestart,
+					const events = { signal, messages, onToken, onReasoning, onRestart,
 						onStatus: stage => report(status, stage),
 						onProgress(state) {
 							updateDownloadHelp(state);
@@ -151,16 +153,18 @@
 					};
 					const toolSettings = agentSettings(config);
 					const registry = new WorkstationToolRegistry({ enabledTools: agentEnabledTools(agentProfiles(config).chat, toolSettings, 'basic') });
-					const tools = registry.listTools(toolSettings.toolDescriptions);
+					const tools = toolFree ? [] : registry.listTools(toolSettings.toolDescriptions);
 					if (tools.length) {
 						await runAgent({ ...events, registry, tools, config: settings,
 							client: usesKey ? llmClient.create({ readApiKey: () => apiKey }) : client,
 							maxToolCalls: toolSettings.maxToolCalls, onMessage });
 						return;
 					}
-					const { message, finishReason } = await client.streamChat({ ...inference, apiKey, ...events });
+					const { message, finishReason } = await client.streamChat({ ...inference, apiKey, ...events,
+						messages: toolFree ? llmClient.withoutFunctionCalls(messages) : messages });
 					if (!message.content?.trim()) throw new Error('The model returned no text.');
-					await onMessage({ role: 'assistant', content: message.content }, [], finishReason);
+					await onMessage({ role: 'assistant', content: message.content,
+						...(message.reasoningText && { reasoningText: message.reasoningText }) }, [], finishReason);
 				} catch (error) {
 					if (usesKey && !signal.aborted && error instanceof TypeError) throw new Error('Could not reach the model endpoint. Check the URL and its CORS settings.', { cause: error });
 					throw error;
@@ -198,7 +202,9 @@
 			if (!content || session.running) return;
 			const turn = session.addTurn({ prompt: content });
 			addMessage('user', turn.prompt);
-			const reply = renderer.stream(addMessage('assistant'), followLatest);
+			const assistant = addMessage('assistant');
+			const reasoningView = renderer.reasoning(assistant);
+			const reply = renderer.stream(assistant, followLatest);
 			input.value = '';
 			try {
 				await session.reply(turn, undefined, {
@@ -209,8 +215,19 @@
 						report(status, 'Waiting for a reply…');
 					},
 					onToken: reply.update,
-					onRestart: reply.restart,
-					onMessage: message => reply.finish(message.content),
+					onReasoning(chunk) {
+						reasoningView.append(chunk);
+						followLatest();
+					},
+					onRestart() {
+						reasoningView.replace(ConversationStore.reasoningText(turn));
+						reply.restart();
+					},
+					onMessage(message, results) {
+						reply.finish(message.content);
+						const reasoning = ConversationStore.reasoningText(turn);
+						reasoningView.replace(reasoning && results.length ? reasoning + '\n\n' : reasoning);
+					},
 					onInterrupted: reply.finish
 				});
 				if (turn.state === 'complete') report(status, turn.note || 'Reply received.');

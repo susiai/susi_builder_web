@@ -96,7 +96,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		return messages;
 	}
 
-	async function runReply({ turn, turns, signal, stop, onRound, onToken, onRestart, onMessage }, context) {
+	async function runReply({ turn, turns, signal, stop, onRound, onToken, onReasoning, onRestart, onMessage }, context) {
 		const { config, project, defaultProfile, onStatus, onProgress, onToolStart, afterToolResults, prepare } = context;
 		const attempt = globalThis.questJournal?.captureAttempt();
 		const fileReview = activeReview = createChatFileReview(vfs, project);
@@ -151,7 +151,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				messages: buildContext({ config, systemPrompt, turn, turns, project, profile, hasConnectors: mcp?.tools.length, browserAvailable, enabledTools }),
 				refreshTools: mcp?.tools.length ? mcp.filterTools : undefined,
 				maxToolCalls: settings.maxToolCalls, signal, context: { id: run.id, project, profile: profile.name, fence },
-				onRound, onToken, onStatus, onProgress, onRestart,
+				onRound, onToken, onReasoning, onStatus, onProgress, onRestart,
 				async onToolStart(call) {
 					onToolStart(call);
 					await workstationStore.append(run.id, { type: "tool-request", name: call.function.name,
