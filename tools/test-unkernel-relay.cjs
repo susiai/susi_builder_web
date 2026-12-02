@@ -37,46 +37,26 @@ async function page(data = {}, url = "https://susi.ai/") {
     const window = Object.assign(new EventTarget(), { vfsReady: Promise.resolve(vfs) });
     const context = vm.createContext({ window, document: { getElementById: element }, location: new URL(url),
         URL, ArrayBuffer, DataView, TextEncoder, TextDecoder, AbortController, WebSocket: Socket, setTimeout, clearTimeout });
-    for (const name of ["workspace-config-store", "unkernel-relay", "unkernel-relay-settings"]) {
+    for (const name of ["workspace-config-store", "unkernel-relay", "unkernel-relay-probe", "unkernel-relay-settings"]) {
         await vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs/js", name + ".js"), "utf8"), context);
     }
-    return { element, sockets, vfs, config: () => data, relay: vm.runInContext("unkernelRelay", context) };
+    const activate = () => element("relay-form").onsubmit(new Event("submit", { cancelable: true }));
+    return { element, sockets, vfs, activate, config: () => data, relay: vm.runInContext("unkernelRelay", context) };
 }
 
-test("saves a custom terminal URL, reloads the form and restores the public default", async () => {
+test("activates a custom address on submit and verifies outgoing TCP and HTTP", async () => {
     const p = await page({ unrelated: 42 });
     const address = p.element("relay-address");
-    const enabled = p.element("relay-enabled");
     assert.equal(address.value, "ws://127.0.0.1:6680/");
-    assert.equal(enabled.checked, false);
-    assert.equal(await p.relay.configuredServer(p.vfs), null);
     address.value = "wss://other.example:7443/wisp/";
-    address.onchange();
-    enabled.checked = true;
-    enabled.onchange();
+    address.dispatchEvent(new Event("input"));
+    assert.equal(await p.relay.configuredServer(p.vfs), null);
+    const checking = p.activate();
     await new Promise(setImmediate);
     assert.equal(await p.relay.configuredServer(p.vfs), address.value);
     assert.equal(p.config().unrelated, 42);
-    const reopened = await page(p.config());
-    assert.equal(reopened.element("relay-address").value, address.value);
-    assert.equal(reopened.element("relay-enabled").checked, true);
-    enabled.checked = false;
-    enabled.onchange();
-    await new Promise(setImmediate);
-    assert.equal(await p.relay.configuredServer(p.vfs), null);
-    assert.equal(p.config().unkernelRelay.url, address.value);
-    address.value = "https://example.com";
-    enabled.checked = true;
-    enabled.onchange();
-    assert.equal(enabled.checked, false);
-    assert.equal(await p.relay.configuredServer(p.vfs), null);
-});
-
-test("test button verifies outgoing TCP and HTTP before enabling a relay", async () => {
-    const p = await page();
-    const checking = p.element("relay-test").onclick();
     const [socket] = p.sockets;
-    assert.equal(socket.url, "ws://127.0.0.1:6680/");
+    assert.equal(socket.url, address.value);
     socket.reply(3, 0, [8, 0, 0, 0]);
     const [connect, request] = socket.sent;
     assert.deepEqual([...connect.subarray(0, 8)], [1, 1, 0, 0, 0, 1, 80, 0]);
@@ -87,36 +67,57 @@ test("test button verifies outgoing TCP and HTTP before enabling a relay", async
     await checking;
     assert.match(p.element("relay-result").textContent, /HTTP 200/);
     assert.ok(socket.closed);
-    assert.equal(p.config().unkernelRelay, undefined);
+    const reopened = await page(p.config());
+    assert.equal(reopened.element("relay-address").value, address.value);
+    assert.equal(await reopened.relay.configuredServer(reopened.vfs), address.value);
 });
 
 test("reports a wrong protocol separately from an outbound failure and cancels stale checks", async () => {
     const p = await page();
-    const button = p.element("relay-test"), result = p.element("relay-result");
-    let checking = button.onclick();
+    const result = p.element("relay-result");
+    let checking = p.activate();
+    await new Promise(setImmediate);
     p.sockets.at(-1).reply(2, 0, []);
     await checking;
     assert.match(result.textContent, /greeting/);
-    checking = button.onclick();
+    checking = p.activate();
+    await new Promise(setImmediate);
     p.sockets.at(-1).reply(3, 0, [8, 0, 0, 0]);
     p.sockets.at(-1).reply(4, 1, [0x44]);
     await checking;
     assert.match(result.textContent, /Wisp answered/);
-    checking = button.onclick();
+    checking = p.activate();
+    await new Promise(setImmediate);
     p.element("relay-address").dispatchEvent(new Event("input"));
     await checking;
     assert.equal(result.textContent, "");
     assert.ok(p.sockets.at(-1).closed);
 });
 
-test("file page enables the standard localhost URL without running a test", async () => {
+test("activation from a file page persists even if the relay is offline", async () => {
     const p = await page({}, "file:///Builder/configuration_unkernel.html");
-    const url = "ws://127.0.0.1:6680/";
-    p.element("relay-enabled").checked = true;
-    p.element("relay-enabled").onchange();
+    const checking = p.activate();
     await new Promise(setImmediate);
-    assert.equal(await p.relay.configuredServer(p.vfs), url);
+    p.sockets[0].onerror();
+    await checking;
+    assert.match(p.element("relay-result").textContent, /No Wisp handshake/);
+    assert.equal(await p.relay.configuredServer(p.vfs), "ws://127.0.0.1:6680/");
+    assert.equal(p.element("relay-activate").disabled, false);
+});
+
+test("invalid input and failed saves retain the previous relay and skip the test", async () => {
+    const saved = "ws://localhost:7000/";
+    const p = await page({ unkernelRelay: { url: saved, enabled: true } });
+    p.element("relay-address").value = "https://example.com";
+    await p.activate();
+    assert.match(p.element("relay-result").textContent, /Enter a ws/);
+    p.element("relay-address").value = "wss://example.com/";
+    p.vfs.update = async () => { throw new Error("Disk full"); };
+    await p.activate();
+    assert.match(p.element("relay-save-status").textContent, /Disk full/);
+    assert.equal(await p.relay.configuredServer(p.vfs), saved);
     assert.equal(p.sockets.length, 0);
+    assert.equal(p.element("relay-controls").disabled, false);
 });
 
 test("only an enabled interactive relay handles Debian repository traffic over Wisp", async () => {

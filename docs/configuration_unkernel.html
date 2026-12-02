@@ -20,6 +20,7 @@
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/workspace-config-store.js"></script>
 		<script defer src="js/unkernel-relay.js"></script>
+		<script defer src="js/unkernel-relay-probe.js"></script>
 		<script defer src="js/unkernel-relay-settings.js"></script>
 		<script defer src="js/navigation-frame.js"></script>
 	</head>
@@ -37,24 +38,22 @@
 							<label for="relay-address">WebSocket address</label>
 							<input id="relay-address" type="url" value="ws://127.0.0.1:6680/" required spellcheck="false" aria-describedby="relay-address-help" />
 							<p id="relay-address-help">Keep the default address for a relay on this computer. For a remote relay, enter its URL, such as <code>wss://relay.example.org:8443/wisp/</code>.</p>
-							<label><input id="relay-enabled" type="checkbox" /> Use this relay in the Linux terminal</label>
-							<p>Enabling this setting also sends APT downloads through the relay. Leave unchecked to use the default public relay and Debian package mirror. Changes save to this workspace when you leave the address field or change the checkbox.</p>
 							<div class="workspace-actions">
-								<button id="relay-test" type="button">Test relay</button>
+								<button id="relay-activate" type="submit">Activate &amp; Test</button>
 								<a id="relay-terminal" href="build_unkernel-linux-bash.html">Open Linux Terminal</a>
 							</div>
 						</fieldset>
 					</form>
 					<p id="relay-save-status" role="status" data-vfs-open-status></p>
 					<p id="relay-result" role="status"></p>
-					<p><strong>Test relay</strong> is optional. It requests the HTTP headers from <code>example.com</code> through the relay.</p>
+					<p><strong>Activate &amp; Test</strong> saves this address for new Bash sessions, including APT downloads, then checks the connection to <code>example.com</code>.</p>
 				</section>
 				<section aria-labelledby="host-title">
 					<h2 id="host-title">Start a relay on your computer</h2>
 					<p>On the computer running the browser, download <a href="https://github.com/susiai/susi_builder_web/blob/master/relay/wisp.py">wisp.py</a>
 						using GitHub’s <strong>Download raw file</strong> control. Open a host terminal in the download folder and run the following command.</p>
 					<pre><code>python3.12 wisp.py</code></pre>
-					<p>Leave the host terminal open, select <strong>Use this relay in the Linux terminal</strong>, and open a new Debian shell. Stop the host relay with Ctrl+C.</p>
+					<p>Leave the host terminal open, select <strong>Activate &amp; Test</strong>, and open a new Debian shell. Stop the host relay with Ctrl+C.</p>
 					<details><summary>Windows, Node.js, Java, or a different port</summary>
 						<p>Choose a file from the <a href="https://github.com/susiai/susi_builder_web/tree/master/relay">relay folder</a>. Run one of these commands from its folder as a regular user.</p>
 						<dl>

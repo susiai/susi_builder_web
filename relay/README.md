@@ -25,9 +25,9 @@ Wait for the relay to print its listening address, **`ws://127.0.0.1:6680/`**. T
 
 1. In SUSI Builder, open **Configuration → Unkernel Relay**. [Open relay settings](https://susi.ai/configuration_unkernel.html)
 2. Leave **WebSocket address** at `ws://127.0.0.1:6680/`.
-3. Check **Use this relay in the Linux terminal** and wait for the saved confirmation. If Debian shells are already open, type `exit` in each one. Select **Open Linux Terminal** to start a new shell with the saved connection.
+3. Select **Activate & Test** to save the address for new Bash sessions and check the connection. If Debian shells are already open, type `exit` in each one. Select **Open Linux Terminal** to start a new shell with the saved connection.
 
-**Test relay** is an optional diagnostic. It requests an HTTP status from `example.com` through the relay.
+The test requests an HTTP status from `example.com` through the selected relay. If it fails, check the host process and select **Activate & Test** to retry.
 
 ## 3. Fetch a web page from Debian
 
@@ -39,7 +39,7 @@ curl -L https://example.com/
 
 If you have a web server listening on port 8000 on your host computer, you can also reach it from Debian with `curl http://host.unkernel:8000/`. Inside Debian, `localhost` refers to the guest itself.
 
-When you are finished, press **Ctrl+C** in the host terminal to stop the relay. To use the public relay again, clear the checkbox in Builder and open a new Debian shell.
+When you are finished, press **Ctrl+C** in the host terminal to stop the relay.
 
 ## If the connection test fails
 

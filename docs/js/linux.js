@@ -11,7 +11,8 @@
         historyStatus.textContent = message;
         historyStatus.hidden = !message;
     }
-    const status = message => { document.getElementById("console-status").textContent = message; };
+    const statusLine = document.getElementById("console-status");
+    const status = message => { statusLine.textContent = message; };
     const chat = mountConsoleChat({ terminal, output, runBash: (command, { signal }) => {
         if (!session?.send || session.controller.signal.aborted) throw new Error("Debian is no longer running.");
         return susiLinuxClient.execute(workspace, command, { signal: AbortSignal.any([signal, session.controller.signal]) });
@@ -54,6 +55,43 @@
     terminal.onData(text => session?.send?.("write", { text }));
     terminal.onResize(({ cols, rows }) => session?.send?.("resize", { cols, rows }));
 
+    function showRelayStatus(relay, signal) {
+        const network = document.createElement("span");
+        const settings = document.createElement("a");
+        settings.href = "configuration_unkernel.html";
+        settings.textContent = "Configure Unkernel Relay";
+        statusLine.append(" · ", network);
+
+        function unavailable() {
+            if (!network.contains(settings)) network.replaceChildren(
+                "No internet available through your host until the Wisp relay is running and enabled. ", settings);
+        }
+        if (!relay) {
+            unavailable();
+            return;
+        }
+        const host = new URL(relay).host;
+        network.textContent = "Checking relay " + host + "…";
+        let checking = false;
+        async function check() {
+            if (checking || document.hidden || signal.aborted) return;
+            checking = true;
+            try {
+                await testUnkernelRelay(relay, signal);
+                const connected = "Relay " + host;
+                if (!signal.aborted && network.textContent !== connected) network.textContent = connected;
+            } catch {
+                if (!signal.aborted) unavailable();
+            } finally {
+                checking = false;
+            }
+        }
+        void check();
+        const timer = setInterval(check, 30000);
+        document.addEventListener("visibilitychange", check, { signal });
+        signal.addEventListener("abort", () => clearInterval(timer), { once: true });
+    }
+
     async function run(active) {
         const { signal } = active.controller;
         try {
@@ -72,8 +110,9 @@
                         globalThis.questJournal.terminalLine?.(line?.translateToString(true));
                     });
                     const linux = kernelRelease ? "Linux " + kernelRelease : "Linux";
-                    const network = relay ? "Relay " + new URL(relay).host : "Public relay";
-                    status([linux + " is running", "SUSI workspace mounted at ~/susi", network, notice].filter(Boolean).join(" · "));
+                    status(linux + " is running · SUSI workspace mounted at ~/susi");
+                    showRelayStatus(relay, signal);
+                    if (notice) statusLine.append(" · ", notice);
                     updateControls();
                     chat.setReady(true);
                     terminal.focus();

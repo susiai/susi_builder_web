@@ -26,7 +26,7 @@ Use `sudo apt-get update` followed by a package install, such as `sudo apt-get i
 
 ## Internet access through your host
 
-Open [Unkernel Relay](../07-configuration/06-configuration_unkernel.md) to start a local Wisp server and enable its WebSocket address. Exit outstanding Bash shells and open a new one to use the saved setting. The status above Bash shows the relay used by the running guest, such as **Relay 127.0.0.1:6680** or **Public relay**. Run `curl -I https://example.com/` to check HTTPS from inside Debian. With the supplied local relay you can also reach a host web server at `http://host.unkernel:8000/` if it listens on port 8000.
+Open [Unkernel Relay](../07-configuration/06-configuration_unkernel.md) to start a local Wisp server and select **Activate & Test** for its WebSocket address. Exit outstanding Bash shells and open a new one to use the saved setting. The status above Bash shows **Relay 127.0.0.1:6680** when the default local relay returns an HTTP response from example.com. If the relay is disabled for this shell or the check fails, the status reports that internet access through your host is unavailable. Select **Configure Unkernel Relay** there for setup instructions. While the terminal is visible, it checks an enabled relay every 30 seconds and also when you return to the tab. Run `curl -I https://example.com/` to check HTTPS from inside Debian. With the supplied local relay you can also reach a host web server at `http://host.unkernel:8000/` if it listens on port 8000.
 
 ## Browser support and repeated sessions
 

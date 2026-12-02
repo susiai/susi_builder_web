@@ -21,13 +21,13 @@ Keep the relay terminal open while you work. It prints its listening address and
 
 ## Configure and verify the connection
 
-1. Leave **WebSocket address** at `ws://127.0.0.1:6680/` for the supplied programs. To use port 7000 instead, start the Python relay with `--port 7000` (PowerShell uses `-Port 7000`) and enter `ws://127.0.0.1:7000/`. You can also enter a remote hostname, port, and path such as `wss://relay.example.org:8443/wisp/`. Leave the field or press Enter to save.
-2. Check **Use this relay in the Linux terminal**. Wait for the saved confirmation. Exit other open Debian shells and choose **Open Linux Terminal** or **Open Bash**. A change of relay starts a fresh guest using the same persistent Linux disk.
+1. Leave **WebSocket address** at `ws://127.0.0.1:6680/` for the supplied programs. To use port 7000 instead, start the Python relay with `--port 7000` (PowerShell uses `-Port 7000`) and enter `ws://127.0.0.1:7000/`. You can also enter a remote hostname, port, and path such as `wss://relay.example.org:8443/wisp/`.
+2. Select **Activate & Test** or press Enter in the address field. Builder saves the relay for new Bash sessions and checks for an HTTP response from example.com. Exit other open Debian shells and choose **Open Linux Terminal** or **Open Bash**. A change of relay starts a fresh guest using the same persistent Linux disk.
 3. In Bash, run `curl -I https://example.com/` to verify an HTTPS request from the guest. To contact a web server listening on port 8000 on the relay computer, use `curl http://host.unkernel:8000/`. Inside Debian, `localhost` refers to Debian itself.
 
-**Test relay** is optional. It requests HTTP headers from example.com through the relay and works with the checkbox off.
+If the test fails, check the host process and select **Activate & Test** to retry. The address is already saved.
 
-Clear the checkbox and start a new shell to return to the default public relay. The saved address remains available for later. Settings are stored in the workspace’s `/config.json`. Terminal chat commands use their open shell’s connection. In an interactive shell the selected relay also carries APT requests. With the checkbox clear, APT uses the Shandong University Debian HTTPS mirror. Project-agent commands always use that mirror.
+Settings are stored in the workspace’s `/config.json`. Terminal chat commands use their open shell’s connection. In an interactive shell the selected relay also carries APT requests. Before you activate a relay, APT uses the Shandong University Debian HTTPS mirror. Project-agent commands always use that mirror.
 
 ## If the connection fails
 
