@@ -609,11 +609,12 @@ globalThis.templateCatalog = {
       "license": "MIT, LGPL-2.1-or-later, Apache-2.0, BSD-3-Clause and bundled notices",
       "files": [
         { "source": "docs/js/vfs.js", "path": "js/vfs.js", "rawScript": true },
+        { "source": "docs/js/vfs-s3.js", "path": "js/vfs-s3.js", "rawScript": true },
         { "source": "docs/js/lgpl21.txt", "path": "js/lgpl21.txt" }
       ],
       "scripts": ["js/vfs.js", "js/chat.js"],
       "styles": ["css/chat.css"],
-      "bytes": 118940
+      "bytes": 182814
     },
     {
       "id": "chat-workbench",

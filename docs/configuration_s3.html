@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>S3 Bucket Mounts for the Virtual File System · SUSI Builder</title>
+		<meta name="description" content="Mount S3 buckets and local folders served by rclone. Manage server connections and access shared files in Builder and the Linux Terminal." />
+		<meta name="keywords" content="S3 bucket mount, rclone local folder, virtual file system, S3-compatible endpoint, Linux Terminal" />
+		<link rel="canonical" href="https://susi.ai/configuration_s3.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/configuration_s3.html" />
+		<meta property="og:title" content="S3 Bucket Mounts for the Virtual File System · SUSI Builder" />
+		<meta property="og:description" content="Mount S3 buckets and local folders served by rclone. Manage server connections and access shared files in Builder and the Linux Terminal." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/workspace.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/s3-settings.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#s3"></iframe>
+		<header><h1>S3</h1>
+			<p>Mount S3 buckets as folders in the shared virtual file system.</p>
+		</header>
+		<main id="layout">
+			<div class="workspace-columns">
+				<section aria-labelledby="mount-title">
+					<h2 id="mount-title">Add a mount</h2>
+					<form id="s3-form">
+						<fieldset id="s3-controls" disabled>
+							<label for="s3-endpoint">Server endpoint</label>
+							<input id="s3-endpoint" name="endpoint" type="url" required value="http://127.0.0.1:9000" spellcheck="false">
+							<label for="s3-bucket">Bucket name</label>
+							<input id="s3-bucket" name="bucket" required placeholder="demo" spellcheck="false">
+							<p>Builder path <code id="s3-path">/mnt/&lt;bucket&gt;/</code><br>Linux path <code id="s3-linux">~/susi/mnt/&lt;bucket&gt;/</code></p>
+							<label for="s3-access">Access key</label>
+							<input id="s3-access" name="accessKey" value="susi" required spellcheck="false">
+							<label for="s3-secret">Secret key</label>
+							<input id="s3-secret" name="secret" type="password" autocomplete="off" required>
+							<label for="s3-region">Signing region</label>
+							<input id="s3-region" name="region" value="us-east-1" required spellcheck="false">
+							<p>Credentials are saved in this browser’s workspace. Workspace backups exclude mount credentials and remote files.</p>
+							<div class="workspace-actions">
+								<button type="submit">Save mount</button>
+								<button type="button" id="s3-test">Test connection</button>
+								<button type="button" id="s3-cancel" hidden>Cancel edit</button>
+							</div>
+						</fieldset>
+					</form>
+					<p id="s3-status" role="status" data-vfs-open-status></p>
+				</section>
+				<section aria-labelledby="mounts-title">
+					<h2 id="mounts-title">Mounted buckets</h2>
+					<p>Each bucket has one path under <code>/mnt/</code>. You can connect buckets on different servers by giving each bucket a unique name.</p>
+					<ul id="s3-mounts" aria-label="Saved S3 mounts"></ul>
+					<p id="s3-empty">Loading mounts…</p>
+					<p><a href="build_explorer.html">File Explorer</a> · <a href="build_unkernel-linux-bash.html">Linux Terminal</a></p>
+					<details><summary>How do I share a local folder?</summary>
+						<p>Install rclone and Python 3.8 or newer on the computer running your browser. Open a terminal in your local SUSI Builder project folder and run <code>cd rclone</code>. Keep <code>serve.py</code> alongside the launcher.</p>
+						<p>Choose a bucket name such as <code>demo</code> and replace the quoted path below with the folder you want to share. The last argument is the access key and defaults to <code>susi</code> if omitted.</p>
+						<p><strong>macOS or Linux (Bash)</strong><br><code>./connect.sh demo "$HOME/Sites/My project" susi</code></p>
+						<p><strong>Windows (PowerShell)</strong><br><code>.\connect.ps1 demo 'C:\Sites\My project' susi</code></p>
+						<p>Leave the terminal open. Copy the printed endpoint, bucket name, access key, secret key and region into <strong>Add a mount</strong>. Select <strong>Test connection</strong>, then <strong>Save mount</strong>.</p>
+						<p>Open <code>/mnt/demo/</code> in File Explorer or run <code>ls ~/susi/mnt/demo</code> in the Linux Terminal. Edits and deletions affect the shared folder directly. When finished, select <strong>Unmount</strong> in Builder and press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the host terminal to stop sharing.</p>
+					</details>
+					<details><summary>How do I connect another server or fix a connection?</summary>
+						<p>For a second local server, start the launcher with another bucket and use its printed port. For a remote service, use its HTTPS path-style S3 endpoint and signing region.
+							The server must allow the Builder origin and signed GET, HEAD, PUT and DELETE requests through CORS, and expose ETag and the SUSI metadata headers. The launcher supplies these settings for <code>https://susi.ai</code>.</p>
+						<p>If you run Builder locally, set <code>SUSI_BUILDER_ORIGIN</code> before starting the launcher. Check the browser’s local-network permission and update the secret after restarting rclone. <a href="library_manual.html?chapter=07-configuration/07-configuration_s3.md">Read the S3 manual</a>.</p>
+					</details>
+				</section>
+			</div>
+		</main>
+	</body>
+</html>

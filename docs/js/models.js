@@ -22,10 +22,17 @@
 		const browserSettings = field("browser-settings"), apiSettings = field("api-settings");
 		const submit = field(submitName), cancel = field("cancel"), progress = field("progress"), status = field("status");
 		const showStatus = (message, error) => notice(status, message, error);
+		const testForm = field("test-form"), testInput = field("test-input"), testStatus = field("test-status");
+		const runTest = field("test-run"), stopTest = field("test-stop");
+		let testController;
 
 		function renderProvider(savedProvider, { locked, downloading, checking = false }) {
 			const local = method.value === "browser";
 			const api = method.value === "api";
+			testForm.hidden = !local && !api;
+			stopTest.hidden = !testController;
+			locked ||= Boolean(testController);
+			runTest.disabled = testInput.disabled = locked || checking || testForm.hidden;
 			provider.disabled = locked;
 			browserSettings.hidden = !local;
 			browserSettings.disabled = locked || !local || checking;
@@ -33,11 +40,55 @@
 			apiSettings.disabled = locked || !api;
 			cancel.hidden = progress.hidden = !local || !downloading;
 			submit.hidden = !local && !api && savedProvider === "off";
+			submit.disabled = locked || submit.hidden;
 			if (!local) {
-				submit.disabled = locked || (!api && savedProvider === "off");
 				submit.textContent = api ? "Save API settings" : offLabel;
 			}
-			return local;
+			return local && !testController;
+		}
+
+		function bindApiPresets(service, brainPath) {
+			const presets = {
+				openai: service.apiDefaults,
+				"susi-brain": { endpoint: "http://127.0.0.1:8042/v1/" + brainPath, model: "small" }
+			};
+			for (const [id, preset] of Object.entries(presets)) {
+				field("api-" + id).addEventListener("click", () => {
+					field("api-endpoint").value = preset.endpoint;
+					field("api-model").value = preset.model;
+					if (preset.voice) field("api-voice").value = preset.voice;
+					field("api-key").value = service.readApiKey(preset.endpoint);
+					showStatus("");
+					notice(testStatus, "");
+				});
+			}
+		}
+
+		function bindTest(render, run, release) {
+			const report = message => notice(testStatus, message);
+			form.addEventListener("input", () => report(""));
+			testInput.addEventListener("input", () => report(""));
+			stopTest.addEventListener("click", () => testController?.abort());
+			window.addEventListener("pagehide", () => testController?.abort());
+			testForm.addEventListener("submit", async event => {
+				event.preventDefault();
+				if (runTest.disabled || !form.reportValidity()) return;
+				const controller = testController = new AbortController();
+				render();
+				report("Starting test…");
+				try {
+					const result = await run(controller.signal, report);
+					controller.signal.throwIfAborted();
+					report(result);
+				} catch (error) {
+					if (controller.signal.aborted) report("Test stopped.");
+					else notice(testStatus, error.message || String(error), true);
+				} finally {
+					release();
+					testController = undefined;
+					render();
+				}
+			});
 		}
 
 		function reportDownload(name, loaded, total) {
@@ -46,7 +97,8 @@
 			showStatus(`Downloading ${name}…`);
 		}
 
-		return { field, form, method, provider, submit, cancel, progress, renderProvider, showStatus, reportDownload };
+		return { field, form, method, provider, submit, cancel, progress, renderProvider, showStatus, reportDownload,
+			bindApiPresets, bindTest, testInput };
 	}
 
 	async function detectSpeechWebGPU() {
@@ -76,8 +128,26 @@
 			` This page can request all ${threads} WASM threads.`;
 	}
 
+	function loadTranscriptionSample() {
+		return new Promise((resolve, reject) => {
+			// A classic script can supply the WAV from file:// as well as over HTTP.
+			const script = document.createElement("script");
+			script.src = "voices/transcription-sample.js";
+			script.onload = () => {
+				script.remove();
+				if (script.sample instanceof File) resolve(script.sample);
+				else reject(new Error("Could not read the speech test sample. Choose an audio file to retry."));
+			};
+			script.onerror = () => {
+				script.remove();
+				reject(new Error("Could not load the speech test sample. Choose an audio file to retry."));
+			};
+			document.head.append(script);
+		});
+	}
+
 	async function initSpeechToText(webgpuAvailable) {
-		const { field, form, method, provider, submit: download, cancel, progress, renderProvider, showStatus, reportDownload } =
+		const { field, form, method, provider, submit: download, cancel, progress, renderProvider, showStatus, reportDownload, bindApiPresets, bindTest, testInput } =
 			speechForm("speech", "download", "Turn off speech to text");
 		const model = field("model"), device = field("device"), language = field("language");
 		const info = field("model-info"), filePermission = field("file-permission");
@@ -97,6 +167,14 @@
 		for (const option of languageOptions.sort((a, b) => a.text.localeCompare(b.text, "en"))) language.add(option);
 
 		const selection = () => stt.models.find(item => item.id === model.value);
+		testInput.accept = stt.audioAccept;
+		bindTest(render, async (signal, report) => {
+			const settings = method.value === "api" ? stt.apiFormSettings(endpoint.value, apiModel.value, apiKey.value) :
+				{ provider: "browser", model: selection(), device: device.value, language: language.value };
+			const audio = testInput.files[0] || await loadTranscriptionSample();
+			const transcript = await stt.transcribe(vfs, settings, audio, report, signal);
+			return "Transcript: " + transcript;
+		}, stt.close);
 
 		function render() {
 			filePermission.hidden = location.protocol !== "file:" || method.value === "off";
@@ -151,11 +229,7 @@
 			refresh();
 		});
 		endpoint.addEventListener("input", () => { apiKey.value = ""; });
-		field("api-openai").addEventListener("click", () => {
-			endpoint.value = stt.apiDefaults.endpoint;
-			apiModel.value = stt.apiDefaults.model;
-			apiKey.value = stt.readApiKey(endpoint.value);
-		});
+		bindApiPresets(stt, "audio/transcriptions");
 
 		model.addEventListener("change", () => {
 			modelChanged = true;
@@ -242,7 +316,7 @@
 	}
 
 	async function initSpeechOutput(webgpuAvailable) {
-		const { field, form, method, provider, submit: enable, cancel, progress, renderProvider, showStatus, reportDownload } =
+		const { field, form, method, provider, submit: enable, cancel, progress, renderProvider, showStatus, reportDownload, bindApiPresets, bindTest, testInput } =
 			speechForm("speech-output", "enable", "Turn off speech output");
 		const language = field("language"), voice = field("voice"), device = field("device");
 		const apiEndpoint = field("api-endpoint"), apiModel = field("api-model"), apiVoice = field("api-voice"), apiKey = field("api-key");
@@ -258,6 +332,14 @@
 		for (const id of tts.apiVoices) apiVoice.add(new Option(id[0].toUpperCase() + id.slice(1), id));
 		const browserLanguage = navigator.language.split("-")[0];
 		language.value = Object.hasOwn(tts.languages, browserLanguage) ? browserLanguage : "en";
+		bindTest(render, async (signal, report) => {
+			const text = testInput.value.trim();
+			if (!text) throw new Error("Enter some text to read aloud.");
+			const settings = method.value === "api" ? tts.apiFormSettings(apiEndpoint.value, apiModel.value, apiVoice.value, apiKey.value) :
+				{ provider: "browser", device: device.value, language: language.value, voice: voice.value };
+			await tts.play(vfs, settings, text, signal, report);
+			return "Speech output test finished.";
+		}, tts.close);
 
 		function render() {
 			const locked = !vfs || Boolean(operation);
@@ -293,13 +375,11 @@
 			render();
 			checkLocalAssets();
 		});
-		apiEndpoint.addEventListener("input", () => { apiKey.value = ""; });
-		field("api-openai").addEventListener("click", () => {
-			apiEndpoint.value = tts.apiDefaults.endpoint;
-			apiModel.value = tts.apiDefaults.model;
-			apiVoice.value = tts.apiDefaults.voice;
-			apiKey.value = tts.readApiKey(apiEndpoint.value);
+		apiEndpoint.addEventListener("input", () => {
+			apiKey.value = "";
+			showStatus("");
 		});
+		bindApiPresets(tts, "realtime");
 		device.addEventListener("change", checkLocalAssets);
 		cancel.addEventListener("click", () => operation?.abort());
 		window.addEventListener("pagehide", () => operation?.abort());
@@ -357,10 +437,12 @@
 			apiEndpoint.value = saved.apiEndpoint || tts.apiDefaults.endpoint;
 			apiModel.value = saved.apiModel || tts.apiDefaults.model;
 			apiVoice.value = tts.apiVoices.includes(saved.apiVoice) ? saved.apiVoice : tts.apiDefaults.voice;
-			apiKey.value = tts.readApiKey(apiEndpoint.value);
+			apiKey.value = saved.apiRequiresKey === false ? "" : tts.readApiKey(apiEndpoint.value);
 			vfs = ready;
 			render();
-			if (method.value === "api" && !apiKey.value) showStatus("Enter the API key to enable speech output in this tab.");
+			if (method.value === "api" && saved.apiRequiresKey !== false && !apiKey.value) {
+				showStatus("Enter the API key to enable speech output in this tab.");
+			}
 			await checkLocalAssets();
 		} catch (error) { showStatus(error.message || String(error), true); }
 	}

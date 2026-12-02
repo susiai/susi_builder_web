@@ -1,7 +1,7 @@
 # SUSI Builder
 
 SUSI Builder is an open-source workstation for agentic coding in the browser. The coding agent, console, and app
-preview share a virtual file system (VFS) stored in the browser's IndexedDB.
+preview share a virtual file system (VFS) backed by the browser’s IndexedDB, with optional S3 bucket mounts.
 
 ## Get started
 
@@ -80,6 +80,10 @@ their own browser history and can transfer a conversation using **Export JSON** 
 - In **Models**, choose local Whisper or a transcription API for audio attachments and dictation in Chat.
   Read completed Chat replies aloud with local Chatterbox or the OpenAI Realtime API. The selected API
   receives the audio or text it processes. API keys stay in the browser tab's session storage.
+
+## S3 filesystem mounts
+
+Use **Configuration → S3** to mount buckets at `/mnt/<bucket>/` in Builder and `~/susi/mnt/<bucket>/` in the Linux Terminal. To expose an existing local folder, use the [Bash and PowerShell launchers](rclone/README.md).
 
 ## Workspace storage and backups
 

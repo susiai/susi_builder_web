@@ -15,3 +15,7 @@ conditioning rows, audio tokens, and speaker feature rows. They are followed by 
 [encoder]: https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX/tree/main/onnx
 [kerstin]: https://github.com/rhasspy/dataset-voice-kerstin/blob/f73127135cf80d6ef52aef6af58c49774f4fd625/README.md
 [thorsten]: https://huggingface.co/datasets/Thorsten-Voice/TV-24kHz-2025.12-Neutral-FT-Mini
+
+## Speech recognition test clip
+
+`transcription-sample.js` contains the first 2.6 seconds of [Whisper’s JFK test recording](https://github.com/openai/whisper/blob/main/tests/jfk.flac). The clip is 16 kHz mono PCM WAV and includes the words “And so, my fellow Americans.” The Models page can transcribe it when Builder is opened from disk.

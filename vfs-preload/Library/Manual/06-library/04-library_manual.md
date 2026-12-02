@@ -24,4 +24,4 @@ Open or reload a workspace page after installing a Builder update. Builder adds 
 
 For example, if you add team-specific backup steps to the Workspace chapter, future releases keep that copy. Keep team instructions in a separate chapter if you want the bundled Workspace chapter to continue receiving revisions.
 
-**Reset Default Files** in [Workspace](../07-configuration/07-configuration_workspace.md) restores the bundled Markdown files and other defaults at their original paths. Save a separate copy of your edits before using it.
+**Reset Default Files** in [Workspace](../07-configuration/08-configuration_workspace.md) restores the bundled Markdown files and other defaults at their original paths. Save a separate copy of your edits before using it.

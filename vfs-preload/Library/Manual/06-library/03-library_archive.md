@@ -23,4 +23,4 @@ Conversion runs locally using the same document reader as [Chat attachments](../
 
 Office files and PDFs can be up to 32 MiB each. For an image-only PDF, run optical character recognition (OCR) and import the searchable copy. For a password-protected document, export an unlocked copy. Save older Word or PowerPoint files (`.doc`, `.ppt`) in a supported format first. If a text file fails to decode, export it as UTF-8.
 
-Switch topics to see their files, including documents already added through [File Explorer](../05-build-tools/04-build_explorer.md). File Explorer can also rename, move, or download them. A [Workspace backup](../07-configuration/07-configuration_workspace.md) includes the archive.
+Switch topics to see their files, including documents already added through [File Explorer](../05-build-tools/04-build_explorer.md). File Explorer can also rename, move, or download them. A [Workspace backup](../07-configuration/08-configuration_workspace.md) includes the archive.

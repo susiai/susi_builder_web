@@ -2329,7 +2329,7 @@ ${timeline ? `<dialog id="chat-delete-dialog" aria-labelledby="chat-delete-title
 		function setSettings(next) {
 			const engineChanged = settings?.provider !== next?.provider || settings?.device !== next?.device;
 			if (!next || engineChanged || settings?.language !== next.language || settings?.voice !== next.voice ||
-				settings?.endpoint !== next.endpoint || settings?.model !== next.model) {
+				settings?.endpoint !== next.endpoint || settings?.model !== next.model || settings?.keyRequired !== next.keyRequired) {
 				stop();
 			}
 			if (!next || engineChanged) tts.close();

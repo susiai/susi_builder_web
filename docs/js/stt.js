@@ -98,11 +98,16 @@ const stt = (() => {
 		sessionStorage.removeItem(apiKeyStorage);
 	}
 
-	async function saveApiSettings(endpoint, model, key) {
+	function apiFormSettings(endpoint, model, key) {
 		const settings = apiSettings(endpoint, model);
 		key = key.trim();
 		if (settings.keyRequired && !key) throw new Error("Enter your OpenAI API key.");
 		if (/[\x00-\x20\x7f]/.test(key)) throw new Error("Enter an API key without spaces or control characters.");
+		return { provider: "api", ...settings, apiKey: key };
+	}
+
+	async function saveApiSettings(endpoint, model, inputKey) {
+		const { apiKey: key, ...settings } = apiFormSettings(endpoint, model, inputKey);
 		const changeKey = key || readApiKey(settings.endpoint);
 		const saved = changeKey ? sessionStorage.getItem(apiKeyStorage) : null;
 		if (key) sessionStorage.setItem(apiKeyStorage, JSON.stringify({ endpoint: settings.endpoint, key }));
@@ -293,8 +298,8 @@ const stt = (() => {
 		return details.join(" ");
 	}
 
-	async function transcribeApi({ endpoint, model, keyRequired }, file, report, signal) {
-		const key = readApiKey(endpoint);
+	async function transcribeApi({ endpoint, model, keyRequired, apiKey }, file, report, signal) {
+		const key = apiKey ?? readApiKey(endpoint);
 		if (keyRequired && !key) throw new Error("Enter the transcription API key in Models.");
 		let name = file.name;
 		if (!name && file.type === "audio/wav") name = "recording.wav";
@@ -615,7 +620,7 @@ const stt = (() => {
 	const modelPaths = new Set([transformerModelAssets.runtime, ...transformerModelAssets.cpuRuntime, ...models.flatMap(assets)]
 		.map(asset => asset.path.slice(1)));
 	return { models, modelPaths, languages, missingAssets, activeSettings, download, transcribe, close, audioMimeType,
-		apiDefaults, readApiKey, saveApiSettings, clearApiKey,
+		apiDefaults, apiFormSettings, readApiKey, saveApiSettings, clearApiKey,
 		createDictation: createSpeechDictation, transcribeWithProgress,
 		audioAccept: ["audio/*", ...Object.keys(audioTypes).map(extension => "." + extension)].join(",") };
 })();

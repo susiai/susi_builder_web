@@ -67,11 +67,13 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 67; // Set by tools/sync-vfs-preload.py.
-  const manualRoutesMigration = 'manual-page-names-v7';
+  const bundledManualEdition = 76; // Set by tools/sync-vfs-preload.py.
+  const manualRoutesMigration = 'manual-page-names-v8';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
-    ['07-configuration/06-configuration_workspace.md', '07-configuration/07-configuration_workspace.md'],
+    ['07-configuration/07-configuration_workspace.md', '07-configuration/08-configuration_workspace.md'],
+    ['07-configuration/06-configuration_workspace.md', '07-configuration/08-configuration_workspace.md'],
+    ['07-configuration/08-configuration_s3.md', '07-configuration/07-configuration_s3.md'],
     ['07-configuration/07-configuration_unkernel.md', '07-configuration/06-configuration_unkernel.md'],
     ['06-library/06-library_notebook.md', '06-library/05-library_notebook.md'],
     ['06-library/05-library_skillcreator.md', '06-library/06-library_skillcreator.md'],
@@ -99,7 +101,7 @@
     ['07-configuration/03-', 'tools', 'configuration_tools'],
     ['07-configuration/04-', 'mcp', 'configuration_mcp'],
     ['07-configuration/05-', 'browser', 'configuration_browser'],
-    ['07-configuration/06-', 'workspace', 'configuration_workspace', '07-configuration/07-'],
+    ['07-configuration/06-', 'workspace', 'configuration_workspace', '07-configuration/08-'],
   ]) {
     renamedManualChapters.set(prefix + oldStem + '.md', newPrefix + newStem + '.md');
     renamedBuilderPages.set(oldStem + '.html', newStem + '.html');
@@ -1357,6 +1359,9 @@
             throw new Error('Stop active agent runs before restoring the workspace.');
           }
           if (safety) await vfsRequest(metadata.put({ ...safety, savedAt: Date.now() }, 'restore-safety'));
+          const mounts = await vfsRequest(metadata.get('s3-mounts'));
+          if (mounts) await vfsRequest(metadata.put(mounts.filter(({ bucket }) =>
+            !entries.some(({ path }) => path === '/mnt' || path === '/mnt/' + bucket || path.startsWith('/mnt/' + bucket + '/'))), 's3-mounts'));
           await vfsRequest(store.delete(vfsDirectoryRange('/')));
           for (const { path, value } of entries) await vfsRequest(store.put({ id: path, value, mtime: Date.now() }));
           const legacySkills = entries.some(({ path }) => path.startsWith('/Skills/'));
@@ -1655,6 +1660,11 @@
       readFile,
       fileValue: vfsFileValue,
 
+      entries(path, { includeSelf = false } = {}) {
+        const prefix = directoryKey(resolvePath('/', path));
+        return read(async store => (await vfsRequest(store.getAllKeys(directoryRange(prefix, !includeSelf)))).map(key => key.slice(prefix.length)));
+      },
+
       stat(path, options) {
         return read(async (store) => {
           const record = await requireEntry(store, resolvePath('/', path));
@@ -1897,7 +1907,7 @@
         }, options);
       },
 
-      rm(path, { recursive = false, force = false, allowRoot = false, fileOnly = false, guard } = {}) {
+      rm(path, { recursive = false, force = false, allowRoot = false, fileOnly = false, guard, expectedFile } = {}) {
         const key = resolvePath('/', path);
         return write(async (store) => {
           if (key === '/' && !(allowRoot && recursive)) fail('EBUSY', key);
@@ -1909,6 +1919,9 @@
           const isDirectory = record.id.endsWith('/');
           if (fileOnly && isDirectory) fail('EISDIR', key);
           if (!isDirectory && path.endsWith('/')) fail('ENOTDIR', key);
+          if (expectedFile && (isDirectory || (record.mtime ?? 0) !== expectedFile.mtime ||
+              (!(record.value instanceof Blob) && (bytes(record.value).length !== expectedFile.bytes.length ||
+                !bytes(record.value).every((byte, i) => byte === expectedFile.bytes[i]))))) fail('ESTALE', key);
           if (isDirectory && !recursive) {
             const range = directoryRange(record.id, true);
             if (await vfsRequest(store.getKey(range)) !== undefined) fail('ENOTEMPTY', key);
@@ -1937,6 +1950,281 @@
         }, guard);
       }
     };
+  }
+
+  // Mount configuration lives outside the path store. It is available to independent
+  // worker connections, and cannot be read as a file or exported in a workspace ZIP.
+  let s3Driver;
+  async function loadS3Driver() {
+    if (globalThis.SusiS3FileSystem) return globalThis.SusiS3FileSystem;
+    s3Driver ??= loadVfsScript(new URL('vfs-s3.js', vfsScriptURL)).then(() => globalThis.SusiS3FileSystem)
+      .catch(error => { s3Driver = undefined; throw error; });
+    return s3Driver;
+  }
+
+  function createVfsMounts(database, local) {
+    const registry = 's3-mounts';
+    const readMounts = async meta => (await vfsRequest(meta.get(registry))) ?? [];
+    const mounts = () => vfsTransaction(database, 'readonly', (_, meta) => readMounts(meta));
+    const canonical = path => local.resolvePath('/', path);
+    const atMounts = path => path === '/mnt' || path.startsWith('/mnt/');
+    const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
+    const optional = async promise => {
+      try { return await promise; } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    };
+    const dir = path => path === '/' ? '/' : path + '/';
+    const virtualDirectory = () => ({ isDirectory: true, mode: 0o755, size: 0, mtime: new Date(0) });
+    const clients = new Map();
+
+    async function connect(config) {
+      const options = { bytes: vfsValueBytes, fileValue: vfsFileValue };
+      const driver = await loadS3Driver();
+      return driver.create(config, options).test();
+    }
+
+    // Compare the original row inside the write transaction. Concurrent edits to different
+    // mounts compose; a second editor of the same mount must reload before replacing it.
+    async function configure(previous, next) {
+      const config = next && (await loadS3Driver()).normalize(next);
+      return vfsTransaction(database, 'readwrite', async (store, meta) => {
+        const list = await readMounts(meta);
+        if (previous && !list.some(item => item.id === previous.id)) fail('ESTALE', 'This mount changed. Reload S3 settings.');
+        const remaining = list.filter(item => item.id !== previous?.id);
+        if (config) {
+          if (remaining.some(item => item.bucket === config.bucket)) fail('EEXIST', 'This bucket name already has a mount.');
+          const path = '/mnt/' + config.bucket;
+          if (await vfsRequest(store.getKey('/mnt')) !== undefined || await vfsRequest(store.getKey(path)) !== undefined ||
+              await vfsRequest(store.getKey(vfsDirectoryRange(dir(path)))) !== undefined) {
+            fail('EEXIST', 'A local entry already uses this mount path. Move it before mounting.');
+          }
+          remaining.push({ ...config, id: newVfsGeneration() });
+        }
+        await vfsRequest(meta.put(remaining, registry));
+        return remaining;
+      });
+    }
+
+    async function backend(path) {
+      if (!path.startsWith('/mnt/')) return local;
+      const name = path.split('/')[2];
+      const config = (await mounts()).find(item => item.bucket === name);
+      if (!config) {
+        clients.delete(name);
+        // Preserve pre-mount workspaces, but never save to a local shadow after an unmount.
+        if (await optional(local.stat('/mnt/' + name))) return local;
+        fail('ENOENT', 'No bucket is mounted at /mnt/' + name + '.');
+      }
+      if (clients.get(name)?.id !== config.id) {
+        const driver = await loadS3Driver();
+        const check = guard => vfsTransaction(database, 'readonly', async (_, meta) => {
+          checkVfsGeneration(vfsSessions.get(database), await vfsRequest(meta.get('state')));
+          if (!(await readMounts(meta)).some(item => item.id === config.id)) fail('ESTALE', 'The S3 mount changed.');
+        }, guard);
+        clients.set(name, { id: config.id, fs: driver.create(config, { bytes: vfsValueBytes, fileValue: vfsFileValue, check }) });
+      }
+      return clients.get(name).fs;
+    }
+    const fs = { ...local };
+    for (const method of ['stat', 'readdir', 'readFile', 'readBytes', 'openFile', 'write', 'mkdir', 'update', 'rm', 'setMetadata']) {
+      fs[method] = async (path, ...args) => {
+        const key = canonical(path);
+        if (!atMounts(key) && !(key === '/' && method === 'readdir')) return local[method](path, ...args);
+        if (key === '/mnt' || key === '/') {
+          const active = await mounts();
+          const legacy = key === '/mnt' && await optional(local.stat('/mnt', method === 'stat' ? args[0] : undefined));
+          if (legacy && !legacy.isDirectory) return local[method](path, ...args);
+          if (method === 'readdir') {
+            const names = (await optional(local.readdir(key, ...args))) ?? [];
+            return [...new Set([...names, ...(key === '/' ? ['mnt'] : active.map(m => m.bucket))])].sort();
+          }
+          if (method === 'stat') return legacy || virtualDirectory();
+          if (method === 'mkdir') {
+            if (args[0]?.recursive) return;
+            fail('EEXIST', key);
+          }
+          fail(['rm', 'mkdir', 'setMetadata'].includes(method) ? 'EBUSY' : 'EISDIR', key);
+        }
+        const store = await backend(key);
+        if (store === local) return local[method](path, ...args);
+        if (method === 'rm') args[0] = { ...args[0], directory: path.endsWith('/') };
+        return store[method](key, ...args);
+      };
+    }
+
+    // Legacy ls returns recursive, relative keys. Include implicit folders. An offline mount
+    // stays visible in a global overview and reports the connection error when opened directly.
+    async function entries(path, options = {}) {
+      const key = canonical(path);
+      const store = await backend(key);
+      if (store !== local) return store.entries(key, options, true);
+      const paths = await local.entries(key, options);
+      if (key !== '/' && key !== '/mnt') return paths;
+      const active = await mounts();
+      if (!active.length && (key !== '/' || paths.includes('mnt'))) return paths;
+      const prefix = key === '/' ? 'mnt/' : '';
+      const result = new Set(paths);
+      if (prefix) result.add(prefix);
+      await Promise.all(active.map(async mount => {
+        const folder = prefix + mount.bucket + '/';
+        result.add(folder);
+        const root = '/mnt/' + mount.bucket;
+        try {
+          for (const child of await (await backend(root)).entries(root, options, true)) result.add(folder + child);
+        } catch (error) {
+          if (key !== '/' || options.strict) throw error;
+        }
+      }));
+      return [...result].sort();
+    }
+
+    async function get(path, localGet) {
+      if (typeof path !== 'string' || !path.startsWith('/')) return localGet();
+      const key = canonical(path);
+      const store = await backend(key);
+      if (store === local && !(key === '/mnt' && path.endsWith('/'))) return localGet();
+      if (path.endsWith('/')) {
+        if (!(await fs.stat(key)).isDirectory) fail('ENOTDIR', path);
+        return '';
+      }
+      return store === local ? localGet() : store.get(key);
+    }
+
+    async function transfer(from, to, options, move) {
+      const src = canonical(from), dest = canonical(to);
+      const localTransfer = () => local[move ? 'mv' : 'cp'](from, to, options);
+      if (![src, dest].some(atMounts)) return localTransfer();
+      const [source, target] = await Promise.all([backend(src), backend(dest)]);
+      const active = await mounts();
+      const legacyRoot = [src, dest].includes('/mnt') && await optional(local.stat('/mnt'));
+      const isMount = path => (path === '/mnt' && !legacyRoot) || active.some(m => path === '/mnt/' + m.bucket) ||
+        (path === '/mnt' && active.length > 0);
+      if (isMount(dest) || (move && isMount(src)) || src === '/' || dest === '/') fail('EBUSY', 'Cannot replace or move a mount root.');
+      if (source === local && target === local && !isMount(src)) return localTransfer();
+      if (src === '/mnt') fail('EBUSY', 'Copy one bucket at a time.');
+      const original = await source.stat(src, options);
+      if (!original.isDirectory && (from.endsWith('/') || to.endsWith('/'))) fail('ENOTDIR', src);
+      if (original.isDirectory && (options.fileOnly || !(move || options.recursive))) fail('EISDIR', src);
+      if (src === dest && (move || (options.fileOnly && options.overwrite !== false))) return;
+      if (src === dest || dest.startsWith(dir(src)) || src.startsWith(dir(dest))) fail('EINVAL', dest);
+      const existing = await optional(target.stat(dest, options));
+      if (existing && options.overwrite === false) fail('EEXIST', dest);
+      if (existing && existing.isDirectory !== original.isDirectory) fail(existing.isDirectory ? 'EISDIR' : 'ENOTDIR', dest);
+      if (move && existing?.isDirectory && !options.mergeDirectories && (await target.readdir(dest, options)).length) fail('ENOTEMPTY', dest);
+      const files = [], folders = [];
+      async function copyFile(a, b) {
+        const file = await source.readFile(a, options);
+        await target.write(b, file.bytes, { ...options, mode: file.mode ?? (await source.stat(a, options)).mode,
+          implicitParents: original.isDirectory || options.implicitParents || options.mergeDirectories, exclusive: options.overwrite === false });
+        if (move) files.push({ path: a, file });
+      }
+      if (original.isDirectory) {
+        if (!existing) await target.mkdir(dest, { ...options, mode: original.mode, recursive: options.implicitParents || options.mergeDirectories });
+        folders.push(src);
+        for (const relative of await source.entries(src, options, true)) {
+          const a = dir(src) + relative, b = dir(dest) + relative;
+          if (relative.endsWith('/')) {
+            await target.mkdir(canonical(b), { ...options, recursive: true });
+            folders.push(canonical(a));
+          } else await copyFile(a, b);
+        }
+      } else await copyFile(src, dest);
+      // Finish all copies before removing originals. Never recursively remove a source
+      // directory: new entries arriving during the move must survive.
+      for (const { path, file } of files) {
+        await source.rm(path, { ...options, fileOnly: true, expectedFile: file });
+      }
+      if (move) for (const path of folders.reverse()) await source.rm(path, { ...options, force: true });
+    }
+    fs.cp = (a, b, opts = {}) => transfer(a, b, opts, false);
+    fs.mv = (a, b, opts = {}) => transfer(a, b, opts, true);
+
+    fs.addFolderTree = async (name, items, opts = {}) => {
+      const parent = canonical(opts.parent ?? '/');
+      const store = await backend(parent);
+      if (store === local) {
+        if (parent === '/mnt' || (parent === '/' && name === 'mnt')) fail('EBUSY', 'Manage mount points in S3 settings.');
+        return local.addFolderTree(name, items, opts);
+      }
+      if (!name || name === '.' || name === '..' || /[/\\\x00-\x1f\x7f]/.test(name)) fail('EINVAL', name);
+      const tree = validateVfsPreload(items.map(({ path, value }) => ({ path: '/' + path, value })));
+      let folder, suffix = 1;
+      await store.mkdir(parent, { ...opts, recursive: true });
+      while (true) {
+        folder = dir(parent) + name + (suffix === 1 ? '' : ' (' + suffix + ')');
+        try { await store.mkdir(folder, opts); break; }
+        catch (error) { if (opts.exclusive || error.code !== 'EEXIST') throw error; }
+        suffix++;
+      }
+      for (const item of tree) {
+        if (item.path.endsWith('/')) await store.mkdir(canonical(folder + item.path), { ...opts, recursive: true });
+        else await store.write(folder + item.path, item.value, { ...opts, implicitParents: true });
+      }
+      return dir(folder);
+    };
+
+    fs.snapshotTree = async (path, options = {}) => {
+      const root = canonical(path);
+      const active = root === '/' || atMounts(root) ? await mounts() : [];
+      if (!active.length && root === '/mnt' && !(await optional(local.stat(root)))) return [];
+      if (!active.length || (await backend(root) === local && root !== '/mnt' &&
+          (root !== '/' || options.exclude?.includes('mnt')))) {
+        const snapshot = await local.snapshotTree(path, options);
+        if (root === '/' && !options.exclude?.includes('mnt') && !snapshot.some(e => e.path === 'mnt' || e.path.startsWith('mnt/'))) {
+          if (snapshot.length >= options.maxEntries) throw new Error('Workspace snapshot exceeds the configured limit.');
+          snapshot.push({ path: 'mnt/', mode: 0o755, size: 0, mtime: 0, data: null });
+        }
+        return snapshot;
+      }
+      const result = [];
+      let total = 0;
+      for (const relative of await entries(root, { ...options, strict: true })) {
+        options.signal?.throwIfAborted();
+        if (options.exclude?.includes(relative.split('/')[0])) continue;
+        const full = dir(root) + relative;
+        const { size, mode, mtime, isDirectory } = await fs.stat(full, options);
+        total += size;
+        if (result.length >= options.maxEntries || total > options.maxBytes) throw new Error('Workspace snapshot exceeds the configured limit.');
+        result.push({ path: relative, size, mode, mtime: +mtime, data: isDirectory ? null : await fs.readBytes(full, options) });
+      }
+      return result;
+    };
+    fs.applyTreeChanges = async (path, changes, options = {}) => {
+      const base = dir(canonical(path));
+      const remote = [], localChanges = [];
+      for (const change of changes) {
+        const rel = change.path;
+        if (!rel || /[\\\x00-\x1f\x7f]/.test(rel) || rel.replace(/\/$/, '').split('/').some(p => !p || p === '.' || p === '..')) fail('EINVAL', rel);
+        const key = base + rel;
+        if (canonical(key) === '/mnt' && !(await optional(local.stat('/mnt')))) fail('EBUSY', key);
+        const store = await backend(canonical(key));
+        if (store === local) localChanges.push(change);
+        else remote.push({ ...change, store, key: canonical(key) });
+      }
+      for (const { store, key, before } of remote) {
+        const stat = await optional(store.stat(key, options));
+        if (!!before !== !!stat || (stat && (before.mtime !== +stat.mtime || before.size !== stat.size || before.mode !== stat.mode))) fail('ESTALE', key);
+      }
+      if (localChanges.length) await local.applyTreeChanges(path, localChanges, options);
+      for (const { store, key, path: relative, before, after } of remote) {
+        options.signal?.throwIfAborted();
+        const expectedFile = before?.data && { mtime: before.mtime, bytes: before.data };
+        if (!after) await store.rm(key, { ...options, expectedFile, directory: relative.endsWith('/') });
+        else if (relative.endsWith('/')) {
+          if (!before) await store.mkdir(key, { ...options, mode: after.mode });
+          await store.setMetadata(key, { ...options, mode: after.mode, mtime: after.mtime });
+        } else await store.write(key, after.data, { ...options, expectedFile, exclusive: !before, mode: after.mode, mtime: after.mtime });
+      }
+    };
+    fs.updateWithFile = async (path, updater, file, options) => {
+      const keys = [canonical(path), canonical(file.path)];
+      if (keys.includes('/mnt')) fail('EBUSY', 'Manage mount points in S3 settings.');
+      if ((await backend(keys[0])) !== local || (await backend(keys[1])) !== local) {
+        fail('EOPNOTSUPP', 'S3 cannot commit a two-file transaction.');
+      }
+      return local.updateWithFile(path, updater, file, options);
+    };
+    fs.entries = entries;
+    return { fs, list: mounts, configure, test: connect, entries, get };
   }
 
   function clearVfsSessionStorage() {
@@ -2019,6 +2307,7 @@
 
   class VirtualFileSystem extends EventTarget {
     #database;
+    #mounts;
     #loadDefaults;
     #connection = new AbortController();
     #channel;
@@ -2032,7 +2321,9 @@
       super();
       this.#database = database;
       this.#loadDefaults = loadDefaults;
-      this.fileSystem = createVfsFileSystem(database, vfsDirectoryRange);
+      this.#mounts = createVfsMounts(database, createVfsFileSystem(database, vfsDirectoryRange));
+      this.fileSystem = this.#mounts.fs;
+      this.s3Mounts = { list: this.#mounts.list, configure: this.#mounts.configure, test: this.#mounts.test };
       this.archive = createVfsArchive(this);
       this.recovery = createVfsRecovery(database, generation => this.#reset(generation));
       localResets.addEventListener(database.name, event => this.#reset(event.detail, true), { signal: this.#connection.signal });
@@ -2128,7 +2419,11 @@
       return this.fileSystem.update(key, updater, { ...options, implicitParents: true, directory: key.endsWith('/') });
     }
 
-    async getasync(key) {
+    getasync(key) {
+      return this.#mounts.get(key, () => this.#localGet(key));
+    }
+
+    async #localGet(key) {
       const record = await vfsTransaction(this.#database, 'readonly', async store => {
         const exact = await vfsRequest(store.get(key));
         if (exact) return exact;
@@ -2218,11 +2513,7 @@
       if (!path.endsWith('/')) {
         throw new Error('Invalid directory path');
       }
-      const folder = this.normalizeDirPath(path);
-      return vfsTransaction(this.#database, 'readonly', async (store) => {
-        const keys = await vfsRequest(store.getAllKeys(vfsDirectoryRange(folder)));
-        return keys.map((key) => key.slice(folder.length));
-      });
+      return this.#mounts.entries(path, { includeSelf: true });
     }
 
     normalizeDirPath(path) {
@@ -2265,8 +2556,15 @@
       return directory;
     }
 
-    readFolderTree(path) {
+    async readFolderTree(path) {
       const folder = this.normalizeDirPath(path);
+      if ((folder === '/' || folder.startsWith('/mnt/')) && (await this.s3Mounts.list()).length) {
+        const result = [];
+        for (const key of await this.#mounts.entries(folder, { strict: true })) {
+          result.push({ path: key, value: key.endsWith('/') ? '' : await this.getasync(folder + key) });
+        }
+        return result;
+      }
       return new Promise((resolve, reject) => {
         const transaction = this.#database.transaction('keyValueStore', 'readonly');
         const request = transaction.objectStore('keyValueStore').getAll(vfsDirectoryRange(folder));
@@ -2310,37 +2608,13 @@
       if (path.endsWith('/')) {
         throw new Error('Invalid file path');
       }
-      const transaction = this.#database.transaction(['keyValueStore'], 'readonly');
-      const store = transaction.objectStore('keyValueStore');
-      const getRequest = store.get(path);
-      getRequest.onsuccess = function (event) {
-        console.log(event.target.result ? event.target.result.value : '');
-      };
-      getRequest.onerror = function (event) {
-        console.error(`Error getting file at ${path}: ${event.target.errorCode}`);
-      };
+      return this.getasync(path).then(value => console.log(value));
     }
 
-    find(pattern) {
-      // Search for files or directories matching a specified pattern.
-      const transaction = this.#database.transaction(['keyValueStore'], 'readonly');
-      const store = transaction.objectStore('keyValueStore');
-      const cursorRequest = store.openCursor();
-      const matches = [];
-      cursorRequest.onsuccess = function (event) {
-        const cursor = event.target.result;
-        if (cursor) {
-          if (new RegExp(pattern).test(cursor.key)) {
-            matches.push(cursor.key);
-          }
-          cursor.continue();
-        } else {
-          console.log(matches.join('\n'));
-        }
-      };
-      cursorRequest.onerror = function (event) {
-        console.error(`Error finding pattern ${pattern}: ${event.target.errorCode}`);
-      };
+    async find(pattern) {
+      const expression = new RegExp(pattern);
+      const matches = (await this.ls('/')).map(path => '/' + path).filter(path => expression.test(path));
+      console.log(matches.join('\n'));
     }
 
 
@@ -2389,18 +2663,9 @@
       if (!path.startsWith('/') || path === '') {
         throw new Error('Invalid path');
       }
-      const transaction = this.#database.transaction(['keyValueStore'], 'readonly');
-      const store = transaction.objectStore('keyValueStore');
-      const getRequest = store.get(path);
-      getRequest.onsuccess = function (event) {
-        const content = event.target.result ? event.target.result.value : '';
-        if (new RegExp(pattern).test(content)) {
-          console.log(`${path}: ${content}`);
-        }
-      };
-      getRequest.onerror = function (event) {
-        console.error(`Error getting file at ${path}: ${event.target.errorCode}`);
-      };
+      return this.getasync(path).then(content => {
+        if (new RegExp(pattern).test(content)) console.log(`${path}: ${content}`);
+      });
     }
 
   }

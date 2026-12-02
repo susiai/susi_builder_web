@@ -4,7 +4,7 @@ Open [Imprint](https://susi.ai/impressum.html) from the Home footer for the oper
 
 ## Where is my data stored?
 
-The notice describes the browser storage used for project files, settings, conversations, and downloaded models. Builder’s workspace is stored on the device. Use **Configuration → Workspace** to export or remove it, or use the browser’s site-data controls. See [Workspace](../07-configuration/07-configuration_workspace.md) for the differences between a backup, a default-file reset, and clearing everything.
+The notice describes the browser storage used for project files, settings, conversations, and downloaded models. Builder’s workspace is stored on the device. Use **Configuration → Workspace** to export or remove it, or use the browser’s site-data controls. See [Workspace](../07-configuration/08-configuration_workspace.md) for the differences between a backup, a default-file reset, and clearing everything.
 
 ## What data can go to a service?
 

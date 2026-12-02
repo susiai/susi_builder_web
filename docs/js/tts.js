@@ -48,7 +48,7 @@ const tts = (() => {
 	const download = (vfs, report, signal, device) =>
 		transformerModelAssets.download(vfs, transformerModelAssets.speechAssets(manifest, device), report, signal);
 
-	function apiSettings(endpoint, model, voice) {
+	function apiSettings(endpoint, model, voice, requiresKey) {
 		const url = new URL(endpoint.trim());
 		const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 		if ((url.protocol !== "https:" && !(loopback && url.protocol === "http:")) ||
@@ -58,7 +58,8 @@ const tts = (() => {
 		model = model.trim();
 		if (!model) throw new Error("Enter the Realtime model ID.");
 		if (!apiVoices.includes(voice)) throw new Error("Choose a Realtime voice.");
-		return { provider: "api", endpoint: url.href.replace(/\/+$/, ""), model, voice };
+		return { provider: "api", endpoint: url.href.replace(/\/+$/, ""), model, voice,
+			keyRequired: url.hostname === "api.openai.com" || requiresKey };
 	}
 
 	function readApiKey(endpoint) {
@@ -72,17 +73,29 @@ const tts = (() => {
 		sessionStorage.removeItem(apiKeyStorage);
 	}
 
-	async function saveApiSettings(endpoint, model, voice, key) {
-		const settings = apiSettings(endpoint, model, voice);
+	function apiFormSettings(endpoint, model, voice, key) {
 		key = key.trim();
-		if (!key || /[^\x21-\x7e]/.test(key)) throw new Error("Enter an API key without spaces or control characters.");
-		const previous = sessionStorage.getItem(apiKeyStorage);
-		sessionStorage.setItem(apiKeyStorage, JSON.stringify({ endpoint: settings.endpoint, key }));
-		if (!await pageSettings.save("speechOutput", { provider: "api", apiEndpoint: settings.endpoint,
-			apiModel: settings.model, apiVoice: settings.voice })) {
-			if (previous === null) clearApiKey();
-			else sessionStorage.setItem(apiKeyStorage, previous);
-			throw new Error("Could not save speech output settings.");
+		const settings = apiSettings(endpoint, model, voice, Boolean(key));
+		if (settings.keyRequired && !key) throw new Error("Enter your OpenAI API key.");
+		if (/[^\x21-\x7e]/.test(key)) throw new Error("Enter an API key without spaces or control characters.");
+		return { ...settings, apiKey: key };
+	}
+
+	async function saveApiSettings(endpoint, model, voice, inputKey) {
+		const { apiKey: key, ...settings } = apiFormSettings(endpoint, model, voice, inputKey);
+		const changeKey = key || readApiKey(settings.endpoint);
+		const previous = changeKey ? sessionStorage.getItem(apiKeyStorage) : null;
+		if (key) sessionStorage.setItem(apiKeyStorage, JSON.stringify({ endpoint: settings.endpoint, key }));
+		else if (changeKey) clearApiKey();
+		try {
+			if (!await pageSettings.save("speechOutput", { provider: "api", apiEndpoint: settings.endpoint,
+				apiModel: settings.model, apiVoice: settings.voice, apiRequiresKey: settings.keyRequired })) {
+				throw new Error("Could not save speech output settings.");
+			}
+		} catch (error) {
+			if (previous !== null) sessionStorage.setItem(apiKeyStorage, previous);
+			else if (changeKey) clearApiKey();
+			throw error;
 		}
 		return settings;
 	}
@@ -91,9 +104,10 @@ const tts = (() => {
 		const settings = await pageSettings.read("speechOutput");
 		if (settings.provider === "off") return;
 		if (settings.provider === "api") {
-			const api = apiSettings(settings.apiEndpoint, settings.apiModel, settings.apiVoice);
-			if (readApiKey(api.endpoint)) return api;
-			return;
+			// Speech output settings saved before apiRequiresKey always used a key.
+			const api = apiSettings(settings.apiEndpoint, settings.apiModel, settings.apiVoice, settings.apiRequiresKey !== false);
+			if (api.keyRequired && !readApiKey(api.endpoint)) return;
+			return api;
 		}
 		if (validSettings(settings) && !(await missingAssets(vfs, settings.device, true)).length) {
 			const { language, device, voice = "default" } = settings;
@@ -372,9 +386,13 @@ const tts = (() => {
 		}
 	}
 
-	async function synthesizeApi({ endpoint, model, voice }, text, signal, queue, report) {
-		const key = readApiKey(endpoint);
-		if (!key) throw new Error("Enter the speech output API key in Models.");
+	async function synthesizeApi({ endpoint, model, voice, keyRequired = true, apiKey }, text, signal, queue, report) {
+		const headers = { "Content-Type": "application/json" };
+		if (keyRequired) {
+			const key = apiKey ?? readApiKey(endpoint);
+			if (!key) throw new Error("Enter the speech output API key in Models.");
+			headers.Authorization = `Bearer ${key}`;
+		}
 		const request = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
 		const session = {
 			type: "realtime", model, output_modalities: ["audio"], tools: [],
@@ -385,13 +403,21 @@ const tts = (() => {
 			// Only the short-lived client secret is used in the WebSocket handshake.
 			const response = await fetch(`${endpoint}/client_secrets`, {
 				method: "POST", signal: request, credentials: "omit", redirect: "error", cache: "no-store",
-				headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+				headers,
 				body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 60 }, session })
 			});
 			if (!response.ok) {
-				await response.body?.cancel();
-				const detail = [401, 403].includes(response.status) ? " Check the speech output API key and model access." : "";
-				throw new Error(`Speech output API returned HTTP ${response.status}.${detail}`);
+				const message = [`Speech output API returned HTTP ${response.status}.`];
+				const type = response.headers.get("Content-Type") || "";
+				if (/\bjson\b/i.test(type)) {
+					const problem = await response.json().catch(() => null);
+					const detail = problem?.detail || problem?.error?.message;
+					if (typeof detail === "string" && detail.trim()) message.push(detail.trim().slice(0, 500));
+				} else {
+					await response.body?.cancel();
+				}
+				if ([401, 403].includes(response.status)) message.push("Check the speech output API key and model access.");
+				throw new Error(message.join(" "));
 			}
 			({ value: token } = await response.json());
 		} catch (error) {
@@ -549,7 +575,7 @@ const tts = (() => {
 	}
 
 	return { languages, voices, validSettings, activeSettings, missingAssets, download, play, close,
-		apiDefaults, apiVoices, readApiKey, saveApiSettings, clearApiKey,
+		apiDefaults, apiVoices, apiFormSettings, readApiKey, saveApiSettings, clearApiKey,
 		prepare: async (vfs, settings) => {
 			if (settings?.provider === "browser" && settings.device === "webgpu") await prepareEngine(vfs, settings.device).ready;
 		},

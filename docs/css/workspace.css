@@ -70,14 +70,24 @@
 	display: block;
 }
 
-#relay-controls {
+#relay-controls,
+#s3-controls {
 	min-inline-size: 0;
 	margin: 0;
 	padding: 0;
 	border: 0;
 }
 
-#relay-result:not(:empty) {
+#s3-controls input + label {
+	margin-top: 0.65rem;
+}
+
+#s3-status:empty {
+	display: none;
+}
+
+#relay-result:not(:empty),
+#s3-status:not(:empty) {
 	padding: 0.75rem 1rem;
 	border-inline-start: 2px solid var(--color-primary);
 	background: var(--color-surface-inset);

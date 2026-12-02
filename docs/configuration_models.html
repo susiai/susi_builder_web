@@ -33,7 +33,13 @@
 				border: 1px solid var(--color-border);
 				border-radius: var(--radius);
 			}
-			:is(#speech-status, #speech-output-status)[data-error] { color: var(--color-accent-detail); }
+			:is(#speech-status, #speech-output-status, .speech-test [role="status"])[data-error] { color: var(--color-accent-detail); }
+			.speech-test { border-block-start: 1px solid var(--color-border); padding-block-start: 1rem; }
+			.speech-test .model-actions { margin-block-start: 0.75rem; }
+			.speech-test [role="status"] { white-space: pre-wrap; overflow-wrap: anywhere; }
+			@media (max-width: 40rem) {
+				:is(#speech-api-settings, #speech-output-api-settings) .model-key-entry { grid-template-columns: minmax(0, 1fr); }
+			}
 			:is(#speech-progress, #speech-output-progress) { width: 100%; accent-color: var(--color-primary); }
 		</style>
 		<script defer src="js/select-picker.js"></script>
@@ -381,7 +387,7 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 							<div class="model-fields">
 								<div>
 									<label for="speech-model">Whisper model</label>
-									<select id="speech-model">
+									<select id="speech-model" required>
 										<option value="">Choose a Whisper model</option>
 										<option value="whisper-tiny">Whisper Tiny · multilingual</option>
 										<option value="whisper-tiny.en">Whisper Tiny · English</option>
@@ -413,7 +419,10 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 							<label for="speech-api-endpoint">Endpoint URL</label>
 							<div class="model-key-entry">
 								<input id="speech-api-endpoint" type="url" required spellcheck="false" />
-								<button id="speech-api-openai" type="button">Use OpenAI</button>
+								<div class="model-actions">
+									<button id="speech-api-openai" type="button">Use OpenAI</button>
+									<button id="speech-api-susi-brain" type="button">Use SUSI Brain</button>
+								</div>
 							</div>
 							<div class="model-fields">
 								<div>
@@ -426,8 +435,9 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 										aria-describedby="speech-api-help" />
 								</div>
 							</div>
-							<p id="speech-api-help">Audio is sent to this endpoint. Enter the key for this browser tab.
-								OpenAI requires a key.</p>
+							<p id="speech-api-help">Audio is sent to this endpoint. <b>Use SUSI Brain</b> selects model <code>small</code>
+								on your local server. Leave the key blank unless your server requires one. OpenAI requires a key.
+								Any key you enter is stored in this tab when you save.</p>
 							<p>OpenAI uses <code>gpt-transcribe</code> for audio attachments and completed microphone recordings.
 								<a href="https://developers.openai.com/api/docs/guides/transcription" target="_blank"
 									rel="noopener noreferrer">OpenAI transcription guide</a></p>
@@ -438,6 +448,18 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 						</div>
 						<progress id="speech-progress" aria-label="Whisper download progress" hidden></progress>
 						<p id="speech-status" role="status"></p>
+					</form>
+					<form id="speech-test-form" class="speech-test" aria-labelledby="speech-test-title" hidden>
+						<h3 id="speech-test-title">Test transcription</h3>
+						<p>Transcribe the English sample “And so, my fellow Americans” or choose an audio file in your selected language.
+							Via API sends the test audio to the endpoint above.</p>
+						<label for="speech-test-input">Use your own audio (optional)</label>
+						<input id="speech-test-input" type="file" accept="audio/*" />
+						<div class="model-actions">
+							<button id="speech-test-run" type="submit" disabled>Test transcription</button>
+							<button id="speech-test-stop" type="button" hidden>Stop test</button>
+						</div>
+						<p id="speech-test-status" role="status"></p>
 					</form>
 				</section>
 				<section id="speech-output" aria-labelledby="speech-output-title">
@@ -479,7 +501,10 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 							<label for="speech-output-api-endpoint">Realtime endpoint URL</label>
 							<div class="model-key-entry">
 								<input id="speech-output-api-endpoint" type="url" required spellcheck="false" />
-								<button id="speech-output-api-openai" type="button">Use OpenAI</button>
+								<div class="model-actions">
+									<button id="speech-output-api-openai" type="button">Use OpenAI</button>
+									<button id="speech-output-api-susi-brain" type="button">Use SUSI Brain</button>
+								</div>
 							</div>
 							<div class="model-fields">
 								<div>
@@ -492,12 +517,20 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 								</div>
 								<div>
 									<label for="speech-output-api-key">API key</label>
-									<input id="speech-output-api-key" type="password" required autocomplete="off" spellcheck="false"
+									<input id="speech-output-api-key" type="password" autocomplete="off" spellcheck="false"
 										aria-describedby="speech-output-api-help" />
 								</div>
 							</div>
-							<p id="speech-output-api-help">When you click the speaker in Chat, the reply text is sent to this endpoint.
-								The key is stored for this browser tab.</p>
+							<p id="speech-output-api-help"><b>Use SUSI Brain</b> selects <code>http://127.0.0.1:8042/v1/realtime</code>
+								and model ID <code>small</code>. Leave the key blank unless your server requires one. OpenAI requires a key.</p>
+							<details>
+								<summary>Why does SUSI Brain say “No synthesis model is enabled”?</summary>
+								<p>Open the local <a href="http://127.0.0.1:8042/tts-configuration.html" target="_blank" rel="noopener noreferrer">Text-to-speech Configuration</a>.
+									Add your synthesis endpoint and switch an installed speech model to <b>On</b>.
+									For local Ollama, the endpoint is <code>http://127.0.0.1:11434/v1</code>.
+									Keep <code>small</code> as the model ID in Builder and choose <b>Test speech output</b> again.</p>
+							</details>
+							<p>Clicking the speaker in Chat sends the reply text to this endpoint. Any key you enter is stored in this tab.</p>
 							<p><a href="https://developers.openai.com/api/docs/guides/voice-agents#build-a-chained-voice-workflow"
 								target="_blank" rel="noopener noreferrer">OpenAI chained voice workflow</a></p>
 						</fieldset>
@@ -507,6 +540,17 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 						</div>
 						<progress id="speech-output-progress" aria-label="Chatterbox download progress" hidden></progress>
 						<p id="speech-output-status" role="status"></p>
+					</form>
+					<form id="speech-output-test-form" class="speech-test" aria-labelledby="speech-output-test-title" hidden>
+						<h3 id="speech-output-test-title">Test speech output</h3>
+						<p>Listen to the selected voice. Via API sends the test text to the endpoint above.</p>
+						<label for="speech-output-test-input">Test text</label>
+						<input id="speech-output-test-input" type="text" required value="Hello! This is a speech test." />
+						<div class="model-actions">
+							<button id="speech-output-test-run" type="submit" disabled>Test speech output</button>
+							<button id="speech-output-test-stop" type="button" hidden>Stop test</button>
+						</div>
+						<p id="speech-output-test-status" role="status"></p>
 					</form>
 				</section>
 			</main>

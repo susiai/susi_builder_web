@@ -1,0 +1,113 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { test } = require("node:test");
+const { pathToFileURL } = require("node:url");
+let chromium;
+try { ({ chromium } = require("playwright")); } catch (error) { if (error.code !== "MODULE_NOT_FOUND") throw error; }
+
+test("speech tests submit the displayed model and credentials without changing saved settings", { skip: !chromium }, async t => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
+		args: ["--disable-gpu", "--disable-breakpad", "--single-process", "--no-zygote", "--autoplay-policy=no-user-gesture-required"] });
+	t.after(() => browser.close());
+	const page = await browser.newPage();
+	const calls = [];
+	const endpoint = "https://brain.example/v1";
+	await page.route(endpoint + "/**", async route => {
+		const request = route.request();
+		calls.push({ url: request.url(), auth: await request.headerValue("authorization"), body: request.postDataBuffer() });
+		const json = request.url().endsWith("/client_secrets") ? { value: "temporary-token" } : { text: "My fellow Americans." };
+		await route.fulfill({ json, headers: { "Access-Control-Allow-Origin": "*" } });
+	});
+	let narration;
+	function readAloud(socket) {
+		socket.onMessage(message => {
+			narration = JSON.parse(message).response.input[0].content[0].text;
+			socket.send(JSON.stringify({ type: "response.output_audio.delta", delta: "AAAAAA==" }));
+			socket.send(JSON.stringify({ type: "response.done", response: { status: "completed" } }));
+		});
+		socket.send(JSON.stringify({ type: "session.created" }));
+	}
+	await page.routeWebSocket("wss://brain.example/v1/realtime?model=smart", readAloud);
+	await page.routeWebSocket("ws://127.0.0.1:8042/v1/realtime?model=small", readAloud);
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/configuration_models.html")).href);
+	for (const [prefix, apiPath] of [["speech", "/audio/transcriptions"], ["speech-output", "/realtime"]]) {
+		const field = name => page.locator("#" + prefix + "-" + name);
+		await field("form").getByLabel("Via API").check();
+		await field("api-endpoint").fill(endpoint + apiPath);
+		await field("api-model").fill("small");
+		await field("api-key").fill("saved-key");
+		await field("form").getByRole("button", { name: "Save API settings" }).click();
+		await field("status").filter({ hasText: "settings saved" }).waitFor();
+
+		await field("api-model").fill("smart");
+		await field("api-key").fill(prefix === "speech" ? "" : "trial-key");
+		if (prefix === "speech-output") await field("test-input").fill("Read this sentence.");
+		await field("test-run").click();
+		await field("test-status").filter({ hasText: prefix === "speech" ? "My fellow Americans." : "test finished" }).waitFor();
+	}
+	assert.equal(calls.length, 2);
+	assert.equal(calls[0].auth, null);
+	assert.match(calls[0].body.toString("latin1"), /name="model"\r\n\r\nsmart/);
+	assert.ok(calls[0].body.includes(Buffer.from("WAVE")));
+	assert.equal(calls[1].auth, "Bearer trial-key");
+	assert.equal(JSON.parse(calls[1].body).session.model, "smart");
+	assert.equal(narration, "Read this sentence.");
+
+	await page.reload();
+	for (const prefix of ["speech", "speech-output"]) {
+		await page.locator("#" + prefix + "-provider-options:enabled").waitFor();
+		assert.equal(await page.locator("#" + prefix + "-api-key").inputValue(), "saved-key");
+		assert.equal(await page.locator("#" + prefix + "-api-model").inputValue(), "small");
+	}
+
+	const form = page.locator("#speech-form");
+	const brainUrl = "http://127.0.0.1:8042/v1/audio/transcriptions";
+	await form.getByRole("button", { name: "Use OpenAI" }).click();
+	assert.equal(await form.getByLabel("Endpoint URL").inputValue(), "https://api.openai.com/v1/audio/transcriptions");
+	assert.equal(await form.getByLabel("Model ID").inputValue(), "gpt-transcribe");
+	await form.getByLabel("API key", { exact: true }).fill("openai-trial-key");
+	await form.getByRole("button", { name: "Use SUSI Brain" }).click();
+	assert.equal(await form.getByLabel("Endpoint URL").inputValue(), brainUrl);
+	assert.equal(await form.getByLabel("Model ID").inputValue(), "small");
+	assert.equal(await form.getByLabel("API key", { exact: true }).inputValue(), "");
+	await page.route(brainUrl, route => route.fulfill({ json: { text: "Local transcript." }, headers: { "Access-Control-Allow-Origin": "*" } }));
+	const request = page.waitForRequest(brainUrl);
+	await page.locator("#speech-test-run").click();
+	const transcription = await request;
+	assert.equal(await transcription.headerValue("authorization"), null);
+	assert.match(transcription.postDataBuffer().toString("latin1"), /name="model"\r\n\r\nsmall/);
+	await page.locator("#speech-test-status").filter({ hasText: "Local transcript." }).waitFor();
+	await form.getByRole("button", { name: "Save API settings" }).click();
+	await page.locator("#speech-status").filter({ hasText: "settings saved" }).waitFor();
+
+	const output = page.locator("#speech-output-form");
+	const realtimeUrl = "http://127.0.0.1:8042/v1/realtime";
+	await output.getByRole("button", { name: "Use OpenAI" }).click();
+	assert.equal(await output.getByLabel("Realtime endpoint URL").inputValue(), "https://api.openai.com/v1/realtime");
+	await output.getByLabel("API key", { exact: true }).fill("openai-trial-key");
+	await output.getByRole("combobox", { name: "Voice", exact: true }).selectOption("echo");
+	await output.getByRole("button", { name: "Use SUSI Brain" }).click();
+	assert.equal(await output.getByLabel("Realtime endpoint URL").inputValue(), realtimeUrl);
+	assert.equal(await output.getByLabel("Model ID").inputValue(), "small");
+	assert.equal(await output.getByLabel("API key", { exact: true }).inputValue(), "");
+	const secretUrl = realtimeUrl + "/client_secrets";
+	await page.route(secretUrl, route => route.fulfill({ json: { value: "temporary-token" }, headers: { "Access-Control-Allow-Origin": "*" } }));
+	const sessionRequest = page.waitForRequest(secretUrl);
+	await page.locator("#speech-output-test-run").click();
+	const secret = await sessionRequest;
+	assert.equal(await secret.headerValue("authorization"), null);
+	assert.equal(secret.postDataJSON().session.model, "small");
+	assert.equal(secret.postDataJSON().session.audio.output.voice, "echo");
+	await page.locator("#speech-output-test-status").filter({ hasText: "test finished" }).waitFor();
+	await output.getByRole("button", { name: "Save API settings" }).click();
+	await page.locator("#speech-output-status").filter({ hasText: "settings saved" }).waitFor();
+	await page.reload();
+	await page.locator("#speech-provider-options:enabled").waitFor();
+	assert.equal(await form.getByLabel("Endpoint URL").inputValue(), brainUrl);
+	assert.equal(await form.getByLabel("Model ID").inputValue(), "small");
+	await page.locator("#speech-output-provider-options:enabled").waitFor();
+	assert.equal(await output.getByLabel("Realtime endpoint URL").inputValue(), realtimeUrl);
+	assert.equal(await output.getByLabel("Model ID").inputValue(), "small");
+});
