@@ -35,7 +35,7 @@ test("Ask the Manual advances for the View chapter returned by Chat", async () =
 	const { journal, run } = fixture("manual", 0, "chat");
 	const search = path => journal.signal("library-result", { tool: "search_manual", project: run.project,
 		result: JSON.stringify({ matches: [{ path }] }) });
-	await search("/Library/Manual/07-configuration/06-configuration_workspace.md");
+	await search("/Library/Manual/07-configuration/07-configuration_workspace.md");
 	assert.equal(run.step, 0);
 	const view = "/Library/Manual/10-reference/02-view.md";
 	await search(view);

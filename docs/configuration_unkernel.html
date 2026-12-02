@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Unkernel Relay Settings for the Linux Terminal · SUSI Builder</title>
+		<meta name="description" content="Run a Wisp relay on localhost, test its internet connection, and choose the WebSocket address used by the Unkernel Debian Linux terminal." />
+		<meta name="keywords" content="Unkernel relay, Wisp proxy, localhost port 6680, Linux terminal internet access, WebSocket endpoint" />
+		<link rel="canonical" href="https://susi.ai/configuration_unkernel.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/configuration_unkernel.html" />
+		<meta property="og:title" content="Unkernel Relay Settings for the Linux Terminal · SUSI Builder" />
+		<meta property="og:description" content="Run a Wisp relay on localhost, test its internet connection, and choose the WebSocket address used by the Unkernel Debian Linux terminal." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/workspace.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/unkernel-relay.js"></script>
+		<script defer src="js/unkernel-relay-settings.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#unkernel-relay"></iframe>
+		<header><h1>Unkernel Relay</h1>
+			<p>Give the Debian terminal internet access through your computer or another Wisp relay you trust.</p>
+		</header>
+		<main id="layout">
+			<div class="workspace-columns">
+				<section aria-labelledby="connection-title">
+					<h2 id="connection-title">Terminal connection</h2>
+					<form id="relay-form">
+						<fieldset id="relay-controls" aria-labelledby="connection-title" disabled>
+							<label for="relay-address">WebSocket address</label>
+							<input id="relay-address" type="url" value="ws://127.0.0.1:6680/" required spellcheck="false" aria-describedby="relay-address-help" />
+							<p id="relay-address-help">Keep the default address for a relay on this computer. For a remote relay, enter its URL, such as <code>wss://relay.example.org:8443/wisp/</code>.</p>
+							<label><input id="relay-enabled" type="checkbox" /> Use this relay in the Linux terminal</label>
+							<p>Enabling this setting also sends APT downloads through the relay. Leave unchecked to use the default public relay and Debian package mirror. Changes save to this workspace when you leave the address field or change the checkbox.</p>
+							<div class="workspace-actions">
+								<button id="relay-test" type="button">Test relay</button>
+								<a id="relay-terminal" href="build_unkernel-linux-bash.html">Open Linux Terminal</a>
+							</div>
+						</fieldset>
+					</form>
+					<p id="relay-save-status" role="status" data-vfs-open-status></p>
+					<p id="relay-result" role="status"></p>
+					<p><strong>Test relay</strong> is optional. It requests the HTTP headers from <code>example.com</code> through the relay.</p>
+				</section>
+				<section aria-labelledby="host-title">
+					<h2 id="host-title">Start a relay on your computer</h2>
+					<p>On the computer running the browser, download <a href="https://github.com/susiai/susi_builder_web/blob/master/relay/wisp.py">wisp.py</a>
+						using GitHub’s <strong>Download raw file</strong> control. Open a host terminal in the download folder and run the following command.</p>
+					<pre><code>python3.12 wisp.py</code></pre>
+					<p>Leave the host terminal open, select <strong>Use this relay in the Linux terminal</strong>, and open a new Debian shell. Stop the host relay with Ctrl+C.</p>
+					<details><summary>Windows, Node.js, Java, or a different port</summary>
+						<p>Choose a file from the <a href="https://github.com/susiai/susi_builder_web/tree/master/relay">relay folder</a>. Run one of these commands from its folder as a regular user.</p>
+						<dl>
+							<dt>Windows PowerShell</dt><dd><code>.\wisp.ps1</code></dd>
+							<dt>Windows Script Host with wisp.ps1 in the same folder</dt><dd><code>cscript //nologo wisp.vbs</code></dd>
+							<dt>Node.js</dt><dd><code>node wisp.js</code></dd>
+							<dt>Java Development Kit 11 or newer</dt><dd><code>java WispRelay.java</code></dd>
+						</dl>
+						<p>For port 7000, run <code>python3.12 wisp.py --port 7000</code> or <code>.\wisp.ps1 -Port 7000</code> and enter <code>ws://127.0.0.1:7000/</code> here.</p>
+					</details>
+					<details><summary>Connection problems and remote relays</summary>
+						<p>The supplied relays allow <code>https://susi.ai</code> and local HTTP or HTTPS sites on <code>localhost</code>, <code>127.0.0.1</code>, or <code>[::1]</code> on any port by default. This page’s origin is <code id="relay-origin">https://susi.ai</code>.
+							For another hostname, supply a replacement list of exact origins on startup with <code>--origin</code> (use <code>-Origin</code> in PowerShell).
+							Builder opened from disk uses the same address. The defaults accept the <code>null</code> origin used by local files and other opaque pages.</p>
+						<p>If the handshake fails, check the host’s listening address and port, the browser’s local-network permission, and the allowed origin.
+							If the browser blocks an insecure WebSocket, use <code>wss://</code> with a certificate trusted for that hostname.</p>
+						<p>The supplied host programs listen on loopback. For a relay on a different machine, use a reachable Wisp service or publish the loopback service through a WebSocket-capable TLS reverse proxy.
+							If Wisp connects but the test receives no HTTP response, check DNS and outbound TCP port 80 on that machine.</p>
+						<p>From Debian, <code>host.unkernel</code> reaches the supplied relay host’s loopback services. For example, try <code>curl http://host.unkernel:8000/</code> when a local web server is running there.</p>
+					</details>
+					<p><a href="library_manual.html?chapter=07-configuration/06-configuration_unkernel.md">Read the Unkernel Relay manual</a></p>
+				</section>
+			</div>
+		</main>
+	</body>
+</html>

@@ -67,10 +67,12 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 51; // Set by tools/sync-vfs-preload.py.
-  const manualRoutesMigration = 'manual-page-names-v6';
+  const bundledManualEdition = 61; // Set by tools/sync-vfs-preload.py.
+  const manualRoutesMigration = 'manual-page-names-v7';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
+    ['07-configuration/06-configuration_workspace.md', '07-configuration/07-configuration_workspace.md'],
+    ['07-configuration/07-configuration_unkernel.md', '07-configuration/06-configuration_unkernel.md'],
     ['06-library/06-library_notebook.md', '06-library/05-library_notebook.md'],
     ['06-library/05-library_skillcreator.md', '06-library/06-library_skillcreator.md'],
     ['06-library/06-library_archive.md', '06-library/03-library_archive.md'],
@@ -97,7 +99,7 @@
     ['07-configuration/03-', 'tools', 'configuration_tools'],
     ['07-configuration/04-', 'mcp', 'configuration_mcp'],
     ['07-configuration/05-', 'browser', 'configuration_browser'],
-    ['07-configuration/06-', 'workspace', 'configuration_workspace'],
+    ['07-configuration/06-', 'workspace', 'configuration_workspace', '07-configuration/07-'],
   ]) {
     renamedManualChapters.set(prefix + oldStem + '.md', newPrefix + newStem + '.md');
     renamedBuilderPages.set(oldStem + '.html', newStem + '.html');

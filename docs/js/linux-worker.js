@@ -23,7 +23,7 @@ onconnect = ({ ports: [client] }) => {
         if (data === "initialize") {
             try {
                 if (typeof serveLinuxRequest === "undefined") {
-                    importScripts("vfs.js", "vfs-projects.js", "susi-unkernel-fs.js", "linux-runtime.js", "linux-host.js");
+                    importScripts("vfs.js", "vfs-projects.js", "workspace-config-store.js", "unkernel-relay.js", "susi-unkernel-fs.js", "linux-runtime.js", "linux-host.js");
                 }
                 client.postMessage("ready");
             } catch { client.postMessage("unavailable"); }

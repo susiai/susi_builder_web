@@ -12,7 +12,7 @@ Download or clone the Builder source, extract it, and open `docs/index.html`. Pr
 
 ## Where did my project or chat go?
 
-Workspace data is tied to the browser profile and the address you opened. If the list looks empty, check whether you switched from the hosted site to localhost, changed profiles, or opened a checkout from disk. Use [Workspace](07-configuration/06-configuration_workspace.md) to inspect and restore a backup from the original profile. To transfer just one chat, export and import JSON in [Chat](02-chat.md).
+Workspace data is tied to the browser profile and the address you opened. If the list looks empty, check whether you switched from the hosted site to localhost, changed profiles, or opened a checkout from disk. Use [Workspace](07-configuration/07-configuration_workspace.md) to inspect and restore a backup from the original profile. To transfer just one chat, export and import JSON in [Chat](02-chat.md).
 
 ## Can I build, edit, or publish without writing code?
 

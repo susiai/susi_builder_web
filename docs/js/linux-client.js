@@ -50,7 +50,7 @@ const susiLinuxClient = (() => {
             if (vfs.wasReset || globalThis.isWorkspaceRecovering?.()) throw new Error("The workspace was reset. Reload Builder.");
             if (data.type !== "finish") await vfs.checkRun(data.guard);
             const worker = await connect();
-            if (!worker) await loadBuilderScripts("susi-unkernel-fs.js", "linux-runtime.js", "linux-host.js");
+            if (!worker) await loadBuilderScripts("workspace-config-store.js", "unkernel-relay.js", "susi-unkernel-fs.js", "linux-runtime.js", "linux-host.js");
             active.throwIfAborted();
             const { guard } = data;
             const packet = { ...data, databaseName: vfs.databaseName,

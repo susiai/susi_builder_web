@@ -63,7 +63,7 @@
                 reportHistory("Could not open Linux terminal history. " + error.message);
             }
             await susiLinuxClient.shell(workspace, terminal.cols, terminal.rows, {
-                signal, status, onOpen({ output, kernelRelease, notice }, send) {
+                signal, status, onOpen({ output, kernelRelease, relay, notice }, send) {
                     active.send = send;
                     active.lines = terminal.onLineFeed(() => {
                         if (globalThis.questJournal?.state.active !== "worlds") return;
@@ -72,7 +72,8 @@
                         globalThis.questJournal.terminalLine?.(line?.translateToString(true));
                     });
                     const linux = kernelRelease ? "Linux " + kernelRelease : "Linux";
-                    status([linux + " is running", "SUSI workspace mounted at ~/susi", notice].filter(Boolean).join(" · "));
+                    const network = relay ? "Relay " + new URL(relay).host : "Public relay";
+                    status([linux + " is running", "SUSI workspace mounted at ~/susi", network, notice].filter(Boolean).join(" · "));
                     updateControls();
                     chat.setReady(true);
                     terminal.focus();

@@ -8,7 +8,7 @@ In [Library Editor](../06-library/02-library_editor.md), check `Skills/accessibi
 
 ## Builder Manual · Find a control
 
-Ask “Search the Builder Manual for workspace backup. Which button saves a copy I can move to another browser?” The `search_manual` result can point to [Workspace storage, backups, restore, and reset](../07-configuration/06-configuration_workspace.md). Its backup steps name **Download workspace backup** and explain what the ZIP contains.
+Ask “Search the Builder Manual for workspace backup. Which button saves a copy I can move to another browser?” The `search_manual` result can point to [Workspace storage, backups, restore, and reset](../07-configuration/07-configuration_workspace.md). Its backup steps name **Download workspace backup** and explain what the ZIP contains.
 
 ## Interaction Notebook · Recall a decision
 

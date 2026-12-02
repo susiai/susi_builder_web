@@ -22,13 +22,17 @@ In the terminal, `~/susi` is the full workspace. A project under `/Apps/Example/
 
 Shared files belong to Linux user 1000. Use a native Linux directory for symbolic links, Unix ownership changes, or tools that rely on native locking and file handles. If a shared file reports a stale handle after being replaced or renamed, reopen it.
 
-Use `sudo apt-get update` followed by a package install, such as `sudo apt-get install binutils`, to add Debian packages. APT downloads from the configured Debian HTTPS mirror and verifies signed package indexes. Packages and native home files live on the Linux disk, separately from the VFS.
+Use `sudo apt-get update` followed by a package install, such as `sudo apt-get install git`, to add Debian packages. With a relay enabled, APT connects to the configured Debian repositories through that relay. Otherwise Builder fetches packages from the Shandong University Debian mirror over HTTPS. If APT reports a 503 at `198.51.100.1`, the browser mirror route is active. Enable a running relay, exit the open shells, reload the terminal page, and retry in a fresh shell. APT verifies signed package indexes in both modes. Packages and native home files live on the Linux disk, separately from the VFS.
+
+## Internet access through your host
+
+Open [Unkernel Relay](../07-configuration/06-configuration_unkernel.md) to start a local Wisp server and enable its WebSocket address. Exit outstanding Bash shells and open a new one to use the saved setting. The status above Bash shows the relay used by the running guest, such as **Relay 127.0.0.1:6680** or **Public relay**. Run `curl -I https://example.com/` to check HTTPS from inside Debian. With the supplied local relay you can also reach a host web server at `http://host.unkernel:8000/` if it listens on port 8000.
 
 ## Browser support and repeated sessions
 
 The Linux runtime uses WebAssembly. Browsers with JS Promise Integration (JSPI) can use native stack switching. Browsers with WebAssembly multi-memory can use the compatibility kernel. With a supported hosted browser, SharedWorker can share the running system between tabs. A browser that blocks it can keep the system in the requesting page. Keep that page open if you need the session.
 
-Recent terminal text is saved in `/.webstation/linux-terminal.txt`, including commands and any values printed on screen. When several terminals are open, one saves the shared scrollback. **Reset Linux system disk** is available in the Linux guide. It removes native Linux files and packages. For the broader workspace reset and what backups cover, see [Workspace](../07-configuration/06-configuration_workspace.md).
+Recent terminal text is saved in `/.webstation/linux-terminal.txt`, including commands and any values printed on screen. When several terminals are open, one saves the shared scrollback. **Reset Linux system disk** is available in the Linux guide. It removes native Linux files and packages. For the broader workspace reset and what backups cover, see [Workspace](../07-configuration/07-configuration_workspace.md).
 
 ## Console chat and Coding Agent Bash
 

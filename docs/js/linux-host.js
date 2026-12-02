@@ -35,7 +35,7 @@ async function serveLinuxRequest(port, request, getVfs) {
             if (request.type === "shell" && project !== null) throw new Error("Invalid terminal scope.");
             if (request.type !== "shell" && request.type !== "exec") throw new Error("Unknown Linux request.");
             const permission = guard && { ...guard, signal };
-            result = await susiLinux.use(vfs, project, permission, signal, status, async kernel => {
+            result = await susiLinux.use(vfs, project, permission, signal, status, async (kernel, relay) => {
                 vm = kernel;
                 if (request.type === "exec") {
                     status("Running Linux command…");
@@ -56,14 +56,14 @@ async function serveLinuxRequest(port, request, getVfs) {
                     signal.throwIfAborted();
                     const output = pty.output;
                     const disks = kernel.disks ?? kernel.kernel.block.disks;
-                    port.postMessage({ type: "open", kernelRelease, notice: disks.find(d => d.notice)?.notice, output }, [output]);
+                    port.postMessage({ type: "open", kernelRelease, relay, notice: disks.find(d => d.notice)?.notice, output }, [output]);
                     const end = await pty.ended;
                     if (end.type === "lost") throw new Error("Linux terminal connection lost.");
                     if (!await kernel.sync()) throw new Error("The Linux system disk could not finish syncing.");
                 } finally {
                     await pty.close();
                 }
-            });
+            }, request.type === "exec" && project === null);
         }
         port.postMessage({ type: "done", result });
     } catch (error) {

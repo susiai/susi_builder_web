@@ -188,7 +188,7 @@ const susiLinux = (() => {
         return navigator.locks.request(disk, { signal }, operation);
     }
 
-    async function boot(vfs, { project, guard, signal, status = () => {} } = {}) {
+    async function boot(vfs, { project, guard, signal, relay, status = () => {} } = {}) {
         if (!globalThis.caches) throw new Error("Linux image storage requires a secure browser context (HTTPS or localhost).");
         if (project && (!project.startsWith("/") || project === "/" || vfs.fileSystem.resolvePath("/", project) !== project.replace(/\/$/, ""))) {
             throw new Error("Choose a project folder to run Linux.");
@@ -221,15 +221,7 @@ const susiLinux = (() => {
                 worker: typeof document !== "undefined", cpus: 1, kernel: await wasm.arrayBuffer(), mounts, signal,
                 distro: { kind: "blob", image: distro, identity: release.files["debian.erofs"].sha256 },
                 disks: [systemDisk],
-                // Agent sessions can fetch Debian packages. General-purpose proxy access belongs to the interactive shell.
-                net: {
-                    kind: "net",
-                    backend: {
-                        kind: "wisp",
-                        servers: project ? [] : "wss://wisp.unkernel.dev:6680/",
-                        routes: { "deb.debian.org": { fullResponseFrom: "https://mirrors.sdu.edu.cn" } }
-                    }
-                },
+                net: { kind: "net", backend: unkernelRelay.backend(project, relay) },
                 log: message => {
                     console.info("[Unkernel]", message);
                     if (message.includes("not attached persistently")) persistenceError = message;
@@ -289,8 +281,8 @@ const susiLinux = (() => {
         }
     }
 
-    function start(vfs, project, guard, key) {
-        const entry = { key, users: 0, waiters: 0, ready: Promise.withResolvers(), stop: Promise.withResolvers(),
+    function start(vfs, project, guard, key, relay) {
+        const entry = { key, relay, users: 0, waiters: 0, ready: Promise.withResolvers(), stop: Promise.withResolvers(),
             controller: new AbortController(), listeners: new Set() };
         current = entry;
         const signal = entry.controller.signal;
@@ -304,7 +296,7 @@ const susiLinux = (() => {
         yieldDisk();
         status("Waiting for the Debian disk. Exit any active shell using a different workspace or permission scope.");
         entry.done = withDisk(async () => {
-            const vm = entry.vm = await boot(vfs, { project, guard: permission, signal, status });
+            const vm = entry.vm = await boot(vfs, { project, guard: permission, signal, status, relay });
             try {
                 signal.throwIfAborted();
                 entry.ready.resolve(vm);
@@ -362,17 +354,23 @@ const susiLinux = (() => {
         await entry.done;
     }
 
-    async function use(vfs, project, guard, signal, status, operation) {
+    async function use(vfs, project, guard, signal, status, operation, joinShell = false) {
         if (!navigator.locks) throw new Error("Linux requires Web Locks in this browser.");
         if (project !== null && (!isVfsPreviewFolder(project) || project === "/" || project.startsWith("/.webstation/"))) {
             throw new Error("Choose a project folder to run Linux.");
         }
         await vfs.checkRun(guard);
         const key = scopeKey(vfs, project, guard);
+        // Console chat belongs to the open shell even after the preference changes.
+        let relay = null;
+        if (!project) {
+            relay = joinShell && current?.key === key && current.users
+                ? current.relay : await unkernelRelay.configuredServer(vfs);
+        }
         signal.throwIfAborted();
-        while (current && (current.key !== key || current.stopping)) {
+        while (current && (current.key !== key || current.relay !== relay || current.stopping)) {
             const old = current;
-            status("Waiting for the Debian disk. Exit any active shell using a different project or permission scope.");
+            status("Waiting for the Debian disk. Exit other active shells to switch the project, permissions, or relay.");
             signal.throwIfAborted();
             old.waiters++;
             try {
@@ -381,7 +379,7 @@ const susiLinux = (() => {
             } finally { old.waiters--; }
         }
         if (vfs.wasReset) throw new Error("The workspace was reset. Reload Builder.");
-        const entry = current || start(vfs, project, guard, key);
+        const entry = current || start(vfs, project, guard, key, relay);
         entry.users++;
         entry.listeners.add(status);
         try {
@@ -389,7 +387,7 @@ const susiLinux = (() => {
             const vm = await untilAborted(entry.ready.promise, signal);
             await vfs.checkRun(guard);
             signal.throwIfAborted();
-            return await operation(vm);
+            return await operation(vm, entry.relay);
         } finally {
             entry.listeners.delete(status);
             entry.users--;

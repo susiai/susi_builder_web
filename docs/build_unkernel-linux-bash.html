@@ -98,8 +98,9 @@
 				Linux needs browser storage and HTTPS, localhost or a compatible local-file browser.
 				Even when you open this page from disk, it downloads the current Builder Linux release over HTTPS.
 				The first download includes the Debian image and the kernel for your browser. Builder verifies the files and caches them for later sessions. Type <code>exit</code> to finish your Bash session. Choose <b>Open Bash</b> to start another shell on the running system.</p>
-			<p>To install Debian packages, run <code>sudo apt-get update</code>, then <code>sudo apt-get install binutils</code>.
-				Builder downloads packages over HTTPS from the Debian mirror at Shandong University. APT verifies them against Debian’s signed package indexes.</p>
+			<p>For internet access through your host, open <a href="configuration_unkernel.html">Configuration → Unkernel Relay</a>. Start the relay, enable it, then exit other Bash shells and open a new one. With the default local address, the status above Bash shows <b>Relay 127.0.0.1:6680</b>. Try <code>curl -I https://example.com/</code>.</p>
+			<p>To install Debian packages, run <code>sudo apt-get update</code>, then <code>sudo apt-get install git</code>.
+				APT uses your selected relay when enabled. With the relay off, Builder fetches packages over HTTPS from the Debian mirror at Shandong University. APT verifies downloads against Debian’s signed package indexes. If the mirror returns 503, enable a running relay and start a new shell.</p>
 			<p>In this terminal’s Chat, select “Allow chat to run commands in this Debian session” to run tasks on the live system.
 				Coding Agent’s <code>run_bash</code> tool uses the same Linux disk and starts in <code>/home/user/susi</code>
 				(<code>~/susi</code>), where the selected project root is mounted. Use <code>./index.html</code> to access
