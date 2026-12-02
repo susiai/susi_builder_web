@@ -68,8 +68,16 @@ jobs:
       - name: Build the SDK and verify the release images
         env:
           GH_TOKEN: ${{ github.token }}
+          HOST_REVISION: ${{ hashFiles('docs/js/linux-*.js', 'docs/js/vfs.js', 'docs/js/vfs-projects.js', 'docs/js/workspace-config-store.js', 'docs/js/unkernel-relay.js', 'docs/js/susi-unkernel-fs.js') }}
         run: |
           cp -R _site "$RUNNER_TEMP/builder-site"
+          # An open Builder tab can keep an older SharedWorker alive across deployments.
+          test -n "$HOST_REVISION"
+          for script in linux-client.js navigation-frame.js; do
+            file="$RUNNER_TEMP/builder-site/js/$script"
+            grep -Fq 'linux-worker.js?host=relay-v1' "$file"
+            sed -i "s/linux-worker[.]js?host=relay-v1/linux-worker.js?host=$HOST_REVISION/" "$file"
+          done
           runtime="$RUNNER_TEMP/builder-site/linux-runtime"
           out="$runtime/$TAG"
           mkdir -p "$out"

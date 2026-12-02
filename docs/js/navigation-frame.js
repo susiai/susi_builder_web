@@ -5,7 +5,7 @@
 	// no storage and loads no Linux runtime until a client requests a shell.
 	try {
 		if (location.protocol !== "file:" && typeof SharedWorker !== "undefined") {
-			const url = new URL("linux-worker.js", document.currentScript.src);
+			const url = new URL("linux-worker.js?host=relay-v1", document.currentScript.src);
 			let keeper;
 			const connect = () => { keeper = new SharedWorker(url, { extendedLifetime: true }); };
 			connect();

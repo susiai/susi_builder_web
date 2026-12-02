@@ -153,3 +153,48 @@ test("previously saved local relay addresses use the same port and scheme at the
         assert.equal(await p.relay.configuredServer(p.vfs), url);
     }
 });
+
+test("hosted navigation and terminal clients join the same revision of the Linux worker", async () => {
+    const workerURLs = [];
+    class SharedWorker {
+        constructor(url) {
+            workerURLs.push(url.href);
+            this.port = {
+                postMessage(message, ports) {
+                    if (message === "initialize") this.onmessage({ data: "ready" });
+                    else ports[0].postMessage({ type: "done", result: true });
+                },
+                close() {}
+            };
+        }
+    }
+    const origin = "https://susi.ai";
+    const window = new EventTarget();
+    const document = { currentScript: {}, getElementById: () => ({}) };
+    const context = vm.createContext({ window, document, location: new URL(origin), URL, SharedWorker,
+        navigator: {}, AbortController, AbortSignal, MessageChannel, setTimeout, clearTimeout });
+    function runScript(name) {
+        document.currentScript.src = origin + "/js/" + name + ".js";
+        return vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs/js", name + ".js"), "utf8"), context);
+    }
+    runScript("navigation-frame");
+    runScript("linux-client");
+    const vfs = Object.assign(new EventTarget(), { databaseName: "vfs", checkRun: async () => {} });
+    await vm.runInContext("susiLinuxClient", context).reset(vfs);
+    assert.equal(workerURLs.length, 2);
+    assert.equal(workerURLs[0], workerURLs[1]);
+    const workerURL = new URL(workerURLs[0]);
+    assert.equal(workerURL.pathname, "/js/linux-worker.js");
+    assert.ok(workerURL.searchParams.get("host"), "An unversioned URL would reuse the pre-relay worker");
+
+    const imports = [];
+    context.self = { location: workerURL };
+    context.importScripts = (...paths) => imports.push(...paths);
+    context.onconnect = null;
+    runScript("linux-worker");
+    const port = { postMessage: message => assert.equal(message, "ready") };
+    context.onconnect({ ports: [port] });
+    port.onmessage({ data: "initialize", ports: [] });
+    assert.ok(imports.includes("unkernel-relay.js" + workerURL.search));
+    assert.ok(imports.every(script => script.endsWith(workerURL.search)));
+});

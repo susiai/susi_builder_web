@@ -1,7 +1,8 @@
 "use strict";
 
 const susiLinuxClient = (() => {
-    const workerURL = new URL("linux-worker.js", document.currentScript.src);
+    // Pages stamps the same worker revision into this client and navigation-frame.js.
+    const workerURL = new URL("linux-worker.js?host=relay-v1", document.currentScript.src);
     let host;
     let lifetime = new AbortController();
 

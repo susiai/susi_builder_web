@@ -1,7 +1,7 @@
 "use strict";
 
 // Only build_unkernel-linux-bash.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
-const shellCache = "susi-linux-page-v19";
+const shellCache = "susi-linux-page-v20";
 const shell = new Set([
     "build_unkernel-linux-bash.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
     "fonts/geist-latin.woff2", "fonts/barlow-condensed-800.woff2", "fonts/barlow-condensed-800-italic.woff2",
@@ -38,6 +38,7 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
     await caches.delete("susi-linux-page-v16");
     await caches.delete("susi-linux-page-v17");
     await caches.delete("susi-linux-page-v18");
+    await caches.delete("susi-linux-page-v19");
     await self.clients.claim();
 })()));
 self.addEventListener("fetch", event => {
