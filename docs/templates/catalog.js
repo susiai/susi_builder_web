@@ -757,6 +757,17 @@ globalThis.templateCatalog = {
       "layout": "columns"
     },
     {
+      "id": "beepbox",
+      "name": "BeepBox – Music sequencer",
+      "summary": "Compose music on a note grid with multiple instrument tracks and reusable patterns.",
+      "example": "Place notes and chords on a grid, adjust their length and volume, and repeat patterns across instrument tracks. Share the entire song in the URL fragment.",
+      "headline": "Arrange your patterns into a song.",
+      "chart": "none",
+      "libraries": [],
+      "blocks": ["music-sequencer"],
+      "layout": "flow"
+    },
+    {
       "id": "kanban",
       "name": "Kanban board",
       "summary": "Track tasks on a Kanban board with custom columns, work-in-progress limits, checklists and due dates.",
@@ -827,6 +838,11 @@ globalThis.templateCatalog = {
   ],
   "blocks": [
     {
+      "id": "music-sequencer",
+      "name": "BeepBox 3.0.13",
+      "summary": "Compose, play and share a multi-track song."
+    },
+    {
       "id": "metrics",
       "name": "Metric cards"
     },
@@ -895,6 +911,17 @@ globalThis.templateCatalog = {
       "summary": "Capture the core loop, observations and next experiment in Markdown."
     }
   ],
+  "sequencerAssets": {
+    "blocks": ["music-sequencer"],
+    "files": [
+      { "source": "docs/templates/beepbox.css", "path": "css/beepbox.css" },
+      { "source": "docs/jsx/beepbox-editor-3.0.13.js", "path": "js/beepbox-editor.js" },
+      { "source": "docs/jsx/beepbox-player-3.0.13.min.js", "path": "js/beepbox-player.js" }
+    ],
+    "scripts": ["js/beepbox-editor.js"],
+    "styles": ["css/beepbox.css"],
+    "bytes": 1060617
+  },
   "kanbanAssets": {
     "blocks": ["kanban-board"],
     "files": [

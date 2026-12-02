@@ -11,9 +11,21 @@
 
 Each generated project includes an `index.html`, styles, scripts, a README, a manifest, and license information. Every generated page carries a small “Made with SUSI.AI” footer linking to the Builder homepage. Selected client-side libraries are copied into the project with relative paths. Form examples need a real submission endpoint if you want to collect responses.
 
+Use **Refresh** in the live preview toolbar to return to the starter’s first page, for example after opening **Configuration** in a Chat template.
+
 ## Data workspace, charts, and tables
 
 Choose **Data workspace** for an interactive table, grouped summary, and column profile. **Data source** appears in the main form whenever the app includes a data view. Choose a workspace table, use the sample river survey, or import CSV, JSON Lines, or Parquet from your computer. The generated app includes a snapshot in `js/dataset.js`. It can display leading zeros and precise values as text, and it can run with the snapshot offline. Updates to the source file are separate from that snapshot. For editing the source worksheet and building charts from cells, use the [Table editor](05-build-tools/05-build_table.md).
+
+## Compose and share a BeepBox song
+
+Choose **BeepBox – Music sequencer**. The editor opens directly in the live preview and on the generated app’s home page. Press **Play** in the top transport bar to hear the starter loop. **Piano roll** shows the selected track and bar. Choose a pattern in **Arrangement** to edit it, or choose **File → New Blank Song** to start from scratch. Click the note grid to write a melody. Drag a note horizontally to change its length. Click above an existing note to add a chord tone, or drag vertically from just above or below the note to change its volume.
+
+Select a numbered pattern on a second instrument row to add a bass line. Assign that pattern number to another bar on the same row to reuse it. Press **Play** to hear the tracks together. Audio playback requires a browser with Web Audio support.
+
+Use **Design** to change the typography, controls and track colors together. The standalone editor and song player use the same design. For a custom accent after creating the app, add a rule such as `:root { --color-primary: #ab2764; }` to the project’s `css/app.css`. The lead notes use that color. The bass and loop use `--color-signal`.
+
+Choose **File → Copy Song URL** before refreshing the preview or creating an app. The link contains the complete arrangement after the `#`. Opening it restores that version. Links copied in Builder or from a local file open in the public BeepBox editor. A published app shares links to its own sequencer.
 
 ## Chat, notebooks, boards, and games
 

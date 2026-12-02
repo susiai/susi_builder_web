@@ -1,0 +1,164 @@
+/* The editor and player draw their notes with SVG. Both read the design's
+   shared palette here, so a project can customize them from css/app.css. */
+:where(#beepboxEditorContainer, .beepbox-player) {
+	--editor-background: var(--color-surface-inset);
+	--primary-text: var(--color-foreground);
+	--secondary-text: var(--color-muted);
+	--inverted-text: var(--color-background-box);
+	--hover-preview: var(--color-highlight);
+	--playhead: var(--color-foreground);
+	--text-selection: var(--color-accent-soft);
+	--box-selection-fill: color-mix(in srgb, var(--color-primary) 25%, transparent);
+	--loop-accent: var(--color-signal);
+	--link-accent: var(--color-primary);
+	--ui-widget-background: color-mix(in srgb, var(--color-border) 65%, var(--color-surface-raised));
+	--ui-widget-focus: var(--color-border);
+	--pitch-background: color-mix(in srgb, var(--color-foreground) 12%, var(--editor-background));
+	--tonic: color-mix(in srgb, var(--color-primary) 24%, var(--editor-background));
+	--fifth-note: color-mix(in srgb, var(--color-signal) 24%, var(--editor-background));
+	--white-piano-key: color-mix(in srgb, white 85%, var(--color-primary));
+	--black-piano-key: color-mix(in srgb, black 80%, var(--color-primary));
+
+	--pitch1-primary-channel: var(--color-primary);
+	--pitch1-primary-note: var(--pitch1-primary-channel);
+	--pitch1-secondary-channel: color-mix(in srgb, var(--pitch1-primary-channel) 65%, var(--color-muted));
+	--pitch1-secondary-note: var(--pitch1-secondary-channel);
+
+	--pitch2-primary-channel: var(--color-signal);
+	--pitch2-primary-note: var(--pitch2-primary-channel);
+	--pitch2-secondary-channel: color-mix(in srgb, var(--pitch2-primary-channel) 65%, var(--color-muted));
+	--pitch2-secondary-note: var(--pitch2-secondary-channel);
+
+	--pitch3-primary-channel: var(--color-accent-detail);
+	--pitch3-primary-note: var(--pitch3-primary-channel);
+	--pitch3-secondary-channel: color-mix(in srgb, var(--pitch3-primary-channel) 65%, var(--color-muted));
+	--pitch3-secondary-note: var(--pitch3-secondary-channel);
+
+	--pitch4-primary-channel: color-mix(in srgb, var(--color-primary), var(--color-signal));
+	--pitch4-primary-note: var(--pitch4-primary-channel);
+	--pitch4-secondary-channel: color-mix(in srgb, var(--pitch4-primary-channel) 65%, var(--color-muted));
+	--pitch4-secondary-note: var(--pitch4-secondary-channel);
+
+	--pitch5-primary-channel: color-mix(in srgb, var(--color-primary), var(--color-accent-detail));
+	--pitch5-primary-note: var(--pitch5-primary-channel);
+	--pitch5-secondary-channel: color-mix(in srgb, var(--pitch5-primary-channel) 65%, var(--color-muted));
+	--pitch5-secondary-note: var(--pitch5-secondary-channel);
+
+	--pitch6-primary-channel: color-mix(in srgb, var(--color-signal), var(--color-accent-detail));
+	--pitch6-primary-note: var(--pitch6-primary-channel);
+	--pitch6-secondary-channel: color-mix(in srgb, var(--pitch6-primary-channel) 65%, var(--color-muted));
+	--pitch6-secondary-note: var(--pitch6-secondary-channel);
+
+	--noise1-primary-channel: var(--color-foreground);
+	--noise1-primary-note: var(--noise1-primary-channel);
+	--noise1-secondary-channel: color-mix(in srgb, var(--noise1-primary-channel) 65%, var(--color-muted));
+	--noise1-secondary-note: var(--noise1-secondary-channel);
+
+	--noise2-primary-channel: color-mix(in srgb, var(--color-foreground), var(--color-accent-detail));
+	--noise2-primary-note: var(--noise2-primary-channel);
+	--noise2-secondary-channel: color-mix(in srgb, var(--noise2-primary-channel) 65%, var(--color-muted));
+	--noise2-secondary-note: var(--noise2-secondary-channel);
+
+	--noise3-primary-channel: color-mix(in srgb, var(--color-foreground), var(--color-signal));
+	--noise3-primary-note: var(--noise3-primary-channel);
+	--noise3-secondary-channel: color-mix(in srgb, var(--noise3-primary-channel) 65%, var(--color-muted));
+	--noise3-secondary-note: var(--noise3-secondary-channel);
+}
+
+html:has(body.beepbox-player), body.beepbox-player { margin: 0; height: 100%; }
+body.beepbox-player { display: flex; flex-direction: column; }
+body[data-purpose="beepbox"] .project-header { padding-block: 1.4rem 0; }
+body[data-purpose="beepbox"] .project-header h1 { max-width: none; font-size: clamp(2rem, 5vw, 3.8rem); }
+#music-sequencer { min-width: 0; grid-column: 1 / -1; }
+#layout:has(#music-sequencer) > main { min-width: 0; }
+#music-sequencer #beepboxEditorContainer { display: block; width: 100%; font: .875rem/1.4 var(--font-body); }
+#music-sequencer .beepboxEditor {
+	--edge: var(--color-border);
+	--panel: var(--color-background-box);
+	display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 27%);
+	grid-template-rows: auto auto minmax(15rem, auto) auto auto;
+	grid-template-areas: "transport transport" "roll-title settings-area" "pattern-area settings-area" "seq-title settings-area" "track-area settings-area";
+	gap: 0 .95rem; padding: clamp(.6rem, 1.6vw, 1.15rem); border: 1px solid var(--edge);
+	border-radius: var(--radius);
+	font-size: 14px; outline: none;
+}
+#music-sequencer .studio-transport {
+	grid-area: transport; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+	gap: .5rem 1rem; padding-bottom: .85rem; margin-bottom: .8rem; border-bottom: 1px solid var(--edge);
+}
+#music-sequencer :is(.play-pause-area, .playback-bar-controls, .playback-volume-controls, .menu-area) {
+	display: flex; flex-direction: row; align-items: center; gap: 4px; margin: 0;
+}
+#music-sequencer .play-pause-area { gap: .8rem; }
+#music-sequencer .playback-volume-controls { max-width: 7rem; }
+#music-sequencer .menu-area .menu { margin: 0; min-width: 0; }
+#music-sequencer .studio-transport .menu-area { display: grid; grid-template-columns: 1fr 1fr 1.55fr; width: min(100%, 21rem); }
+#music-sequencer .beepboxEditor :is(button, select, input[type=number]) {
+	min-width: 0; height: 2.2em; padding-block: 0;
+}
+#music-sequencer .studio-transport button { height: 2.6em; margin: 0; }
+#music-sequencer .customize-instrument { padding-inline: 2em .4em; }
+#music-sequencer .menu-area select { width: 100%; padding-inline: 1.9em .8em; }
+#music-sequencer .studio-caption { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .1rem 0 .5rem; font: 650 .85rem/1.4 var(--font-display); }
+#music-sequencer .studio-caption span { font-weight: 500; font-size: .64rem; color: var(--secondary-text); letter-spacing: .07em; }
+#music-sequencer .roll-caption { grid-area: roll-title; }
+#music-sequencer .sequence-caption { grid-area: seq-title; padding-top: .95rem; }
+#music-sequencer .pattern-stage { grid-area: pattern-area; min-width: 0; align-self: start; }
+#music-sequencer .beat-ruler {
+	display: flex; background: var(--panel); color: var(--secondary-text);
+	padding-block: .28rem; border-radius: var(--radius) var(--radius) 0 0;
+	font: 500 .62rem/1.2 var(--font-mono); font-variant-numeric: tabular-nums;
+}
+#music-sequencer .beat-ruler span { flex: 1 1 0; padding-left: 3px; border-left: 1px solid var(--edge); }
+#music-sequencer .pattern-area {
+	height: clamp(16rem, 28vw, 21rem); min-width: 0; border-radius: var(--radius);
+	overflow: hidden; box-shadow: 0 0 0 1px var(--edge);
+}
+#music-sequencer .track-area { min-width: 0; }
+#music-sequencer .trackAndMuteContainer { width: 100%; }
+#music-sequencer .trackContainer svg text { font: 600 14px var(--font-mono); }
+#music-sequencer .settings-area {
+	display: flex; flex-direction: column; align-self: start; gap: 1rem; width: auto; min-width: 0;
+	margin: 0; padding: .85rem; border-radius: var(--radius); border: 1px solid var(--edge); background: var(--panel);
+}
+#music-sequencer .studio-section-title {
+	font: 700 .68rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .12em;
+	padding: 0 0 .55rem; margin: 0 0 .4rem; border-bottom: 1px solid var(--edge); color: var(--primary-text);
+}
+#music-sequencer .selectRow { gap: .35rem; min-height: 2.35em; margin: .1rem 0; }
+#music-sequencer .selectRow > :nth-child(2) { min-width: 0; }
+#music-sequencer input[type=number] { padding-inline: .2em; text-align: center; appearance: textfield; }
+#music-sequencer input[type=number]::-webkit-inner-spin-button { appearance: none; }
+#music-sequencer input[type=range] { background: transparent; border: 0; padding: 0; min-width: 0; }
+#music-sequencer input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; }
+#music-sequencer input[type=range]::-webkit-slider-thumb { height: 15px; width: 9px; margin-top: -5.5px; border-radius: 3px; }
+#music-sequencer input[type=range]::-moz-range-track { height: 4px; border-radius: 4px; }
+#music-sequencer input[type=range]::-moz-range-thumb { height: 15px; width: 9px; border-radius: 3px; }
+#music-sequencer :is(button,select,input,summary):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+#music-sequencer .prompt { max-width: 100%; box-sizing: border-box; }
+#music-sequencer .prompt p { color: inherit; }
+#music-sequencer > details { margin-top: .85rem; }
+#music-sequencer > details p { max-width: 78ch; }
+
+@media (max-width: 700px) {
+	#music-sequencer .beepboxEditor {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: repeat(6, auto);
+		grid-template-areas: "transport" "roll-title" "pattern-area" "seq-title" "track-area" "settings-area";
+	}
+	#music-sequencer .studio-transport { align-items: stretch; gap: .5rem; }
+	#music-sequencer .studio-transport > div { flex: 1 1 16rem; }
+	#music-sequencer .playback-bar-controls { flex: 1; }
+	#music-sequencer .menu-area > div { flex: 1 1 auto; }
+	#music-sequencer .pattern-area { height: clamp(14rem, 51vw, 20rem); }
+	#music-sequencer .settings-area { display: grid; grid-template: auto / repeat(auto-fit,minmax(min(100%,13rem),1fr)); margin-top: .6rem; }
+	#music-sequencer .settings-area > div { grid-area: auto; }
+}
+@media (min-width: 701px) {
+	#music-sequencer #beepboxEditorContainer[data-expanded] .pattern-area { height: max(21rem, 55vh); }
+	#music-sequencer #beepboxEditorContainer[data-expanded] .beat-ruler { display: none; }
+}
+@media (max-width: 450px) {
+	#music-sequencer .studio-transport { font-size: 13px; }
+	#music-sequencer .menu-area select { height: 2.4em; }
+}

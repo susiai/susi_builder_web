@@ -54,13 +54,15 @@
 					<p>Backups download as unencrypted ZIP files with a 128 MiB unpacked limit.</p>
 					<button id="backup-export" type="button" disabled>Download workspace backup</button>
 					<button id="backup-safety" type="button" hidden>Download previous restore safety backup</button>
-					<label for="backup-file">Restore a workspace backup</label>
-					<input id="backup-file" type="file" accept=".zip,.wsbackup" />
-					<div id="restore-passphrase-field" hidden>
-						<label for="restore-passphrase">Passphrase for this encrypted backup</label>
-						<input id="restore-passphrase" type="password" autocomplete="off" />
-					</div>
-					<button id="backup-inspect" type="button" disabled>Inspect backup</button>
+					<form id="backup-inspection">
+						<label for="backup-file">Restore a workspace backup</label>
+						<input id="backup-file" type="file" accept=".zip,.wsbackup" />
+						<div id="restore-passphrase-field" hidden>
+							<label for="restore-passphrase">Passphrase for this encrypted backup</label>
+							<input id="restore-passphrase" type="password" autocomplete="off" />
+						</div>
+						<button id="backup-inspect" type="submit" disabled>Inspect backup</button>
+					</form>
 					<p id="backup-summary"></p><button id="backup-restore" type="button" disabled>Restore backup…</button>
 					<p id="backup-status" role="status"></p>
 				</section>

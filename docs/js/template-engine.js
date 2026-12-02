@@ -3,7 +3,7 @@
 const templateEngine = (() => {
 	const siteRoot = new URL('../', document.currentScript.src);
 	const { chatModelAssets, chatCoreAssets, chatToolAssets } = templateCatalog;
-	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.notebookAssets, templateCatalog.kanbanAssets];
+	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.notebookAssets, templateCatalog.kanbanAssets, templateCatalog.sequencerAssets];
 	const timelineLibrary = templateCatalog.libraries.find(library => library.id === 'chat-workbench');
 	const isChatStarter = id => id === 'chat' || id === 'chat-workbench';
 	const byId = (items, id, label) => {
@@ -194,6 +194,13 @@ const templateEngine = (() => {
 		const workbenchIntro = workbench && (chatIntro + '\n' + timelineHelp).replaceAll('href="configuration_models.html"', 'href="agent-chat-config.html"');
 		const pageAssets = packages.filter(item => item.blocks);
 		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, basicIntro || workbenchIntro, files.get('kanban.json')));
+		if (settings.blocks.includes('music-sequencer')) {
+			files.set('sequencer.html', makeSequencerPage(settings.name, design));
+			files.set('player/index.html', `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>BeepBox song player</title>
+${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbox.css'].map(path => '../' + path))}
+</head><body class="beepbox-player"><script src="../js/beepbox-player.js"></script></body></html>`);
+		}
 		if (withChat) {
 			files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
 			files.set('tools.html', makeTemplateTools(settings, design, toolSettings, 'index.html'));
@@ -229,6 +236,8 @@ const templateEngine = (() => {
 				'Choose New chat to start a conversation. Search or reopen earlier conversations in the timeline. History stays in the user’s browser. Export JSON to share one conversation.\n' +
 				'To embed the workbench, copy the scripts, styles and assets used by the generated chat page, keeping their order.\n' +
 				'See js/workbench-start.js for the mount call. Set data-app-id on the body and pass container, modelHref or toolsHref to customize the host page.\n\n' : '') +
+			(settings.blocks.includes('music-sequencer') ?
+				'The sequencer and song player use the selected design. In css/app.css, override :root variables such as --color-primary (lead notes), --color-signal (bass and loop), --font-body and --radius.\n' : '') +
 			(settings.blocks.includes('kanban-board') ?
 				'Board edits save to kanban.json in Builder. Standalone exports autosave in this browser. Use Import JSON and Export JSON to transfer a board.\n' : '') +
 			(settings.blocks.includes('project-notebook') ?
@@ -287,6 +296,8 @@ const templateEngine = (() => {
 				headers: ['Work', 'Discipline', 'Year'], rows: [['Signal', 'Identity & digital', '2026'], ['Tideline', 'Product design', '2026'], ['Common Ground', 'Editorial system', '2025']] },
 			knowledge: { labels: ['Guides', 'Topics', 'Contributors'], values: ['24', '6', '12'],
 				headers: ['Guide', 'Topic', 'Reading time'], rows: [['Getting started', 'Essentials', '4 min'], ['A good working rhythm', 'Process', '6 min'], ['Small, useful patterns', 'Reference', '8 min']] },
+			beepbox: { labels: ['Beats per bar', 'Pitch tracks', 'Drum tracks'], values: ['8', '3', '1'],
+				headers: ['Part', 'Instrument'], rows: [['Melody', 'Lead'], ['Harmony', 'Bass'], ['Rhythm', 'Drums']] },
 			kanban: { labels: ['Board file', 'Format', 'Storage'], values: ['kanban.json', 'JSON', 'App folder'],
 				headers: ['File', 'Format', 'Location'], rows: [['kanban.json', 'JSON', 'App folder']] },
 			notebook: { labels: ['Note file', 'Format', 'Storage'], values: ['notes.md', 'Markdown', 'App folder'],
@@ -335,6 +346,10 @@ const templateEngine = (() => {
 			<input id="chat-api-key" type="password" autocomplete="off" spellcheck="false" />
 		</details>
 		<div class="with-info chat-status-row"><p id="chat-status" role="status"></p></div>`);
+		const musicStarter = purpose.id === 'beepbox' && hasBlock('music-sequencer');
+		if (hasBlock('music-sequencer')) sections.push({
+			id: 'music-sequencer', title: 'BeepBox music sequencer', html: sequencerEditor()
+		});
 		if (hasBlock('kanban-board')) add('kanban-board', 'Kanban board',
 			`<div id="kanban-app" data-seed="${escapeHTML(kanbanText)}">
 				<div class="kb-toolbar"><button type="button" data-action="add-column">Add column</button>
@@ -492,20 +507,44 @@ const templateEngine = (() => {
 			'<meta name="viewport" content="width=device-width, initial-scale=1" />\n' +
 			`<title>${escapeHTML(settings.name)}</title>\n` + styleTags(styles) +
 			'\n</head>\n' + `<body data-layout="${settings.layout}" data-purpose="${settings.purpose}"${settings.appId ? ` data-app-id="${settings.appId}"` : ''}>\n<nav class="project-nav" aria-label="Sections"><strong>${escapeHTML(settings.name)}</strong>` +
-			`<ul>${chatPurpose ? '' : sections.filter(section => section.id !== 'workbench-panel').slice(0, 3).map(sectionLink).join('')}${chat ? '<li><a href="config.html">Configuration</a></li>' : ''}` +
+			`<ul>${chatPurpose || (musicStarter && sections.length === 1) ? '' : sections.filter(section => section.id !== 'workbench-panel').slice(0, 3).map(sectionLink).join('')}${chat ? '<li><a href="config.html">Configuration</a></li>' : ''}` +
 			(workbench ? `<li><a href="${embeddedWorkbench ? '#workbench-panel' : 'agent-chat.html'}">Chat Workbench</a></li>` : '') + '</ul></nav>\n' +
-			(chatPurpose || (purpose.id === 'kanban' && hasBlock('kanban-board')) ? `<header class="project-header"><h1>${escapeHTML(settings.name)}</h1></header>\n` :
+			(musicStarter || chatPurpose || (purpose.id === 'kanban' && hasBlock('kanban-board')) ? `<header class="project-header"><h1>${escapeHTML(settings.name)}</h1></header>\n` :
 			`<header class="project-header"><small class="eyebrow">${escapeHTML(purpose.name)} / ${escapeHTML(design.name)}</small>` +
 			`<h1>${escapeHTML(settings.name)}</h1><p>${escapeHTML(purpose.headline)}</p>` +
 			(gamePurpose || (dataViews && settings.purpose === 'data') ? '' : `<p>${escapeHTML(purpose.summary)}</p>`) +
 			`<a class="button" href="#${firstTarget}">${firstAction} ↓</a></header>\n`) +
 			'<div id="layout"><main>' + sections.map(section => section.html).join('\n') + '</main>' +
 			`<aside><h2>On this page</h2><ul>${links}</ul><p class="project-note">A ${escapeHTML(purpose.name.toLowerCase())} in the ${escapeHTML(design.name)} design.</p></aside></div>\n` +
-			templateFooter((chatPurpose ? '' : '<p>Sample content. A starting point for something of your own.</p>') +
+			templateFooter((chatPurpose || musicStarter ? '' : '<p>Sample content. A starting point for something of your own.</p>') +
 			(libraries.length ? '<ul class="library-list" aria-label="Included libraries">' + libraries.map(lib => `<li>${escapeHTML(lib.name)} ${escapeHTML(lib.version)}</li>`).join('') + '</ul>' : '') +
 			'<p id="starter-status" role="status"></p>') + '\n' +
 			scriptTags(scripts) +
 			'\n</body>\n</html>\n';
+	}
+
+	function sequencerEditor() {
+		return `<section id="music-sequencer" aria-labelledby="sequencer-heading">
+<h2 id="sequencer-heading">BeepBox music sequencer</h2>
+<div id="beepboxEditorContainer"><noscript>Enable JavaScript to edit and play music.</noscript></div>
+<details><summary>How do I build a song?</summary>
+<p>Click a grid row to add a note. Drag its end to set its length. Click above an existing note to add a chord tone.
+Drag vertically from just above or below a note to adjust its volume.</p>
+<p>Select a numbered pattern on another instrument row to add a second part. Use the same number in later bars to repeat that pattern.
+Press Play to hear the arrangement. Choose File → Copy Song URL to share this version.</p></details></section>`;
+	}
+
+	function makeSequencerPage(name, design) {
+		return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHTML(name)} · BeepBox</title>
+${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbox.css'])}
+</head><body data-purpose="beepbox">
+<nav class="project-nav" aria-label="App"><strong>${escapeHTML(name)}</strong><a href="index.html">App home</a></nav>
+<header class="project-header"><h1>${escapeHTML(name)}</h1></header>
+<div id="layout"><main>${sequencerEditor()}</main></div>
+${templateFooter()}
+<script src="js/beepbox-editor.js"></script></body></html>`;
 	}
 
 	function templateFooter(content = '') {

@@ -95,7 +95,15 @@
 		clearInspection();
 		controls();
 	});
-	$("backup-inspect").onclick = () => run(async () => {
+	$("backup-inspection").addEventListener("submit", event => {
+		event.preventDefault();
+		run(inspectBackup, error => {
+			if (error.code === "BACKUP_PASSPHRASE_REQUIRED") restorePassphraseField.hidden = false;
+			notice(error.message || String(error), true);
+		});
+	});
+
+	async function inspectBackup() {
 		const file = backupFile.files[0];
 		if (!file) { notice("Choose a workspace backup first.", true); return; }
 		const attempt = globalThis.questJournal?.captureAttempt();
@@ -114,10 +122,7 @@
 			`${snapshot.local.length} conversation/preferences records. ` + (endpoint ? `Model endpoint in backup: ${endpoint}.` : "");
 		notice("Backup validated. Review the replacement scope before restoring.");
 		await globalThis.questJournal?.reportAttempt(attempt, "inspected", { size: file.size });
-	}, error => {
-		if (error.code === "BACKUP_PASSPHRASE_REQUIRED") restorePassphraseField.hidden = false;
-		notice(error.message || String(error), true);
-	});
+	}
 	restore.onclick = () => {
 		$("backup-restore-error").textContent = "";
 		restoreDialog.showModal();

@@ -107,13 +107,13 @@ function startVfsPreview(id, origin, policy, observe) {
 	const send = (type, extra = {}) => parent.postMessage({ preview: id, type, ...extra }, "*");
 	// The private port belongs to this document, even if another page later occupies the same iframe.
 	const { port1: host, port2 } = new MessageChannel();
-	host.onmessage = ({ data }) => {
+	host.onmessage = async ({ data }) => {
 		host.onmessage = null;
-		try { start(data); } catch (error) { host.close(); send("error", { message: error.message }); }
+		try { await start(data); } catch (error) { host.close(); send("error", { message: error.message }); }
 	};
 	parent.postMessage({ preview: id, type: "ready" }, "*", [port2]);
 
-	function start(snapshot) {
+	async function start(snapshot) {
 		let diagnosticCount = 0;
 		function diagnostic(level, message, blockedPreviewConnection = false) {
 			if (++diagnosticCount > 100) return;
@@ -276,15 +276,11 @@ function startVfsPreview(id, origin, policy, observe) {
 		const entry = files.get(pageURL.pathname);
 		if (!entry || typeOf(pageURL.pathname) !== "text/html") throw new Error("No HTML page found in the project at " + pageURL.pathname);
 		const doc = new DOMParser().parseFromString(entry.source, "text/html");
-		const security = doc.createElement("meta");
-		security.httpEquiv = "Content-Security-Policy";
-		security.content = policy;
-		doc.head.prepend(security);
 		let base = doc.querySelector("base[href]");
 		const baseURL = resolve(base?.getAttribute("href") || pageURL.href, pageURL.href).href;
 		if (!base) base = doc.createElement("base");
-		security.after(base);
 		base.href = baseURL;
+		doc.head.prepend(base);
 		const importMap = { imports: {} };
 		for (const file of files.values()) importMap.imports[file.url] = resourceURL(file.url);
 		for (const url of snapshot.imports) if (local(resolve(url, baseURL))) importMap.imports[url] = resourceURL(url);
@@ -303,13 +299,9 @@ function startVfsPreview(id, origin, policy, observe) {
 			map.remove();
 		}
 		for (const element of doc.querySelectorAll("*")) rewriteElement(element, baseURL);
-		const imports = doc.createElement("script");
+		const imports = document.createElement("script");
 		imports.type = "importmap";
 		imports.textContent = JSON.stringify(importMap).replace(/</g, "\\u003c");
-		base.after(imports);
-		const install = doc.createElement("script");
-		install.textContent = "window.__susiPreview.install();";
-		imports.after(install);
 
 		// Existing app bundles also check the original preview marker for asset resolution.
 		window.__susiPreview = window.__webstationPreview = {
@@ -435,9 +427,39 @@ function startVfsPreview(id, origin, policy, observe) {
 				});
 			}
 		};
-		// document.open clears document listeners; reinstall the bridge before project scripts execute.
+		// Start a fresh document lifecycle and install the bridge before project scripts execute.
 		document.open();
-		document.write("<!DOCTYPE html>\n" + doc.documentElement.outerHTML);
+		if (snapshot.generatedTemplate && Array.from(doc.scripts).every(script =>
+			script.hasAttribute("src") && script.defer && !script.async && !script.type)) {
+			// The iframe's CSP still applies. Mount the template DOM, then run its deferred
+			// scripts in order after the stylesheets have loaded.
+			const root = document.importNode(doc.documentElement, true);
+			const styles = Array.from(root.querySelectorAll('link[rel~="stylesheet"][href]'), resourceLoaded);
+			const scripts = root.querySelectorAll("script");
+			window.__susiPreview.install();
+			document.append(document.importNode(doc.doctype), root);
+			document.head.querySelector("base[href]").after(imports);
+			await Promise.all(styles);
+			await Promise.all(Array.from(scripts, source => {
+				const script = document.createElement("script");
+				for (const { name, value } of source.attributes) script.setAttribute(name, value);
+				script.async = false;
+				const loaded = resourceLoaded(script);
+				source.replaceWith(script);
+				return loaded;
+			}));
+		} else {
+			// Saved projects may use parser-blocking scripts or depend on their parsing position.
+			const security = doc.createElement("meta");
+			security.httpEquiv = "Content-Security-Policy";
+			security.content = policy;
+			doc.head.prepend(security);
+			base.after(imports);
+			const install = doc.createElement("script");
+			install.textContent = "window.__susiPreview.install();";
+			imports.after(install);
+			document.write("<!DOCTYPE html>\n" + doc.documentElement.outerHTML);
+		}
 		document.close();
 		if (pageURL.hash) document.getElementById(decodeURIComponent(pageURL.hash.slice(1)))?.scrollIntoView();
 		send("rendered", { url: pageURL.href });
@@ -447,10 +469,18 @@ function startVfsPreview(id, origin, policy, observe) {
 			else watch();
 		}
 	}
+
+	function resourceLoaded(element) {
+		return new Promise(resolve => {
+			element.addEventListener("load", resolve, { once: true });
+			element.addEventListener("error", resolve, { once: true });
+		});
+	}
 }
 
 function createVfsPreview(frame, snapshot, {
-	onNavigate = () => {}, onError = () => {}, onDiagnostic = () => {}, allowRemoteResources = false, projectFiles, projectWorkspace, localModel, observe, onObservation, onProjectFile
+	onNavigate = () => {}, onError = () => {}, onDiagnostic = () => {}, allowRemoteResources = false, generatedTemplate = false,
+	projectFiles, projectWorkspace, localModel, observe, onObservation, onProjectFile
 } = {}) {
 	let current;
 	let pending;
@@ -507,7 +537,7 @@ function createVfsPreview(frame, snapshot, {
 				} finally { requests.delete(data.id); }
 			};
 			connection.postMessage({
-				...snapshot, path: pending.path, projectFiles: Boolean(projectFiles),
+				...snapshot, path: pending.path, generatedTemplate, projectFiles: Boolean(projectFiles),
 				projectWorkspace: Boolean(projectWorkspace), localModel: Boolean(localModel)
 			});
 		} else if (event.data.type === "rendered") settle(undefined, event.data.url);

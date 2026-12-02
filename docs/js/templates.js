@@ -295,6 +295,7 @@
 				}
 			} : undefined;
 			preview = createVfsPreview(frame, snapshot, {
+				generatedTemplate: true,
 				projectFiles,
 				onNavigate: path => preview.open(path).catch(error => { if (error.name !== 'AbortError') previewStatus.textContent = error.message; }),
 				onError: message => { previewStatus.textContent = message; previewStatus.setAttribute('data-error', ''); }

@@ -118,3 +118,9 @@ SHA-256: `c78895acdff5f794696fc6840893006b8640f1c4adf97fcdc7bc8891aa6d9d06`
 Size: 1,081 bytes.
 
 SHA-256: `8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc`
+
+BeepBox 3.0.13 by John Nesky (MIT) supplies the music sequencer and player.
+The [upstream distribution](https://github.com/johnnesky/beepbox/tree/main/website/3_0)
+includes the license in the scripts. The packaged copies use the Builder source
+wrapper and explicit project filenames. The editor uses in-memory storage for
+sandboxed previews and omits the site service worker.
