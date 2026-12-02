@@ -40,6 +40,8 @@
             catch (error) { report(error.message); return; }
 
             const controller = check = new AbortController();
+            const journal = globalThis.questJournal;
+            const attempt = journal?.captureAttempt();
             activate.disabled = true;
             controls.disabled = true;
             address.value = endpoint;
@@ -61,7 +63,10 @@
             try {
                 report("Testing the connection…");
                 const message = await testUnkernelRelay(endpoint, controller.signal, report);
-                if (!controller.signal.aborted) report(message);
+                if (!controller.signal.aborted) {
+                    report(message);
+                    void journal?.reportAttempt(attempt, "relay-tested", { endpoint });
+                }
             } catch (error) {
                 if (!controller.signal.aborted) report(error.message);
             } finally {

@@ -5,14 +5,14 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta name="color-scheme" content="dark" />
 	<title>Quests · Guided App-Building Tutorials · SUSI Builder</title>
-	<meta name="description" content="Play fourteen guided quests in SUSI Builder. Build an app, search your Notebook, edit a Linux file in Code Studio, and track work on a Kanban board." />
-	<meta name="keywords" content="app builder tutorial, guided coding quests, AI coding agent, Linux shell, Kanban board" />
+	<meta name="description" content="Play fifteen guided quests in SUSI Builder. Build an app, search your Notebook, or connect Debian to the internet and compile a project from GitHub." />
+	<meta name="keywords" content="app builder tutorial, guided coding quests, AI coding agent, Linux shell, Git, Wisp relay, Kanban board" />
 	<link rel="canonical" href="https://susi.ai/quests.html" />
 	<meta property="og:site_name" content="SUSI Builder" />
 	<meta property="og:type" content="website" />
 	<meta property="og:url" content="https://susi.ai/quests.html" />
 	<meta property="og:title" content="Quests · Guided App-Building Tutorials · SUSI Builder" />
-	<meta property="og:description" content="Play fourteen guided quests in SUSI Builder. Build an app, search your Notebook, edit a Linux file in Code Studio, and track work on a Kanban board." />
+	<meta property="og:description" content="Play fifteen guided quests in SUSI Builder. Build an app, search your Notebook, or connect Debian to the internet and compile a project from GitHub." />
 	<meta property="og:image" content="https://susi.ai/assets/quest-outpost.webp" />
 	<meta property="og:image:type" content="image/webp" />
 	<meta property="og:image:width" content="1752" />
@@ -31,7 +31,7 @@
 			<div class="journal-intro">
 				<h1>Quest journal</h1>
 				<p>Pick a quest and play through a real task in Builder. (This is the tutorial 😉)</p>
-				<div class="journal-progress"><strong id="quest-tally">0 / 14 cleared</strong><progress id="quest-meter" max="14" value="0" aria-label="Quests completed"></progress></div>
+				<div class="journal-progress"><strong id="quest-tally">0 / 15 cleared</strong><progress id="quest-meter" max="15" value="0" aria-label="Quests completed"></progress></div>
 			</div>
 		</header>
 		<p id="quest-board-status" role="status"></p>
@@ -95,8 +95,21 @@
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="say" aria-label="Start Say It, Build It" disabled>Start quest</button></div>
 					</li>
-					<li class="quest-card" data-quest="remember">
+					<li class="quest-card" data-quest="power">
 						<span class="quest-emblem" aria-hidden="true">05</span>
+						<div class="quest-copy"><small>Models · Ollama</small><h3>Power Up with Ollama</h3>
+							<p>Install a local engine, select a coding model, and see it answer on your own computer.</p>
+							<details><summary>Briefing</summary><p>Install Ollama and download a tool-capable model ahead of a short demo, or walk through setup together.</p>
+								<ol>
+									<li>Follow the Models setup instructions for Ollama, or start another compatible local engine.</li>
+									<li>Choose API endpoint and check the connection. Select a coding model, run a test prompt, and save the settings.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="power" aria-label="Start Power Up with Ollama" disabled>Start quest</button></div>
+					</li>
+					<li class="quest-card" data-quest="remember">
+						<span class="quest-emblem" aria-hidden="true">06</span>
 						<div class="quest-copy"><small>Chat · Interaction Notebook · Coding Agent</small><h3>Remember Why</h3>
 							<p>Save a venue decision in Chat, add the entrance in Library Editor, and let Coding Agent find both in your Notebook.</p>
 							<details><summary>Briefing</summary><p>Use a tool-capable model with Notebook search enabled for the Coding Agent profile you choose.</p>
@@ -110,7 +123,7 @@
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="remember" aria-label="Start Remember Why" disabled>Start quest</button></div>
 					</li>
 					<li class="quest-card" data-quest="operator">
-						<span class="quest-emblem" aria-hidden="true">06</span>
+						<span class="quest-emblem" aria-hidden="true">07</span>
 						<div class="quest-copy"><small>Browser Connector · Coding Agent</small><h3>Give the Agent the Controls</h3>
 							<p>Share a practice checklist. Watch Coding Agent request a click and decide when it happens.</p>
 							<details><summary>Briefing</summary><p>Use a model with tool support. Keep the practice tab and Browser Connector open for the live approval.</p>
@@ -123,18 +136,20 @@
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="operator" aria-label="Start Give the Agent the Controls" disabled>Start quest</button></div>
 					</li>
-					<li class="quest-card" data-quest="power">
-						<span class="quest-emblem" aria-hidden="true">07</span>
-						<div class="quest-copy"><small>Models · Ollama</small><h3>Power Up with Ollama</h3>
-							<p>Install a local engine, select a coding model, and see it answer on your own computer.</p>
-							<details><summary>Briefing</summary><p>Install Ollama and download a tool-capable model ahead of a short demo, or walk through setup together.</p>
+					<li class="quest-card" data-quest="control">
+						<span class="quest-emblem" aria-hidden="true">08</span>
+						<div class="quest-copy"><small>Unkernel Relay · Linux Terminal · Git</small><h3>Total Control</h3>
+							<p>Give Debian internet access, clone zlib from GitHub, and run a compressor you build from source.</p>
+							<details><summary>Briefing</summary>
 								<ol>
-									<li>Follow the Models setup instructions for Ollama, or start another compatible local engine.</li>
-									<li>Choose API endpoint and check the connection. Select a coding model, run a test prompt, and save the settings.</li>
+									<li>Start a Wisp relay on your host computer. Open <a href="configuration_unkernel.html">Unkernel Relay</a> and choose <strong>Activate &amp; Test</strong>.</li>
+									<li>Open a fresh <a href="build_unkernel-linux-bash.html">Linux terminal</a>. Use APT to update the package lists and install Git, Make, and the C compiler.</li>
+									<li>Clone the <a href="https://github.com/madler/zlib/tree/v1.3.1">zlib v1.3.1 release</a> into your Debian home directory. Run <code>./configure --static</code> and <code>make minigzip</code>.</li>
+									<li>Pipe a message through <code>./minigzip</code> and back through <code>./minigzip -d</code> to see the original text.</li>
 								</ol>
 							</details>
 						</div>
-						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="power" aria-label="Start Power Up with Ollama" disabled>Start quest</button></div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="control" aria-label="Start Total Control" disabled>Start quest</button></div>
 					</li>
 				</ol>
 			</section>
@@ -181,19 +196,6 @@
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="undo" aria-label="Start The Undo Button" disabled>Start quest</button></div>
 					</li>
-					<li class="quest-card" data-quest="crew">
-						<span class="quest-emblem" aria-hidden="true">✎</span>
-						<div class="quest-copy"><small>Library Editor · Coding Agent</small><h3>Teach the Crew</h3>
-							<p>Give Planner a reusable checklist for reviewing keyboard accessibility.</p>
-							<details><summary>Briefing</summary><p>The bundled accessibility-review.md skill is a ready-made example.</p>
-								<ol>
-									<li>Open accessibility-review.md in Library Editor and check its box to enable it for Library search.</li>
-									<li>In Coding Agent, use Planner to find the skill and review your project’s keyboard accessibility.</li>
-								</ol>
-							</details>
-						</div>
-						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="crew" aria-label="Start Teach the Crew" disabled>Start quest</button></div>
-					</li>
 					<li class="quest-card" data-quest="card">
 						<span class="quest-emblem" aria-hidden="true">▦</span>
 						<div class="quest-copy"><small>Kanban board · View</small><h3>Move One Card</h3>
@@ -207,6 +209,19 @@
 							</details>
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="card" aria-label="Start Move One Card" disabled>Start quest</button></div>
+					</li>
+					<li class="quest-card" data-quest="crew">
+						<span class="quest-emblem" aria-hidden="true">✎</span>
+						<div class="quest-copy"><small>Library Editor · Coding Agent</small><h3>Teach the Crew</h3>
+							<p>Give Planner a reusable checklist for reviewing keyboard accessibility.</p>
+							<details><summary>Briefing</summary><p>The bundled accessibility-review.md skill is a ready-made example.</p>
+								<ol>
+									<li>Open accessibility-review.md in Library Editor and check its box to enable it for Library search.</li>
+									<li>In Coding Agent, use Planner to find the skill and review your project’s keyboard accessibility.</li>
+								</ol>
+							</details>
+						</div>
+						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="crew" aria-label="Start Teach the Crew" disabled>Start quest</button></div>
 					</li>
 					<li class="quest-card" data-quest="data">
 						<span class="quest-emblem" aria-hidden="true">⌕</span>

@@ -12,11 +12,13 @@
 	const skillSwitch = `input[data-library-file="${skill}"]`;
 	const starterPicker = "#template-starter-picker:not([hidden]), #template-purpose:not([hidden])";
 	const pages = { template: "Create App", configuration_models: "Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
-		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codingagent: "Coding Agent", build_codestudio: "Code Studio", "build_unkernel-linux-bash": "Linux Terminal", configuration_workspace: "Workspace" };
+		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codingagent: "Coding Agent", build_codestudio: "Code Studio", "build_unkernel-linux-bash": "Linux Terminal", configuration_unkernel: "Unkernel Relay", configuration_workspace: "Workspace" };
 
 	function step(page, event, target, text, extra = {}) { return { page, event, target, text, ...extra }; }
 	const chooseApp = step("apps", "project", "#project-list", "Choose an existing app below, or create a fresh practice app for this run.");
 	const viewApp = step("view", "view", "#preview-frame", "Open View for your saved app and wait for its first page to appear.");
+	const linuxPage = "build_unkernel-linux-bash";
+	const zlibDir = run => "~/zlib-" + run.attempt.split("-")[0];
 	const quests = {
 		maker: { title: "Hello, Maker Night", medal: "Beacon Keeper", steps: [
 			step("template", "landing", "#template-name", "Choose Landing page as the starter template, then enter Maker Night or your own app name."),
@@ -55,6 +57,25 @@
 			step("browser-lab", "shared", "#lab-permission", "In the practice tab, choose Read and request actions, then Share with SUSI Builder."),
 			step("build_codingagent", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask Builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
 			step("configuration_browser", "approved", "#browser-pending", "Return to the original Browser Connector tab. Review the Mark complete request and choose Approve once. The practice tab will mark the item complete. If the request expires or you deny it, ask Coding Agent to try again.")
+		]},
+		control: { title: "Total Control", medal: "Source Builder", steps: [
+			step("configuration_unkernel", "relay-tested", "#relay-activate", "Start wisp.py on the computer running your browser with python3.12 wisp.py, or follow the host instructions below for another runtime. Keep the relay running, enter its WebSocket address (normally ws://127.0.0.1:6680/), and choose Activate & Test."),
+			step(linuxPage, "git-installed", "#console-output", "Exit any shells using the old settings. Open a fresh Bash session and check the relay address above it. Update the package lists and install Git, Make, and the C compiler. The last command prints the Git version.", {
+				command: () => "sudo apt-get -o APT::Update::Error-Mode=any update && sudo apt-get install --no-install-recommends git ca-certificates gcc libc6-dev make && git --version",
+				output: /^git version \d+\.\d+\.\d+/
+			}),
+			step(linuxPage, "zlib-cloned", "#console-output", "Clone the zlib release into your Debian home directory and print its tag. If you already cloned it for this attempt, run the git -C part again.", {
+				command: run => `git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git ${zlibDir(run)} && git -C ${zlibDir(run)} describe --tags --exact-match`,
+				output: /^v1\.3\.1$/
+			}),
+			step(linuxPage, "minigzip-built", "#console-output", "Configure zlib and build its minigzip example with Make. The last command shows the executable’s size.", {
+				command: run => `cd ${zlibDir(run)} && ./configure --static && make minigzip && test -x minigzip && du -h minigzip`,
+				output: /^\d+[\d.]*[KMG]?\s+minigzip$/
+			}),
+			step(linuxPage, "minigzip-ran", "#console-output", "Run the program you built. The first minigzip compresses your message. The second reads those bytes and prints the original text.", {
+				command: run => `cd ${zlibDir(run)} && echo 'Hello from zlib!' | ./minigzip | ./minigzip -d`,
+				output: /^Hello from zlib!$/
+			})
 		]},
 		ship: { title: "Ship It", medal: "Launch Captain", steps: [
 			chooseApp, step("apps", "exported", ".app-download", "Choose Download as ZIP on your selected app’s card."),
@@ -103,6 +124,7 @@
 		remember: "Coding Agent retrieved the decision you saved in Chat, including your edit to the Notebook entry.",
 		say: "Your new headline is live in the preview. You just edited an app with the browser’s coding agent.",
 		power: "Your local model answered, and its settings are saved for your next chat.",
+		control: "You used the relay to install Git, cloned zlib from GitHub, and ran the compressor you built in Debian.",
 		operator: "Your agent checked off mobile navigation with your approval.",
 		ship: "Your exported app runs on its own. That ZIP is yours to keep or share.",
 		arcade: "First crystal collected! Keep playing to find the rest and open the exit.",
@@ -113,7 +135,7 @@
 		card: "Your RSVP card and its completed checklist are still in Done on the reopened board.",
 		save: "You have a workspace backup, and Builder successfully read its contents."
 	};
-	const main = ["maker", "ship", "manual", "say", "remember", "operator", "power"];
+	const main = ["maker", "ship", "manual", "say", "power", "remember", "operator", "control"];
 	const totalQuests = Object.keys(quests).length;
 	const runOf = state => state.runs[state.active];
 	const currentStep = state => quests[state.active]?.steps[runOf(state)?.step];
@@ -302,6 +324,9 @@
 		if (event === "saved" && item.event === "browser-model" && data.provider === "browser") return advance();
 		if (item.event !== event) return;
 		switch (event) {
+		case "relay-tested":
+			if (page !== item.page || data.attempt !== run.attempt || !data.endpoint) return;
+			return advance({ relay: data.endpoint });
 		case "decision":
 			if (page !== "chat" || run.chat !== data.chat) return;
 			break;
@@ -341,8 +366,11 @@
 	};
 
 	// Only live PTY lines are reported here. Restoring scrollback does not count as a read.
-	journal.terminalLine = line => {
-		if (currentStep(journal.state)?.event === "shell-read" && line === "Hello from Studio") void advance();
+	journal.terminalLine = (line, relay) => {
+		const state = journal.state, item = currentStep(state);
+		if (page !== linuxPage || !line) return;
+		if (item?.event === "shell-read" && line === "Hello from Studio") return advance();
+		if (state.active === "control" && relay && relay === runOf(state).relay && item?.output?.test(line)) return advance();
 	};
 
 	async function checkSharedFile(run) {

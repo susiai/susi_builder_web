@@ -85,3 +85,35 @@ test("Move One Card follows the same saved card from Backlog through reopening D
 	await observe()("read", "kanban.json", finished);
 	assert.equal(journal.state.cleared.card, true);
 });
+
+test("Total Control requires the tested relay and ordered live results before awarding the medal", async () => {
+	const endpoint = "ws://127.0.0.1:6680/";
+	const settings = fixture("control", 0, "configuration_unkernel");
+	await settings.journal.signal("relay-tested", { attempt: "previous", endpoint });
+	assert.equal(settings.run.step, 0);
+	await settings.journal.signal("relay-tested", { attempt: settings.run.attempt, endpoint });
+	assert.equal(settings.run.step, 1);
+	assert.equal(settings.run.relay, endpoint);
+
+	const { journal, run } = fixture("control", settings.run.step, "build_unkernel-linux-bash");
+	run.relay = settings.run.relay;
+	for (const relay of [null, "ws://localhost:7000/"]) {
+		await journal.terminalLine("git version 2.47.3", relay);
+		assert.equal(run.step, 1);
+	}
+	await journal.terminalLine("git version 2.47.3", endpoint);
+	assert.equal(run.step, 2);
+	await journal.terminalLine("fatal: unable to access GitHub", endpoint);
+	await journal.terminalLine("Hello from zlib!", endpoint);
+	assert.equal(run.step, 2);
+	await journal.terminalLine("v1.3.1", endpoint);
+	assert.equal(run.step, 3);
+	await journal.terminalLine("make: *** [minigzip] Error 1", endpoint);
+	assert.equal(run.step, 3);
+	await journal.terminalLine("112K    minigzip", endpoint);
+	assert.equal(run.step, 4);
+	await journal.terminalLine("bash: ./minigzip: No such file or directory", endpoint);
+	assert.equal(journal.state.cleared.control, undefined);
+	await journal.terminalLine("Hello from zlib!", endpoint);
+	assert.equal(journal.state.cleared.control, true);
+});

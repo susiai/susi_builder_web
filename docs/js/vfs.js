@@ -67,7 +67,7 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 64; // Set by tools/sync-vfs-preload.py.
+  const bundledManualEdition = 67; // Set by tools/sync-vfs-preload.py.
   const manualRoutesMigration = 'manual-page-names-v7';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([

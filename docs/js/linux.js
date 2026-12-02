@@ -104,10 +104,11 @@
                 signal, status, onOpen({ output, kernelRelease, relay, notice }, send) {
                     active.send = send;
                     active.lines = terminal.onLineFeed(() => {
-                        if (globalThis.questJournal?.state.active !== "worlds") return;
+                        const quest = globalThis.questJournal?.state.active;
+                        if (quest !== "worlds" && quest !== "control") return;
                         const buffer = terminal.buffer.active;
                         const line = buffer.getLine(buffer.baseY + buffer.cursorY - 1);
-                        globalThis.questJournal.terminalLine?.(line?.translateToString(true));
+                        globalThis.questJournal.terminalLine?.(line?.translateToString(true), relay);
                     });
                     const linux = kernelRelease ? "Linux " + kernelRelease : "Linux";
                     status(linux + " is running · SUSI workspace mounted at ~/susi");
