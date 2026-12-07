@@ -8,7 +8,7 @@ const tableModel = (() => {
 		signal.throwIfAborted();
 		const client = llmClient.create({readApiKey:readLLMApiKey});
 		const {options, canPrepareOnDemand} = client.selectModel(config);
-		if (!options.model?.trim()) throw new Error("Select a chat model in Models.");
+		if (!options.model?.trim()) throw new Error("Select a chat model in Chat Models.");
 		const messages = [];
 		if (prompts.chat) messages.push({role:"system",content:prompts.chat});
 		messages.push({role:"user",content:prompt});

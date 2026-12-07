@@ -21,7 +21,7 @@
 }
 
 #llm-config-form { margin: 0; }
-#chat-model-config, #model-list { display: grid; gap: 0.85rem; min-width: 0; }
+#chat-model-config, #model-list, #worker-settings { display: grid; gap: 0.85rem; min-width: 0; }
 
 .model-fields {
 	display: grid;
@@ -59,7 +59,7 @@
 	margin-block-start: 0.85rem;
 }
 
-#chat-model-config > fieldset, #model-list, [data-engine-setup] {
+#chat-model-config > fieldset, #model-list, #worker-settings, [data-engine-setup] {
 	padding: clamp(0.75rem, 1.7vw, 1.25rem);
 	border: 1px solid var(--color-line);
 	border-top-color: var(--color-border);
@@ -109,9 +109,7 @@
 #model-choices fieldset ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
 #model-choices li { margin: 0; }
 
-#model-choices label {
-	display: grid;
-	grid-template-columns: 1rem minmax(0, 1fr);
+#model-choices label, .worker-model-card {
 	align-items: center;
 	gap: 0.65rem;
 	margin: 0;
@@ -120,6 +118,11 @@
 	border-radius: var(--radius);
 	background: var(--color-background-box);
 	overflow-wrap: anywhere;
+}
+
+#model-choices label {
+	display: grid;
+	grid-template-columns: 1rem minmax(0, 1fr);
 	cursor: pointer;
 }
 
@@ -130,8 +133,21 @@
 
 #model-choices label:focus-within { outline: 1px solid var(--color-signal); outline-offset: -2px; }
 #model-choices input { width: 1rem; height: 1rem; margin: 0; }
-#model-choices small { display: block; color: var(--color-muted); font-weight: 400; }
+#model-choices small, .worker-model-identity small { display: block; color: var(--color-muted); font-weight: 400; }
 #chat-model-actions { margin-block-start: 1rem; }
+
+#worker-settings { margin-block-start: var(--panel-padding, 1rem); }
+#worker-settings > :is(h3, p, details) { margin: 0; }
+#worker-models { display: grid; gap: 0.35rem; margin: 0; padding-inline-start: 2rem; }
+#worker-models:empty { display: none; }
+#worker-models li { margin: 0; }
+.worker-model-card { display: flex; flex-wrap: wrap; }
+.worker-model-identity { flex: 1 1 18rem; min-width: 0; }
+.worker-model-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-inline-start: auto; }
+.worker-expert { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0.5rem 0 0; cursor: pointer; }
+.worker-expert input { width: 1rem; height: 1rem; margin: 0; }
+.worker-model-status { color: var(--color-muted); margin-inline-end: 0.35rem; }
+.worker-model-controls button { display: grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: 0.35rem; }
 
 #model-test {
 	margin-block-start: var(--panel-padding, 1rem);

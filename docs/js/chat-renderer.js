@@ -182,11 +182,61 @@ const ChatRenderer = (() => {
 			}
 		}
 
-		append(container, text) {
+		#appendModel(container, model) {
+			if (typeof model !== "string" || !model.trim()) return;
+			const label = this.#document.createElement("small");
+			label.className = "chat-reply-model";
+			label.textContent = "Model · " + model;
+			container.append(label);
+		}
+
+		append(container, text, model) {
 			const round = this.#document.createElement("div");
 			container.append(round);
 			this.render(round, text);
+			this.#appendModel(container, model);
 			return round;
+		}
+
+		panelProgress(container) {
+			const doc = this.#document;
+			const panel = doc.createElement("section");
+			panel.className = "chat-panel-progress";
+			panel.setAttribute("aria-label", "Expert Panel progress");
+			const title = doc.createElement("strong");
+			title.textContent = "Expert Panel";
+			const summary = doc.createElement("span");
+			summary.setAttribute("role", "status");
+			const bar = doc.createElement("progress");
+			bar.setAttribute("aria-label", "Expert requests finished");
+			const list = doc.createElement("ul");
+			panel.append(title, summary, bar, list);
+			const labels = { checking: "Checking availability…", working: "Working…", preparing: "Loading model…",
+				answered: "Answered", skipped: "Busy · skipped", failed: "Failed" };
+			return experts => {
+				if (!experts) { panel.remove(); return; }
+				if (!panel.parentNode) container.append(panel);
+				const active = experts.filter(expert => expert.state !== "skipped");
+				const finished = active.filter(expert => expert.state === "answered" || expert.state === "failed").length;
+				const checking = active.some(expert => expert.state === "checking");
+				const text = checking ? "Checking availability…" : active.length ? `${finished} of ${active.length} finished` : "All experts busy";
+				if (summary.textContent !== text) summary.textContent = text;
+				bar.hidden = !active.length;
+				bar.max = active.length || 1;
+				if (checking) bar.removeAttribute("value");
+				else bar.value = finished;
+				list.replaceChildren(...experts.map(({ model, state, percent }) => {
+					const row = doc.createElement("li");
+					const name = doc.createElement("span");
+					name.textContent = model;
+					const status = doc.createElement("small");
+					status.dataset.state = state;
+					status.textContent = state === "downloading" ? `Downloading · ${percent}%` : labels[state];
+					row.append(name, status);
+					return row;
+				}));
+				this.#onLayoutChange?.();
+			};
 		}
 
 		reasoning(container, text = "") {
@@ -222,12 +272,13 @@ const ChatRenderer = (() => {
 				view.cancelAnimationFrame(frame);
 				frame = 0;
 			};
-			const flush = () => {
+			const flush = model => {
 				cancelFrame();
 				if (this.#lifetime.signal.aborted) return;
 				if (draft) {
 					if (round) this.render(round, draft);
 					else round = this.append(container, draft);
+					if (model) this.#appendModel(container, model);
 				} else {
 					round?.remove();
 					round = undefined;
@@ -235,12 +286,12 @@ const ChatRenderer = (() => {
 				onRender?.();
 			};
 			return {
-				update(text) { draft = text; if (!frame) frame = view.requestAnimationFrame(flush); },
+				update(text) { draft = text; if (!frame) frame = view.requestAnimationFrame(() => flush()); },
 				flush,
 				restart() { draft = ""; flush(); },
-				finish(text) {
+				finish(text, model) {
 					draft = text;
-					flush();
+					flush(model);
 					draft = "";
 					round = undefined;
 				},

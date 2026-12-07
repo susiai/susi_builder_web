@@ -7,6 +7,15 @@
 	margin-bottom: 0;
 }
 
+.chat-reply-model {
+	display: block;
+	margin-top: 0.3rem;
+	color: var(--color-muted, #a5b2cc);
+	font-size: 0.75rem;
+	overflow-wrap: anywhere;
+}
+
+.chat-reply-model + .chat-round,
 .chat-round + .chat-round {
 	margin-top: 1rem;
 }
@@ -238,4 +247,36 @@
 		width: 2.75rem;
 		height: 2.75rem;
 	}
+}
+
+.chat-panel-progress {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: baseline;
+	gap: 0.4rem 0.75rem;
+	margin-block: 0.6rem;
+	padding: 0.65rem 0.8rem;
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius);
+	font-size: 0.85rem;
+}
+.chat-panel-progress progress, .chat-panel-progress ul { grid-column: 1 / -1; width: 100%; }
+.chat-panel-progress progress { height: 0.45rem; accent-color: var(--color-primary); }
+.chat-panel-progress ul { margin: 0; padding: 0; list-style: none; }
+.chat-panel-progress li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.6rem; overflow-wrap: anywhere; }
+.chat-panel-progress :is(small, [role="status"]) { color: var(--color-muted); }
+.chat-panel-progress [data-state="failed"] { color: var(--color-accent-detail); }
+.chat-panel-progress :is([data-state="working"], [data-state="preparing"], [data-state="downloading"])::before {
+	content: "";
+	display: inline-block;
+	width: 0.65em;
+	height: 0.65em;
+	margin-inline-end: 0.4em;
+	border: 2px solid currentColor;
+	border-inline-end-color: transparent;
+	border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.chat-panel-progress small::before { animation: panel-activity 1s linear infinite; }
+	@keyframes panel-activity { to { transform: rotate(1turn); } }
 }

@@ -21,7 +21,7 @@ def main():
     if not opening or not data.endswith(closing):
         parser.error("Unexpected format in docs/js/template-static.js")
     resources = {}
-    for path, section in (("docs/configuration_models.html", "chat model settings"), ("docs/chat.html", "chat intro"),
+    for path, section in (("docs/configuration_chat_models.html", "chat model settings"), ("docs/chat.html", "chat intro"),
                           ("docs/chat.html", "timeline help"), ("docs/configuration_tools.html", "tool settings")):
         marker = f"<!-- shared {section} -->"
         parts = (root / path).read_text(encoding="utf-8").split(marker)

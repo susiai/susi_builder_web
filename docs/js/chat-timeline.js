@@ -10,7 +10,7 @@ const chatTimelineMessages = {
 			const content = images.length ? [{ type: "text", text: turn.prompt },
 				...images.map(file => ({ type: "image_url", image_url: { url: file.imageUrl } }))] : turn.prompt;
 			messages.push({ role: "user", content }, ...turn.messages);
-			if (turn.draft) messages.push({ role: "assistant", content: turn.draft });
+			if (turn.draft) messages.push(ConversationStore.draftMessage(turn));
 		}
 		return messages;
 	},
@@ -176,11 +176,7 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 		await services.saveChatModel(key, null).catch(() => {});
 	}
 
-	// Preview credentials can live in the parent tab, so resolve them before starting inference.
-	async function clientFor(config) {
-		const key = config.chatProvider === "api" ? await readApiKey(config.apihost) : "";
-		return llmClient.create({ readApiKey: () => key });
-	}
+	const inferenceClient = llmClient.create({ readApiKey });
 
 	async function generateTitle(key, turn, config) {
 		if (titles.has(key)) return;
@@ -189,10 +185,9 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 		if (!answer?.trim()) return;
 		const request = (async () => {
 			const { chatTitle } = systemPromptSettings.resolve(await new WorkspaceConfigStore(vfs).read());
-			const client = await clientFor(config);
-			return requestChatTitle(client, llmClient.requestOptions(config), chatTitle, question, answer);
+			return requestChatTitle(inferenceClient, llmClient.requestOptions(config), chatTitle, question, answer);
 		})();
-		if (config.chatProvider === "browser") browserTitle = request;
+		if (config.chatProvider === "browser" && !config.workers) browserTitle = request;
 		let title;
 		try { title = await request; }
 		finally { if (browserTitle === request) browserTitle = undefined; }
@@ -277,8 +272,8 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 		readPreferences: () => pageSettings.read("chatTimeline"),
 		savePreferences: changes => pageSettings.save("chatTimeline", changes),
 		async runReply({ turn, turns, signal, onRound, onToken, onReasoning, onRestart, onMessage }, context) {
-			const { config, prepare, onToolStart, onStatus, onProgress } = context;
-			// The browser backend owns one inference worker. API requests can overlap freely.
+			const { config, prepare, onToolStart, onStatus, onProgress, expertPanel = false } = context;
+			// Older single-model hosts serialize titles. Configured workers reserve their own slots.
 			if (config.chatProvider === "browser" && browserTitle) {
 				signal.throwIfAborted();
 				await new Promise(resolve => {
@@ -294,19 +289,24 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 			const settings = agentSettings(saved);
 			const toolFree = llmClient.requiresToolFreeChat(config);
 			const attachments = turn.attachments?.filter(file => !file.imageUrl);
-			if (toolFree && attachments?.length) {
+			if (toolFree && attachments?.length && !expertPanel) {
 				throw new Error("Choose a model with function tools to read document attachments. GPT-6.2 Sol can read images in Chat Completions.");
 			}
 			const enabledTools = toolFree ? new Set() : agentEnabledTools(profile, settings);
+			const initialToolCalls = expertPanel ? [prepareExpertPanelCall(saved, enabledTools, turn.prompt)] : [];
+			if (expertPanel && toolFree && attachments?.length && agentToolEnabled(profile, "read_attachments", settings)) {
+				enabledTools.add("read_attachments");
+			}
 			const registry = await WorkstationToolRegistry.forProfile({ profile, enabledTools, attachments, libraryVfs: vfs,
 				libraryPage: services.libraryPage }, toolFree ? undefined : saved, signal);
 			turns[0].systemMessage ??= { role: "system", content: [prompts.chat, profile.instructions].filter(Boolean).join("\n\n") };
 			await seedChatAttachments(attachments, enabledTools, registry, signal, onMessage);
-			const messages = chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) });
-			await runAgent({ client: await clientFor(config), config, registry,
-				messages: toolFree ? llmClient.withoutFunctionCalls(messages) : messages,
-				tools: toolFree ? [] : registry.listTools(settings.toolDescriptions),
-				maxToolCalls: settings.maxToolCalls, signal, onRound, onToken, onReasoning, onRestart, onMessage, onToolStart, onStatus, onProgress });
+			const messages = WorkstationToolRegistry.normalizeMessages(
+				chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) }));
+			await runAgent({ client: inferenceClient, config, registry,
+				messages: toolFree && !expertPanel ? llmClient.withoutFunctionCalls(messages) : messages,
+				tools: registry.listTools(settings.toolDescriptions), initialToolCalls,
+				maxToolCalls: settings.maxToolCalls, signal, onRound, onToken, onReasoning, onRestart, onMessage, onToolStart, onStatus, onProgress, onPanelProgress: context.onPanelProgress });
 		}
 	});
 }

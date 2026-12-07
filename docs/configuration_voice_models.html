@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Voice Models for Speech to Text and Spoken Replies · SUSI Builder</title>
+		<meta name="description" content="Set up dictation, audio transcription, and spoken Chat replies with local Whisper or Chatterbox, OpenAI, or SUSI Brain." />
+		<meta name="keywords" content="speech to text, dictation, audio transcription, text to speech, Whisper, Chatterbox" />
+		<link rel="canonical" href="https://susi.ai/configuration_voice_models.html" />
+		<meta property="og:site_name" content="SUSI Builder" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/configuration_voice_models.html" />
+		<meta property="og:title" content="Voice Models for Speech to Text and Spoken Replies · SUSI Builder" />
+		<meta property="og:description" content="Set up dictation, audio transcription, and spoken Chat replies with local Whisper or Chatterbox, OpenAI, or SUSI Brain." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/chat-model-settings.css" />
+		<style>
+			:is(#speech-form, #speech-output-form) > fieldset {
+				min-inline-size: 0;
+				margin-block-end: 1.25rem;
+				border: 1px solid var(--color-border);
+				border-radius: var(--radius);
+			}
+			:is(#speech-status, #speech-output-status, .speech-test [role="status"])[data-error] { color: var(--color-accent-detail); }
+			.speech-test { border-block-start: 1px solid var(--color-border); padding-block-start: 1rem; }
+			.speech-test .model-actions { margin-block-start: 0.75rem; }
+			.speech-test [role="status"] { white-space: pre-wrap; overflow-wrap: anywhere; }
+			@media (max-width: 40rem) {
+				:is(#speech-api-settings, #speech-output-api-settings) .model-key-entry { grid-template-columns: minmax(0, 1fr); }
+			}
+			:is(#speech-progress, #speech-output-progress) { width: 100%; accent-color: var(--color-primary); }
+		</style>
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/select-picker.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#voice-models"></iframe>
+		<header>
+			<h1>Voice Models</h1>
+			<p>Set up speech-to-text for dictation and audio attachments, and text-to-speech for spoken Chat replies.</p>
+		</header>
+
+		<div id="layout">
+			<main>
+				<section id="speech-to-text" aria-labelledby="speech-title">
+					<h2 id="speech-title"><img src="icons/device-audio-input-microphone.svg" alt="" /> Speech to text</h2>
+					<p>Use Whisper to transcribe audio attachments in Chat or dictate in Chat and Code Studio. Choose <b>Via API</b> to use a transcription service.</p>
+					<p id="speech-file-permission" hidden>Chrome may ask for microphone access again after reloading a local file.
+						For a regular local address, run <code>python3 -m http.server 8000 --bind 127.0.0.1 --directory docs</code>
+						from the project folder and open <a href="http://127.0.0.1:8000/chat.html">Chat on localhost</a>.
+						Speech APIs must allow the address you use. Local Whisper and Local Chatterbox process speech on your device.
+						To move your workspace to that address, use <a href="configuration_workspace.html#workspace-backups">Backups and recovery</a>.</p>
+					<form id="speech-form">
+						<fieldset id="speech-provider-options" disabled>
+							<legend>Transcription method</legend>
+							<label><input type="radio" name="speech-provider" value="off" checked /> Off</label>
+							<label><input type="radio" name="speech-provider" value="browser" /> In the browser</label>
+							<label><input type="radio" name="speech-provider" value="api" /> Via API</label>
+						</fieldset>
+						<fieldset id="speech-browser-settings" hidden disabled>
+							<legend>Local Whisper</legend>
+							<div class="model-fields">
+								<div>
+									<label for="speech-model">Whisper model</label>
+									<select id="speech-model" required>
+										<option value="">Choose a Whisper model</option>
+										<option value="whisper-tiny">Whisper Tiny · multilingual</option>
+										<option value="whisper-tiny.en">Whisper Tiny · English</option>
+										<option value="whisper-base">Whisper Base · multilingual</option>
+										<option value="whisper-small">Whisper Small · multilingual</option>
+										<option value="whisper-medium">Whisper Medium · multilingual · WebGPU</option>
+									</select>
+								</div>
+								<div>
+									<label for="speech-device">Run on</label>
+									<select id="speech-device" disabled>
+										<option value="wasm">WASM (CPU)</option>
+										<option value="webgpu">WebGPU (GPU)</option>
+									</select>
+								</div>
+								<div>
+									<label for="speech-language">Spoken language</label>
+									<select id="speech-language" disabled>
+										<option value="auto">Auto-detect</option>
+									</select>
+								</div>
+							</div>
+							<p id="speech-model-info"></p>
+							<p>For a new setup, <b>Run on</b> selects WebGPU if the browser can open a GPU device, or WASM otherwise. Whisper Medium requires WebGPU.</p>
+							<p>Choose the spoken language if you know it. With Auto-detect, Whisper uses the first audio segment to identify the language. On a cross-origin isolated page with shared memory, WASM transcription requests all available CPU threads. Opening Builder from disk uses one thread.</p>
+						</fieldset>
+						<fieldset id="speech-api-settings" hidden disabled>
+							<legend>Transcription API</legend>
+							<label for="speech-api-endpoint">Endpoint URL</label>
+							<div class="model-key-entry">
+								<input id="speech-api-endpoint" type="url" required spellcheck="false" />
+								<div class="model-actions">
+									<button id="speech-api-openai" type="button">Use OpenAI</button>
+									<button id="speech-api-susi-brain" type="button">Use SUSI Brain</button>
+								</div>
+							</div>
+							<div class="model-fields">
+								<div>
+									<label for="speech-api-model">Model ID</label>
+									<input id="speech-api-model" required autocomplete="off" spellcheck="false" />
+								</div>
+								<div>
+									<label for="speech-api-key">API key</label>
+									<input id="speech-api-key" type="password" autocomplete="off" spellcheck="false"
+										aria-describedby="speech-api-help" />
+								</div>
+							</div>
+							<p id="speech-api-help">Audio is sent to this endpoint. <b>Use SUSI Brain</b> selects model <code>small</code>
+								on your local server. Leave the key blank unless your server requires one. OpenAI requires a key.
+								Any key you enter is stored in this tab when you save.</p>
+							<p>OpenAI uses <code>gpt-transcribe</code> for audio attachments and completed microphone recordings.
+								<a href="https://developers.openai.com/api/docs/guides/transcription" target="_blank"
+									rel="noopener noreferrer">OpenAI transcription guide</a></p>
+						</fieldset>
+						<div class="model-actions">
+							<button id="speech-download" type="submit" disabled>Download &amp; apply</button>
+							<button id="speech-cancel" type="button" hidden>Cancel download</button>
+						</div>
+						<progress id="speech-progress" aria-label="Whisper download progress" hidden></progress>
+						<p id="speech-status" role="status"></p>
+					</form>
+					<form id="speech-test-form" class="speech-test" aria-labelledby="speech-test-title" hidden>
+						<h3 id="speech-test-title">Test transcription</h3>
+						<p>Transcribe the English sample “And so, my fellow Americans” or choose an audio file in your selected language.
+							Via API sends the test audio to the endpoint above.</p>
+						<label for="speech-test-input">Use your own audio (optional)</label>
+						<input id="speech-test-input" type="file" accept="audio/*" />
+						<div class="model-actions">
+							<button id="speech-test-run" type="submit" disabled>Test transcription</button>
+							<button id="speech-test-stop" type="button" hidden>Stop test</button>
+						</div>
+						<p id="speech-test-status" role="status"></p>
+					</form>
+				</section>
+				<section id="speech-output" aria-labelledby="speech-output-title">
+					<h2 id="speech-output-title"><img src="icons/status-audio-volume-medium.svg" alt="" /> Speech output</h2>
+					<p>Use Chatterbox in the browser or connect a Realtime API to read Chat replies aloud.</p>
+					<form id="speech-output-form">
+						<fieldset id="speech-output-provider-options" disabled>
+							<legend>Speech output method</legend>
+							<label><input type="radio" name="speech-output-provider" value="off" checked /> Off</label>
+							<label><input type="radio" name="speech-output-provider" value="browser" /> In the browser</label>
+							<label><input type="radio" name="speech-output-provider" value="api" /> Via API</label>
+						</fieldset>
+						<fieldset id="speech-output-browser-settings" hidden disabled>
+							<legend>Local Chatterbox</legend>
+							<p>One download in <code>/Models/Chatterbox/</code> covers all listed languages.</p>
+							<div class="model-fields">
+								<div>
+									<label for="speech-output-language">Playback language</label>
+									<select id="speech-output-language"></select>
+								</div>
+								<div>
+									<label for="speech-output-voice">Voice</label>
+									<select id="speech-output-voice"></select>
+								</div>
+								<div>
+									<label for="speech-output-device">Run speech output on</label>
+									<select id="speech-output-device">
+										<option value="webgpu">WebGPU (GPU)</option>
+										<option value="wasm">WASM (CPU)</option>
+									</select>
+								</div>
+							</div>
+							<p id="speech-output-info"></p>
+							<p>For a new setup, <b>Run speech output on</b> selects WebGPU if the browser can open a GPU device, or WASM otherwise.</p>
+							<p>Chatterbox prepares the next part of a reply while the current part plays. On a cross-origin isolated page with shared memory, WASM speech output requests all available CPU threads. Opening Builder from disk uses one thread.</p>
+						</fieldset>
+						<fieldset id="speech-output-api-settings" hidden disabled>
+							<legend>Realtime API</legend>
+							<label for="speech-output-api-endpoint">Realtime endpoint URL</label>
+							<div class="model-key-entry">
+								<input id="speech-output-api-endpoint" type="url" required spellcheck="false" />
+								<div class="model-actions">
+									<button id="speech-output-api-openai" type="button">Use OpenAI</button>
+									<button id="speech-output-api-susi-brain" type="button">Use SUSI Brain</button>
+								</div>
+							</div>
+							<div class="model-fields">
+								<div>
+									<label for="speech-output-api-model">Model ID</label>
+									<input id="speech-output-api-model" required autocomplete="off" spellcheck="false" />
+								</div>
+								<div>
+									<label for="speech-output-api-voice">Voice</label>
+									<select id="speech-output-api-voice"></select>
+								</div>
+								<div>
+									<label for="speech-output-api-key">API key</label>
+									<input id="speech-output-api-key" type="password" autocomplete="off" spellcheck="false"
+										aria-describedby="speech-output-api-help" />
+								</div>
+							</div>
+							<p id="speech-output-api-help"><b>Use SUSI Brain</b> selects <code>http://127.0.0.1:8042/v1/realtime</code>
+								and model ID <code>small</code>. Leave the key blank unless your server requires one. OpenAI requires a key.</p>
+							<details>
+								<summary>Why does SUSI Brain say “No synthesis model is enabled”?</summary>
+								<p>Open the local <a href="http://127.0.0.1:8042/tts-configuration.html" target="_blank" rel="noopener noreferrer">Text-to-speech Configuration</a>.
+									Add your synthesis endpoint and switch an installed speech model to <b>On</b>.
+									For local Ollama, the endpoint is <code>http://127.0.0.1:11434/v1</code>.
+									Keep <code>small</code> as the model ID in Builder and choose <b>Test speech output</b> again.</p>
+							</details>
+							<p>Clicking the speaker in Chat sends the reply text to this endpoint. Any key you enter is stored in this tab.</p>
+							<p><a href="https://developers.openai.com/api/docs/guides/voice-agents#build-a-chained-voice-workflow"
+								target="_blank" rel="noopener noreferrer">OpenAI chained voice workflow</a></p>
+						</fieldset>
+						<div class="model-actions">
+							<button id="speech-output-enable" type="submit" disabled>Download &amp; enable</button>
+							<button id="speech-output-cancel" type="button" hidden>Cancel download</button>
+						</div>
+						<progress id="speech-output-progress" aria-label="Chatterbox download progress" hidden></progress>
+						<p id="speech-output-status" role="status"></p>
+					</form>
+					<form id="speech-output-test-form" class="speech-test" aria-labelledby="speech-output-test-title" hidden>
+						<h3 id="speech-output-test-title">Test speech output</h3>
+						<p>Listen to the selected voice. Via API sends the test text to the endpoint above.</p>
+						<label for="speech-output-test-input">Test text</label>
+						<input id="speech-output-test-input" type="text" required value="Hello! This is a speech test." />
+						<div class="model-actions">
+							<button id="speech-output-test-run" type="submit" disabled>Test speech output</button>
+							<button id="speech-output-test-stop" type="button" hidden>Stop test</button>
+						</div>
+						<p id="speech-output-test-status" role="status"></p>
+					</form>
+				</section>
+				<details>
+					<summary>How do I try dictation and spoken replies?</summary>
+					<p>Under <b>Speech to text</b>, choose <b>In the browser</b>, select Whisper Tiny, then choose <b>Download &amp; apply</b>. Use <b>Test transcription</b> with the sample audio. In Chat, select the microphone and say “Summarize these meeting notes.”</p>
+					<p>Under <b>Speech output</b>, choose <b>In the browser</b> and select a language and voice. After downloading, use <b>Test speech output</b> to hear the voice. In Chat, select the speaker on a completed reply.</p>
+				</details>
+			</main>
+		</div>
+
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/page-settings.js"></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/stt.js"></script>
+		<script defer src="js/tts.js"></script>
+		<script defer src="js/voice-model-settings.js"></script>
+	</body>
+</html>

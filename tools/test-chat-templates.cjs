@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
 const { pathToFileURL, fileURLToPath } = require("node:url");
@@ -125,9 +126,9 @@ test("Workbench Chat is a standalone starter and supports optional page content"
 	assertChatPage(starter, "index.html", "js/chat-timeline.js");
 	assert.match(starter.get("index.html"), /<body id="chat-page"/);
 	assert.match(starter.get("index.html"), /id="timeline-guide"/);
-	assert.match(starter.get("index.html"), /href="agent-chat-config.html">Models/);
+	assert.match(starter.get("index.html"), /href="agent-chat-config.html">Chat Models/);
 	assert.match(starter.get("js/chat-app.js"), /mountTimelineChat\(/);
-	assert.doesNotMatch(starter.get("index.html"), /build_explorer\.html|configuration_models\.html/);
+	assert.doesNotMatch(starter.get("index.html"), /build_explorer\.html|configuration_chat_models\.html|configuration_voice_models\.html/);
 	for (const { 1: icon } of starter.get("js/chat-workbench.js").matchAll(/"(icons\/[\w-]+\.svg)"/g)) {
 		assert.ok(starter.has(icon), icon);
 	}
@@ -152,3 +153,73 @@ test("sharing a timeline app omits the preview conversations and settings", asyn
 	assert.deepEqual(await exportFiles(), publishable);
 	assert.equal((await vfs.readFolderTree()).length, 6);
 });
+
+let chromium;
+try { ({ chromium } = require("playwright")); } catch (error) { if (error.code !== "MODULE_NOT_FOUND") throw error; }
+
+for (const purpose of ["chat", "chat-workbench"]) {
+	test(`generated ${purpose} sends with the assigned model and uses the next idle worker entry`, { skip: !chromium }, async t => {
+		const directory = fs.mkdtempSync(path.join(os.tmpdir(), "builder-chat-"));
+		t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+		const files = await build("file:", { name: "Model assignment", purpose });
+		for (const [file, value] of files) {
+			if (file.endsWith("/")) continue;
+			const destination = path.join(directory, file);
+			fs.mkdirSync(path.dirname(destination), { recursive: true });
+			fs.writeFileSync(destination, typeof value === "string" ? value : Buffer.from(value));
+		}
+		const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+		t.after(() => browser.close());
+		const context = await browser.newContext();
+		const config = await context.newPage();
+		const chat = await context.newPage();
+		context.setDefaultTimeout(10000);
+		const calls = [];
+		const release = Promise.withResolvers();
+		t.after(() => release.resolve());
+		await context.route("http://localhost:11434/**", async route => {
+			if (!route.request().url().endsWith("/chat/completions")) {
+				return route.fulfill({ json: { data: [{ id: "secondary" }, { id: "preferred" }] } });
+			}
+			const body = route.request().postDataJSON();
+			const prompt = body.messages.at(-1).content;
+			calls.push([prompt, body.model]);
+			if (prompt === "Hold the preferred model") await release.promise;
+			return route.fulfill({ json: { model: body.model, choices: [{ finish_reason: "stop",
+				message: { role: "assistant", content: "Reply from " + body.model } }] } });
+		});
+		const localFile = file => pathToFileURL(path.join(directory, file)).href;
+		await config.goto(localFile(purpose === "chat" ? "config.html" : "agent-chat-config.html"));
+		const rows = config.locator("#worker-models li");
+		await rows.first().waitFor();
+		assert.match(await rows.first().innerText(), /Browser/);
+		await config.locator('input[name="chatLocalPrimary"][value="qwen3.5-0.8b-webgpu"]').check();
+		await config.getByRole("button", { name: "Add to worker" }).click();
+		await rows.first().filter({ hasText: "qwen3.5" }).waitFor();
+		await config.getByRole("radio", { name: "API endpoint", exact: true }).check();
+		for (const model of ["secondary", "preferred"]) {
+			await config.getByRole("radio", { name: model, exact: true }).check();
+			await config.getByRole("button", { name: "Add to worker" }).click();
+			await rows.first().filter({ hasText: model }).waitFor();
+		}
+		await config.reload();
+		await rows.first().filter({ hasText: "preferred" }).waitFor();
+		assert.match(await rows.nth(2).innerText(), /qwen3\.5/);
+		await chat.goto(localFile("index.html"));
+		const input = chat.locator(purpose === "chat" ? "#chat-message" : "#chat-input");
+		async function send(prompt, model) {
+			await input.fill(prompt);
+			await chat.locator("#chat-send").click();
+			await chat.locator(".chat-reply-model").filter({ hasText: model }).waitFor();
+			assert.ok(calls.some(([text, used]) => text === prompt && used === model));
+		}
+		await send("First message", "preferred");
+		await config.locator("#model-test-prompt").fill("Hold the preferred model");
+		await Promise.all([config.waitForRequest(request => request.url().endsWith("/chat/completions")),
+			config.locator("#model-test-run").click()]);
+		try {
+			await send("Overlapping message", "secondary");
+		} finally { release.resolve(); }
+		await config.locator("#model-test-reply").filter({ hasText: "Reply from preferred" }).waitFor();
+	});
+}

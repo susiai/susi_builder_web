@@ -26,18 +26,18 @@ Use `sudo apt-get update` followed by a package install, such as `sudo apt-get i
 
 ## Internet access through your host
 
-Open [Unkernel Relay](../07-configuration/06-configuration_unkernel.md) to start a local Wisp server and select **Activate & Test** for its WebSocket address. Exit outstanding Bash shells and open a new one to use the saved setting. The status above Bash shows **Relay 127.0.0.1:6680** when the default local relay returns an HTTP response from example.com. If the relay is disabled for this shell or the check fails, the status reports that internet access through your host is unavailable. Select **Configure Unkernel Relay** there for setup instructions. While the terminal is visible, it checks an enabled relay every 30 seconds and also when you return to the tab. Run `curl -I https://example.com/` to check HTTPS from inside Debian. With the supplied local relay you can also reach a host web server at `http://host.unkernel:8000/` if it listens on port 8000.
+Open [Unkernel Relay](../07-configuration/07-configuration_unkernel.md) to start a local Wisp server and select **Activate & Test** for its WebSocket address. Exit outstanding Bash shells and open a new one to use the saved setting. The status above Bash shows **Relay 127.0.0.1:6680** when the default local relay returns an HTTP response from example.com. If the relay is disabled for this shell or the check fails, the status reports that internet access through your host is unavailable. Select **Configure Unkernel Relay** there for setup instructions. While the terminal is visible, it checks an enabled relay every 30 seconds and also when you return to the tab. Run `curl -I https://example.com/` to check HTTPS from inside Debian. With the supplied local relay you can also reach a host web server at `http://host.unkernel:8000/` if it listens on port 8000.
 
 ## Browser support and repeated sessions
 
 The Linux runtime uses WebAssembly. Browsers with JS Promise Integration (JSPI) can use native stack switching. Browsers with WebAssembly multi-memory can use the compatibility kernel. With a supported hosted browser, SharedWorker can share the running system between tabs. A browser that blocks it can keep the system in the requesting page. Keep that page open if you need the session.
 
-Recent terminal text is saved in `/.webstation/linux-terminal.txt`, including commands and any values printed on screen. When several terminals are open, one saves the shared scrollback. **Reset Linux system disk** is available in the Linux guide. It removes native Linux files and packages. For the broader workspace reset and what backups cover, see [Workspace](../07-configuration/08-configuration_workspace.md).
+Recent terminal text is saved in `/.webstation/linux-terminal.txt`, including commands and any values printed on screen. When several terminals are open, one saves the shared scrollback. **Reset Linux system disk** is available in the Linux guide. It removes native Linux files and packages. For the broader workspace reset and what backups cover, see [Workspace](../07-configuration/09-configuration_workspace.md).
 
 ## Console chat and Coding Agent Bash
 
-Console Chat uses the Builder profile and its Bash tool. To let it execute in the live Debian session, enable the tool in [Tools](../07-configuration/03-configuration_tools.md) and check **Allow chat to run commands in this Debian session**. It can also suggest commands for you to review and run.
+Console Chat uses the Builder profile and its Bash tool. To let it execute in the live Debian session, enable the tool in [Tools](../07-configuration/04-configuration_tools.md) and check **Allow chat to run commands in this Debian session**. It can also suggest commands for you to review and run.
 
 Coding Agent’s `run_bash` mounts only its selected project at `~/susi`. The terminal and agent share the Debian disk and may wait for active shells or commands to finish before switching modes. Exit any unused shells if a run is waiting.
 
-Open a mounted S3 bucket at `~/susi/mnt/<bucket>/` in the full terminal. Manage connections in [S3 settings](../07-configuration/07-configuration_s3.md).
+Open a mounted S3 bucket at `~/susi/mnt/<bucket>/` in the full terminal. Manage connections in [S3 settings](../07-configuration/08-configuration_s3.md).

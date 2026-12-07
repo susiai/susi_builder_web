@@ -186,13 +186,17 @@ test("timestamp files preserve the exact completion messages through tools, atta
 	assert.equal(requests[0].messages[1].content.at(-1).image_url.url, imageUrl);
 	assert.deepEqual(JSON.parse(requests[0].messages[3].content), [document]);
 	const saved = JSON.parse(files.get(file));
-	assert.deepEqual(saved, [...requests[1].messages, { role: "assistant", content: "Four." }]);
+	const history = [...requests[1].messages, { role: "assistant", content: "Four." }];
+	const expected = structuredClone(history);
+	expected[4].model = config.model; // Model-requested tool call, after the seeded attachment exchange.
+	expected[6].model = config.model;
+	assert.deepEqual(saved, expected);
 	const second = session();
 	await second.open(key);
 	assert.deepEqual(JSON.parse(timeline.exportJSON(second.turns)), saved);
 	assert.ok(second.turns[0].attachments.some(f => f.text === document.text));
 	assert.equal(await second.reply(second.addTurn({ prompt: "Continue" }), context), true);
-	assert.deepEqual(requests[2].messages, [...saved, { role: "user", content: "Continue" }]);
+	assert.deepEqual(requests[2].messages, [...history, { role: "user", content: "Continue" }]);
 	// A stale editor must never replace messages written in the other tab.
 	first.addTurn({ prompt: "Stale draft" });
 	await first.persist();
@@ -404,7 +408,7 @@ test("a model override survives reopening and applies only to its chat and confi
 	assert.equal(reopened.resolveChatModel(defaults, key), defaults);
 });
 
-test("a new workspace model takes precedence over earlier chat overrides", async () => {
+test("chat follows worker priority after migrating saved conversation choices", async () => {
 	const { env, files, timeline, openTimeline } = fixture();
 	const key = await timeline.create();
 	const apihost = "https://model.invalid";
@@ -420,7 +424,7 @@ test("a new workspace model takes precedence over earlier chat overrides", async
 
 	await timeline.saveChatModel(key, choice, initial);
 	const unrelatedSave = await settings.write({ thinking: false });
-	assert.equal(timeline.resolveChatModel(unrelatedSave, key).model, "other-model");
+	assert.equal(timeline.resolveChatModel(unrelatedSave, key).model, "example");
 	const changedDefault = await settings.write({ model: "new-default" });
 	assert.equal(timeline.chatModelChoice(changedDefault, key), null);
 	assert.equal(timeline.resolveChatModel(changedDefault, key).model, "new-default");
@@ -430,7 +434,7 @@ test("a new workspace model takes precedence over earlier chat overrides", async
 	await timeline.saveChatModel(key, choice, previousDefault);
 	const reopened = openTimeline();
 	await reopened.initialize();
-	assert.equal(reopened.resolveChatModel(await reopened.readModelConfig(), key).model, "other-model");
+	assert.equal(reopened.resolveChatModel(await reopened.readModelConfig(), key).model, "example");
 });
 
 function codingAgentFixture(env) {
@@ -469,7 +473,7 @@ test("notebook requests append one summary prompt and retain earlier images, too
 	}
 });
 
-test("Coding Agent projects follow Models unless they have their own model selection", async () => {
+test("Coding Agent projects follow worker priority even with a legacy project selection", async () => {
 	const { env, timeline, files } = fixture();
 	const openAgent = codingAgentFixture(env);
 	const settings = vm.runInContext("llmClient.createConfigStore(vfs)", env);
@@ -490,7 +494,7 @@ test("Coding Agent projects follow Models unless they have their own model selec
 	const reopened = openAgent();
 	await reopened.initialize();
 	const latest = await reopened.readModelConfig();
-	assert.equal(reopened.resolveChatModel(latest, project).model, "other-model");
+	assert.equal(reopened.resolveChatModel(latest, project).model, "new-default");
 	assert.equal(reopened.resolveChatModel(latest, otherProject).model, "new-default");
 	assert.equal(timeline.resolveChatModel(latest, project).model, "new-default");
 	assert.equal(reopened.resolveChatModel({ ...latest, apihost: "https://other.invalid" }, project).model, "new-default");
@@ -598,6 +602,9 @@ test("OpenAI GPT-6.2 Sol chats with reasoning on Chat Completions when tool sett
 		{ role: "user", content: "Calculate 2 + 2." },
 		{ role: "assistant", content: "", tool_calls: [{ id: "calc", type: "function", function: { name: "calculator", arguments: "{}" } }] },
 		{ role: "tool", tool_call_id: "calc", content: "4" },
+		{ role: "assistant", content: "", tool_calls: [{ id: "experts", type: "function",
+			function: { name: "ask_experts", arguments: '{"prompt":"Check the calculation."}' } }] },
+		{ role: "tool", tool_call_id: "experts", content: '[{"model":"checker","answer":"Confirmed."}]' },
 		{ role: "assistant", content: "Four." }
 	]));
 	const configStore = vm.runInContext("llmClient.createConfigStore(vfs)", env);
@@ -609,8 +616,9 @@ test("OpenAI GPT-6.2 Sol chats with reasoning on Chat Completions when tool sett
 	const turn = chat.addTurn({ prompt: "Explain the previous answer." });
 	assert.equal(await chat.reply(turn, { config, prepare() {} }), true, turn.note);
 	assert.deepEqual(requests.map(payload => payload.reasoning_effort), ["none", "low"]);
-	assert.deepEqual(requests[1].messages.map(({ role }) => role), ["system", "user", "assistant", "user"]);
-	assert.equal(requests[1].messages[2].content, "Four.");
+	assert.deepEqual(requests[1].messages.map(({ role }) => role), ["system", "user", "user", "assistant", "user"]);
+	assert.match(requests[1].messages[2].content, /ask_experts.*\n.*Confirmed\./);
+	assert.equal(requests[1].messages[3].content, "Four.");
 	assert.ok(JSON.parse(files.get("/Chat/" + key + ".json")).some(message => message.role === "tool"));
 	assert.equal(env.llmClient.modelReasoning(await configStore.read()), "low");
 });
@@ -625,7 +633,7 @@ test("Ollama reasoning streams separately and is saved for display without enter
 				{ delta: { reasoning: "check the inputs." } },
 				{ delta: { content: "Result." }, finish_reason: "stop" }
 			];
-			const stream = chunks.map(chunk => "data: " + JSON.stringify({ choices: [chunk] }) + "\n\n").join("");
+			const stream = chunks.map(chunk => "data: " + JSON.stringify({ model: "served-model-v2", choices: [chunk] }) + "\n\n").join("");
 			return new Response(stream + "data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
 		}
 	});
@@ -645,8 +653,109 @@ test("Ollama reasoning streams separately and is saved for display without enter
 	const store = env.ConversationStore;
 	assert.equal(store.reasoningText(reopened.turns[0]), "First, check the inputs.");
 	assert.equal(store.replyMarkdown(reopened.turns[0]), "Result.");
+	assert.equal(reopened.turns[0].messages.at(-1).model, "served-model-v2");
 	const followUp = reopened.addTurn({ prompt: "Continue." });
 	assert.equal(await reopened.reply(followUp, { config, prepare() {} }), true, followUp.note);
 	assert.ok(requests.at(-1).messages.some(message => message.content === "Result."));
-	assert.ok(requests.at(-1).messages.every(message => !Object.hasOwn(message, "reasoningText")));
+	assert.ok(requests.at(-1).messages.every(message => !Object.hasOwn(message, "reasoningText") && !Object.hasOwn(message, "model")));
+});
+
+test("ask_experts gathers idle experts concurrently and returns their independent answers to the caller", { timeout: 5000 }, async () => {
+	const prompt = "What trade-offs do you see?";
+	const browserStarted = Promise.withResolvers(), apiStarted = Promise.withResolvers();
+	const answer = content => ({ role: "assistant", content });
+	const response = (message, model) => Response.json({ model, choices: [{ message,
+		finish_reason: message.tool_calls ? "tool_calls" : "stop" }] });
+	const calc = { id: "calc", type: "function", function: { name: "calculator", arguments: '{"formula":"2+2"}' } };
+	const consult = { id: "expert_panel", type: "function", function: { name: "ask_experts", arguments: JSON.stringify({ prompt }) } };
+	let browserHistory, apiHistory, panelResult;
+	const progress = [];
+	const { env, timeline, session, files, requests } = fixture({
+		browserBackend: {
+			localConfig: ({ chatLocalPrimary }) => ({ chatLocalPrimary }),
+			async generate({ messages, tools, onProgress }) {
+				onProgress({ loaded: 3, total: 4 });
+				onProgress({ ready: true });
+				browserHistory = structuredClone(messages);
+				assert.equal(tools, undefined);
+				browserStarted.resolve();
+				await apiStarted.promise;
+				return { model: "local-fallback", message: answer("Browser opinion") };
+			}
+		},
+		async completeChat(url, body) {
+			if (body.model === "coordinator") {
+				if (!body.messages.some(message => message.tool_call_id === "expert_panel")) {
+					assert.ok(body.tools.some(tool => tool.function.name === "ask_experts"));
+					return response({ ...answer("I will ask the team."), tool_calls: [calc, consult] });
+				}
+				panelResult = JSON.parse(body.messages.at(-1).content);
+				return response(answer("Evaluation from the caller."));
+			}
+			assert.equal(body.tools, undefined);
+			if (body.model === "failed-expert") return new Response("Offline", { status: 503 });
+			assert.equal(body.model, "api-expert");
+			apiHistory = body.messages;
+			apiStarted.resolve();
+			await browserStarted.promise;
+			return response(answer("API opinion"), "api-served-version");
+		}
+	});
+	const api = model => ({ chatProvider: "api", model, apihost: "https://model.invalid" });
+	const models = [api("coordinator"), { ...api("api-expert"), expert: true }, { ...api("held"), expert: true },
+		{ chatProvider: "browser", chatLocalPrimary: "local", expert: true }, { ...api("failed-expert"), expert: true }];
+	files.set("/config.json", JSON.stringify({ ...models[0], defaultWorker: "team", workers: { team: { models } },
+		agents: { toolAvailability: { chat: { ask_experts: true } } } }));
+	const config = await timeline.readModelConfig();
+	const worker = env.llmClient.configuredWorker(config);
+	const held = await env.llmClient.reserveModelFromWorker({ ...worker, reload: undefined, models: [models[2]] });
+	try {
+		const editor = session(timeline);
+		await editor.open(await timeline.create());
+		const turn = editor.addTurn({ prompt: "Compare the approaches." });
+		assert.equal(await editor.reply(turn, { config, prepare() {}, onPanelProgress: state => progress.push(structuredClone(state)) }), true, turn.note);
+		assert.ok(progress.some(state => state[2].state === "downloading" && state[2].percent === 75));
+		assert.deepEqual(progress.at(-1).map(expert => expert.state), ["answered", "skipped", "answered", "failed"]);
+		assert.deepEqual(apiHistory, browserHistory);
+		assert.equal(apiHistory[0].role, "system");
+		assert.deepEqual(apiHistory.slice(1), [{ role: "user", content: turn.prompt },
+			{ role: "assistant", content: "I will ask the team.", tool_calls: [calc] },
+			{ role: "tool", tool_call_id: "calc", content: "4" }, { role: "user", content: prompt } ]);
+		assert.deepEqual(panelResult, [{ model: "api-served-version", answer: "API opinion" },
+			{ model: "local-fallback", answer: "Browser opinion" }, { model: "failed-expert", error: "HTTP 503" }]);
+		assert.equal(turn.messages.at(-1).content, "Evaluation from the caller.");
+		assert.equal(requests.filter(body => body.model === "coordinator").length, 2);
+		assert.ok(requests.every(body => body.model !== "held"));
+		assert.deepEqual(Array.from(await env.llmClient.busyModelKeys(worker)), [env.llmClient.modelKey(models[2])]);
+		// Recheck the team size before dispatch, even if an earlier turn had enough experts.
+		models.forEach(model => { model.expert = model.model === "held"; });
+		files.set("/config.json", JSON.stringify({ ...models[0], defaultWorker: "team", workers: { team: { models } } }));
+		await assert.rejects(env.llmClient.create().consultExperts({ config, messages: apiHistory, signal: new AbortController().signal }), /at least two/);
+	} finally { held.release(); }
+});
+
+test("stopping an expert panel aborts each active completion and frees its slot", { timeout: 5000 }, async () => {
+	const started = Promise.withResolvers();
+	const running = new Set();
+	const { env, timeline, files } = fixture({ browserBackend: {
+		localConfig: ({ chatLocalPrimary }) => ({ chatLocalPrimary }),
+		async generate({ signal, model }) {
+			running.add(model);
+			if (running.size === 2) started.resolve();
+			try { await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })); }
+			finally { running.delete(model); }
+		}
+	} });
+	const models = ["one", "two"].map(chatLocalPrimary => ({ chatProvider: "browser", chatLocalPrimary, expert: true }));
+	files.set("/config.json", JSON.stringify({ ...models[0], defaultWorker: "team", workers: { team: { models } } }));
+	const config = await timeline.readModelConfig();
+	const worker = env.llmClient.configuredWorker(config);
+	const stop = new AbortController();
+	const consult = env.llmClient.create().consultExperts({ config, signal: stop.signal, messages: [{ role: "user", content: "Question" }] });
+	await started.promise;
+	assert.equal((await env.llmClient.busyModelKeys(worker)).length, 2);
+	stop.abort();
+	await assert.rejects(consult, { name: "AbortError" });
+	assert.equal(running.size, 0);
+	assert.equal((await env.llmClient.busyModelKeys(worker)).length, 0);
 });

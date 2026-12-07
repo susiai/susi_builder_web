@@ -147,7 +147,7 @@ const tts = (() => {
 			};
 			try {
 				if (device === "webgpu" && !await self.navigator.gpu?.requestAdapter()) {
-					throw new Error("WebGPU is unavailable. Select WASM in Models.");
+					throw new Error("WebGPU is unavailable. Select WASM in Voice Models.");
 				}
 				const ort = await import(urlFor(modules.onnx));
 				globalThis[Symbol.for("onnxruntime")] = ort;
@@ -337,7 +337,7 @@ const tts = (() => {
 				transformerModelAssets.readSpeechRuntime(vfs, device), transformerModelAssets.read(vfs, inferenceFiles)
 			]);
 			if (engine !== session) throw stoppedError();
-			if (!wasm || files.some(file => !file)) throw new Error("Chatterbox files are missing. Download the model in Models.");
+			if (!wasm || files.some(file => !file)) throw new Error("Chatterbox files are missing. Download the model in Voice Models.");
 			const modelFiles = Object.fromEntries(inferenceFiles.map(({ name }, index) => [name, files[index]]));
 			session.worker = await transformerModelAssets.startSpeechWorker(runWorker,
 				{ device, modules, wasm, files: modelFiles }, session.controller.signal, ({ stage }) => {
@@ -371,7 +371,7 @@ const tts = (() => {
 			const [voiceProfile] = await Promise.all([voiceReady, session.ready]);
 			signal.throwIfAborted();
 			if (engine !== session) throw stoppedError();
-			if (changeVoice && !voiceProfile) throw new Error("The Chatterbox voice is missing. Download the model in Models.");
+			if (changeVoice && !voiceProfile) throw new Error("The Chatterbox voice is missing. Download the model in Voice Models.");
 			const result = await transformerModelAssets.speechWorkerRequest(session.worker, { language, text, voiceProfile },
 				session.controller.signal, ({ stage }) => report(stage));
 			session.voice = voice;
@@ -390,7 +390,7 @@ const tts = (() => {
 		const headers = { "Content-Type": "application/json" };
 		if (keyRequired) {
 			const key = apiKey ?? readApiKey(endpoint);
-			if (!key) throw new Error("Enter the speech output API key in Models.");
+			if (!key) throw new Error("Enter the speech output API key in Voice Models.");
 			headers.Authorization = `Bearer ${key}`;
 		}
 		const request = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
@@ -424,7 +424,7 @@ const tts = (() => {
 			request.throwIfAborted();
 			if (error instanceof TypeError) {
 				if (location.protocol === "file:") {
-					throw new Error("Could not open a speech output API session from this local file. Check the endpoint and its CORS policy, or choose Local Chatterbox in Models to read replies on this device.", { cause: error });
+					throw new Error("Could not open a speech output API session from this local file. Check the endpoint and its CORS policy, or choose Local Chatterbox in Voice Models to read replies on this device.", { cause: error });
 				}
 				throw new Error("Could not reach the speech output API. Check the endpoint and CORS.", { cause: error });
 			}

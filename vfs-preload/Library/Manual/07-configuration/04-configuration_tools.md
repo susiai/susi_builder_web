@@ -12,6 +12,14 @@ Find the tool in **Tool definitions**, use the checkbox for the intended profile
 
 A tool may also need a ready runtime, a selected project, an active connector, or approval. **Browser Connector** controls permission for interactive browser actions. **MCP connectors** controls which external tools the servers expose to the agent. The file and folder checkboxes in [Library Editor](../06-library/02-library_editor.md) control which documents each Library search can return.
 
+## Consult a research team with ask_experts
+
+In **Chat Models**, mark at least two worker entries as **Expert** to unlock the tool switches. With fewer than two, hover over a disabled switch for the setup requirement. In **Tools**, enable `ask_experts` for Chat, Planner, or Builder and choose **Save settings**. Each profile starts with this tool off. To consult the team for one message in Chat or Coding Agent regardless of that preference, choose **Expert Panel** beside **Send**. The experts answer without tools before the normal worker model receives the question and their answers.
+
+For example, ask “Consult the experts about the two storage designs we discussed. Which trade-offs matter most?” The tool takes one argument, `prompt`. Each idle expert receives the conversation context and that prompt as its next user message. This includes earlier tool results and attachments present in the context. For API experts, this information goes to their configured endpoints.
+
+The experts answer independently and concurrently. The live progress panel shows each expert’s status. Busy entries are marked as skipped and excluded from the progress total. The calling model receives a list in worker priority order after every participating expert finishes. Each entry identifies the model and contains its answer or an error if that expert failed. An empty list means no expert was available. The calling model must compare the answers and draw its own conclusion.
+
 ## Search the Library in Chat and Coding Agent
 
 All four Library searches are on by default for Chat, Planner, and Builder. The **Chat** column controls both the Chat page and the Chat profile in Coding Agent. Choose a checkbox in **Planner** or **Builder** to change that profile independently. The tool description helps the model choose a shelf.

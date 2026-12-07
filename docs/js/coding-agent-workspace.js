@@ -112,15 +112,15 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 			const profile = agentProfiles(saved)[normalizeAgentProfileId(turn.profile || defaultProfile)];
 			if (!profile) throw new Error("Unknown agent profile.");
 			const enabledTools = agentEnabledTools(profile, settings, "coding");
+			const initialToolCalls = context.expertPanel ? [prepareExpertPanelCall(saved, enabledTools, turn.prompt)] : [];
 			const wantsBrowser = [...enabledTools].some(name => name.startsWith("browser_"));
 			const browserAvailable = allowBrowser && wantsBrowser && await browserClient.available();
-			const apiKey = config.chatProvider === "api" && readApiKey ? await readApiKey(config.apihost) : undefined;
 			signal.throwIfAborted();
 			const run = activeRun = await workstationStore.start({ taskId: turn.taskId, project, profile: profile.id, prompt: turn.prompt });
 			const fence = workstationStore.fence(run.id);
 			const textAttachments = turn.attachments?.filter(file => !file.imageUrl);
 			const client = llmClient.create({
-				readApiKey: apiKey === undefined ? readLLMApiKey : () => apiKey,
+				readApiKey: readApiKey ?? readLLMApiKey,
 				normalizeMessages: WorkstationToolRegistry.normalizeMessages
 			});
 			const registry = await WorkstationToolRegistry.forProfile({ attachments: textAttachments, libraryVfs: vfs, libraryPage: services.libraryPage, profile, enabledTools,
@@ -141,10 +141,10 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 			heartbeat = setInterval(() => {
 				workstationStore.heartbeat(run.id).catch(error => stop(error.message));
 			}, 15000);
-			await runAgent({ client, registry, config, tools,
+			await runAgent({ client, registry, config, tools, initialToolCalls,
 				messages: buildContext({ config, systemPrompt, turn, turns, project, profile, hasConnectors: registry.mcp?.tools.length, browserAvailable, enabledTools }),
 				maxToolCalls: settings.maxToolCalls, signal, context: { id: run.id, project, profile: profile.name, fence },
-				onRound, onToken, onReasoning, onStatus, onProgress, onRestart,
+				onRound, onToken, onReasoning, onStatus, onProgress, onRestart, onPanelProgress: context.onPanelProgress,
 				async onToolStart(call) {
 					onToolStart(call);
 					await workstationStore.append(run.id, { type: "tool-request", name: call.function.name,

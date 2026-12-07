@@ -78,8 +78,10 @@ test("Stop and a conflicting write preserve partial text and discard late callba
 	const memory = memoryStore();
 	const session = new ChatSession({
 		store: memory.store,
-		async runReply({ onToken, onMessage, signal }) {
-			onToken("Partial");
+		async runReply({ onToken, onMessage, onRestart, signal }) {
+			onToken("Discarded", "primary");
+			onRestart();
+			onToken("Partial", "fallback");
 			await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
 			onToken(" late");
 			await onMessage(assistant("Late answer"));
@@ -92,7 +94,7 @@ test("Stop and a conflicting write preserve partial text and discard late callba
 	session.stop();
 	assert.equal(await reply, false);
 	assert.equal(first.state, "stopped");
-	assert.deepEqual(memory.saved("conversation")[0].messages, [assistant("Partial")]);
+	assert.deepEqual(memory.saved("conversation")[0].messages, [{ ...assistant("Partial"), model: "fallback" }]);
 
 	const second = session.addTurn({ prompt: "conflict" });
 	const conflictingReply = session.reply(second);

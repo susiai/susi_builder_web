@@ -26,6 +26,6 @@ Select a row to preview its contents. Text and source code show in the preview p
 
 ## Export or back up
 
-Use the row download action for a file or **Download folder as ZIP** for a folder. Desktop Chrome or Edge can also support dragging an item out to your desktop. Where directory-picker support is available, **Export folder…** lets you select a local destination. Use [Workspace](../07-configuration/08-configuration_workspace.md) for a full backup, or [Apps](../03-apps.md) for a ZIP of one app.
+Use the row download action for a file or **Download folder as ZIP** for a folder. Desktop Chrome or Edge can also support dragging an item out to your desktop. Where directory-picker support is available, **Export folder…** lets you select a local destination. Use [Workspace](../07-configuration/09-configuration_workspace.md) for a full backup, or [Apps](../03-apps.md) for a ZIP of one app.
 
-Browse mounted S3 buckets under `/mnt/<bucket>/`. Edits, moves and deletions affect the server directly. Manage connections in [S3 settings](../07-configuration/07-configuration_s3.md).
+Browse mounted S3 buckets under `/mnt/<bucket>/`. Edits, moves and deletions affect the server directly. Manage connections in [S3 settings](../07-configuration/08-configuration_s3.md).

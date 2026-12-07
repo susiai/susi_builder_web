@@ -157,8 +157,13 @@ globalThis.ConversationStore = (() => {
 			if (config && project) return "webstation.chat.project.v1:" + JSON.stringify([this.scope(config), project]);
 		}
 
+		static draftMessage(turn) {
+			return { role: "assistant", content: turn.draft, ...(turn.draftModel && { model: turn.draftModel }) };
+		}
+
 		static settleDraft(turn) {
-			if (turn.draft) turn.messages.push({ role: "assistant", content: turn.draft });
+			if (turn.draft) turn.messages.push(ConversationStore.draftMessage(turn));
+			delete turn.draftModel;
 			turn.draft = "";
 		}
 

@@ -8,7 +8,7 @@ In [Library Editor](../06-library/02-library_editor.md), check `Skills/accessibi
 
 ## Builder Manual · Find a control
 
-Ask “Search the Builder Manual for workspace backup. Which button saves a copy I can move to another browser?” The `search_manual` result can point to [Workspace storage, backups, restore, and reset](../07-configuration/08-configuration_workspace.md). Its backup steps name **Download workspace backup** and explain what the ZIP contains.
+Ask “Search the Builder Manual for workspace backup. Which button saves a copy I can move to another browser?” The `search_manual` result can point to [Workspace storage, backups, restore, and reset](../07-configuration/09-configuration_workspace.md). Its backup steps name **Download workspace backup** and explain what the ZIP contains.
 
 ## Interaction Notebook · Recall a decision
 
@@ -20,4 +20,4 @@ Create a topic named `Hardware` in [Document Archive](../06-library/03-library_a
 
 ## If the expected document is missing
 
-Check that the tool is enabled for your current profile in [Configuration → Tools](../07-configuration/03-configuration_tools.md) and that the file is checked in Library Editor. Each lookup returns up to three matches. Try a distinctive phrase from the document or narrow an Archive search to its topic folder. Changing a checkbox affects the next lookup. Earlier tool results remain in their conversations.
+Check that the tool is enabled for your current profile in [Configuration → Tools](../07-configuration/04-configuration_tools.md) and that the file is checked in Library Editor. Each lookup returns up to three matches. Try a distinctive phrase from the document or narrow an Archive search to its topic folder. Changing a checkbox affects the next lookup. Earlier tool results remain in their conversations.

@@ -1,7 +1,7 @@
 "use strict";
 
 function mountChatWorkbench({ workspace, conversationStore, timeline = false, notebook = false, fixedProfile, projectsRoot, showProjectPreview,
-	modelHref = "configuration_models.html", toolsHref = "configuration_tools.html", demo = false, container = document.body }) {
+	modelHref = "configuration_chat_models.html", toolsHref = "configuration_tools.html", demo = false, container = document.body }) {
 	const sidebarTitle = timeline ? "Timeline" : "Projects";
 	const modelPickerLabel = timeline ? "Model for this chat" : "Model for this project";
 	const chooseItem = timeline ? "Choose a chat" : "Choose a project";
@@ -19,9 +19,9 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		chatAttach.after(attachmentInfo);
 		attachmentInfo.hidden = false;
 	}
-	for (const link of document.querySelectorAll('#chat a[href="configuration_models.html"]')) {
+	for (const link of document.querySelectorAll('#chat a[href="configuration_chat_models.html"]')) {
 		link.href = modelHref;
-		if (link.closest("#chat-model-warning") && modelHref !== "configuration_models.html") link.textContent = "Choose a model in Configuration";
+		if (link.closest("#chat-model-warning") && modelHref !== "configuration_chat_models.html") link.textContent = "Choose a model in Configuration";
 	}
 	if (demo) {
 		document.getElementById("chat-status").textContent = "Create the app to configure a model and start chatting.";
@@ -59,6 +59,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	const chatStatus = document.getElementById("chat-status");
 	const chatStorage = document.getElementById("chat-storage");
 	const chatSend = document.getElementById("chat-send");
+	const panelSend = document.getElementById("chat-expert-panel");
 	const sendLabel = chatSend.firstElementChild;
 	const promptShortcut = document.getElementById("chat-prompt-shortcut");
 	const chatStop = document.getElementById("chat-stop");
@@ -340,6 +341,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		imageModelNotice.hidden = !needsImageModel;
 		chatSend.disabled = !canSendPrompt() || composerBusy || needsImageModel ||
 			(!chatInput.value.trim() && !attachments.length);
+		panelSend.hidden = !llmClient.hasExpertPanel(currentConfig);
+		panelSend.disabled = panelSend.hidden || chatSend.disabled;
 		chatAttach.disabled = !canSendPrompt() || composerBusy;
 		dictation.render(Boolean(speechSettings), chatAttach.disabled);
 		const label = replying || queued ? "Queue" : "Send";
@@ -747,7 +750,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 				const mimeType = format?.mimeType || audio || declared ||
 					(Object.hasOwn(fallbackAttachmentTypes, extension) ? fallbackAttachmentTypes[extension] : "");
 				if (audio && !speech) {
-					skipped.push(`${file.name}: configure speech to text in Models to attach audio.`);
+					skipped.push(`${file.name}: configure speech to text in Voice Models to attach audio.`);
 					continue;
 				}
 				if (!image && !format && !audio && !mimeType.startsWith("text/")) {
@@ -999,7 +1002,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		for (const message of turn.messages) {
 			if (message.role === "assistant") {
 				if (message.content) {
-					renderer.append(replies, message.content);
+					renderer.append(replies, message.content, message.model);
 				}
 				for (const call of message.tool_calls || []) toolCalls.set(call.id, call);
 			} else if (message.role === "tool") {
@@ -1358,6 +1361,11 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			const endpoint = host ? `the model endpoint at ${host}` : "your selected model endpoint";
 			message = `When you send, ${endpoint} receives the attachment content.`;
 		}
+		const models = config.workers?.[config.defaultWorker]?.models ?? [];
+		if (models.length > 1 && models.some(model => model.chatProvider === "api")) {
+			const endpoints = [...new Set(models.filter(model => model.chatProvider === "api").map(model => model.apihost))];
+			message = "The first idle worker model receives the message and attachments. Configured API endpoints: " + endpoints.join(", ") + ".";
+		}
 		attachmentDestination.textContent = message;
 		if (attachmentModelHelp) attachmentModelHelp.textContent = message;
 	}
@@ -1367,6 +1375,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	function renderChatModels() {
 		const config = defaultModelConfig;
 		if (!config) return;
+		chatModelPicker.hidden = Boolean(config.workers);
+		if (chatModelPicker.hidden) return;
 		const selected = workspace.chatModelChoice(config, activeProject);
 		const apiIds = new Set(modelCatalog?.ids);
 		if (config.model) apiIds.add(config.model);
@@ -1390,6 +1400,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	}
 
 	function refreshChatModels(config) {
+		if (config.workers) return;
 		const key = JSON.stringify([config.apihost, config.chatProvider, config.model]);
 		if (modelCatalog?.key === key) return;
 		modelCatalog?.controller.abort();
@@ -1521,11 +1532,12 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		return key === historyKey() && canSendPrompt() && !replyBusy() && !loadingAttachments && !dictation.busy;
 	}
 
-	async function startReply(turn, view) {
+	async function startReply(turn, view, expertPanel = false) {
 		const questAttempt = globalThis.questJournal?.captureAttempt();
 		const key = historyKey();
 		const config = currentConfig;
 		const project = activeProject;
+		const panelProgress = renderer.panelProgress(view.replies);
 		const reply = renderer.stream(view.replies, () => {
 			updateSearch();
 			followLatest();
@@ -1535,7 +1547,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		let completed = false;
 		try {
 			completed = await session.reply(turn, {
-				config, project, defaultProfile: agentChoice.value,
+				config, project, expertPanel, onPanelProgress: panelProgress, defaultProfile: agentChoice.value,
 				prepare: () => renderer.prepare(),
 				afterToolResults: refreshProjects,
 				onStorageError: showStorageNote,
@@ -1550,6 +1562,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 				onToolStart(call) {
 					reply.flush();
 					let activity = "Running tools…";
+					if (call.function.name === "ask_experts") activity = "Consulting the expert panel…";
 					if (WorkstationToolRegistry.isLibrarySearch(call.function.name)) activity = "Searching " + call.function.name.slice(7) + "…";
 					if (call.function.name === "webfetch") activity = "Fetching a webpage…";
 					if (call.function.name === "read_attachments") activity = "Reading attachments…";
@@ -1591,7 +1604,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					reply.restart();
 				},
 				async onMessage(message, results) {
-					reply.finish(message.content || "");
+					panelProgress(null);
+					reply.finish(message.content || "", message.model);
 					const reasoning = ConversationStore.reasoningText(turn);
 					view.reasoning.replace(reasoning && results.length ? reasoning + "\n\n" : reasoning);
 					for (const [index, result] of results.entries()) {
@@ -1622,6 +1636,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 				}).catch(error => console.warn("Could not name the chat.", error));
 			}
 		} finally {
+			panelProgress(null);
 			reply.dispose();
 			settlingReply = true;
 			try {
@@ -1665,7 +1680,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			return;
 		}
 		if (hasImageAttachments(turn.attachments) && !supportsImages(currentConfig)) {
-			retryError.textContent = "Select a vision-capable model in Models to send images.";
+			retryError.textContent = "Select a vision-capable model in Chat Models to send images.";
 			retryError.hidden = false;
 			return;
 		}
@@ -1688,7 +1703,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		return startReply(turn, view);
 	}
 
-	function sendPrompt(entry) {
+	function sendPrompt({ expertPanel, ...entry }) {
 		// Commit the move alongside the new turn, after it leaves the in-memory queue.
 		const moved = new Set(followUpIds(entry.attachments));
 		if (moved.size) {
@@ -1700,7 +1715,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			updateFollowUpImages(moved);
 		}
 		const turn = session.addTurn(entry);
-		return startReply(turn, appendTurn(turn));
+		return startReply(turn, appendTurn(turn), expertPanel);
 	}
 
 	async function sendNextPrompt() {
@@ -1709,7 +1724,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		const queue = promptQueues.get(key);
 		if (!queue?.length) return;
 		if (hasImageAttachments(queue[0].attachments) && !supportsImages(currentConfig)) {
-			setStatus("Select a vision-capable model in Models to send images.", true);
+			setStatus("Select a vision-capable model in Chat Models to send images.", true);
 			return;
 		}
 		const entry = queue.shift();
@@ -1721,11 +1736,13 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 
 	chatForm.addEventListener("submit", async (event) => {
 		event.preventDefault();
+		const expertPanel = event.submitter === panelSend;
 		if (chatSend.disabled) return;
 		if (!replyBusy() && !promptQueues.get(historyKey())?.length && !await refreshBeforeSend()) return;
 		const text = chatInput.value.trim();
 		if (chatSend.disabled || !canSendPrompt() || (!text && !attachments.length) || loadingAttachments || dictation.busy) return;
-		const entry = { prompt: text || "Read the attached files.", profile: agentChoice.value,
+		if (expertPanel && panelSend.disabled) return;
+		const entry = { prompt: text || "Read the attached files.", profile: agentChoice.value, expertPanel,
 			taskId: activeTask?.project === activeProject ? activeTask.id : null };
 		if (attachments.length) entry.attachments = attachments;
 		activeTask = undefined;
@@ -2055,7 +2072,6 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			${timeline ? `<div class="chat-timeline-actions">
 				<button id="chat-import-json" type="button" title="Import chat JSON" disabled>Import JSON</button>
 				<input id="chat-import-file" type="file" accept=".json,application/json" hidden />
-				<button id="chat-project-new" type="button" disabled>New chat</button>
 			</div>` : '<button id="chat-project-new" type="button" disabled>New project</button>'}
 		</header>
 		${timeline ? `<form id="chat-history-search" role="search" aria-label="Search chat history">
@@ -2074,6 +2090,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	</aside>
 	<div id="chat-workbench">
 		<header class="chat-header">
+			${timeline ? '<button id="chat-project-new" type="button" disabled><span aria-hidden="true">+</span> New Chat</button>' : ""}
 			<button id="chat-project-toggle" type="button" aria-expanded="true" aria-controls="chat-projects">${sidebarTitle}</button>
 			<span id="chat-project-path">${chooseItem}</span>
 			${fixedProfile ? '<span class="chat-label">Agent profile</span>' : '<label class="chat-label" for="chat-agent">Agent profile</label>'}
@@ -2096,11 +2113,11 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 				<span id="chat-model-name" aria-live="polite">Loading model…</span>
 				<span class="chat-model-controls">
 					<select id="chat-model-picker" aria-label="${modelPickerLabel}" disabled><option>Workspace default</option></select>
-					<a href="configuration_models.html">Models</a>
+					<a href="configuration_chat_models.html">Chat Models</a>
 				</span>
 			</p>
 			<p id="chat-model-warning" class="model-required" role="alert" hidden>
-				<strong>No model active.</strong> <a href="configuration_models.html">Choose a model in Models</a> to start chatting.
+				<strong>No model active.</strong> <a href="configuration_chat_models.html">Choose a model in Chat Models</a> to start chatting.
 			</p>
 			<div id="chat-model-loading" class="model-loading" hidden>
 				<progress aria-label="Browser chat model loading"></progress>
@@ -2150,7 +2167,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			<p id="chat-attachment-destination" hidden></p>
 			<ul id="chat-attachments" class="chat-attachments" aria-label="Files attached to the draft" hidden></ul>
 			<p id="chat-image-model-notice" role="status" hidden>To send images, choose a vision-capable model in
-				<a href="configuration_models.html" target="_blank" rel="noopener">Models</a>.</p>
+				<a href="configuration_chat_models.html" target="_blank" rel="noopener">Chat Models</a>.</p>
 			<form id="chat-form">
 				<div class="with-info">
 					<button id="chat-attach" type="button" aria-label="Attach files" title="Attach images, text, PDF or Office files" disabled>
@@ -2172,6 +2189,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					<button id="chat-stop-recording" type="button" aria-label="Stop recording"
 						title="Stop recording and transcribe" hidden><span aria-hidden="true"></span></button>
 					<button id="chat-send" type="submit" disabled><span>Send</span> <span aria-hidden="true">↑</span></button>
+					<button id="chat-expert-panel" type="submit" title="Ask the available experts before the selected agent responds" hidden disabled>Expert Panel</button>
 					<button id="chat-stop" type="button" aria-label="Stop" hidden><span>Stop</span> <span aria-hidden="true">■</span></button>
 				</div>
 			</form>

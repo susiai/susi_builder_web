@@ -67,14 +67,19 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 87; // Set by tools/sync-vfs-preload.py.
-  const manualRoutesMigration = 'manual-page-names-v8';
+  const bundledManualEdition = 99; // Set by tools/sync-vfs-preload.py.
+  const manualRoutesMigration = 'manual-page-names-v9';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
-    ['07-configuration/07-configuration_workspace.md', '07-configuration/08-configuration_workspace.md'],
-    ['07-configuration/06-configuration_workspace.md', '07-configuration/08-configuration_workspace.md'],
-    ['07-configuration/08-configuration_s3.md', '07-configuration/07-configuration_s3.md'],
-    ['07-configuration/07-configuration_unkernel.md', '07-configuration/06-configuration_unkernel.md'],
+    ['07-configuration/02-configuration_systemprompts.md', '07-configuration/03-configuration_systemprompts.md'],
+    ['07-configuration/03-configuration_tools.md', '07-configuration/04-configuration_tools.md'],
+    ['07-configuration/04-configuration_mcp.md', '07-configuration/05-configuration_mcp.md'],
+    ['07-configuration/05-configuration_browser.md', '07-configuration/06-configuration_browser.md'],
+    ['07-configuration/06-configuration_unkernel.md', '07-configuration/07-configuration_unkernel.md'],
+    ['07-configuration/07-configuration_s3.md', '07-configuration/08-configuration_s3.md'],
+    ['07-configuration/08-configuration_workspace.md', '07-configuration/09-configuration_workspace.md'],
+    ['07-configuration/07-configuration_workspace.md', '07-configuration/09-configuration_workspace.md'],
+    ['07-configuration/06-configuration_workspace.md', '07-configuration/09-configuration_workspace.md'],
     ['06-library/06-library_notebook.md', '06-library/05-library_notebook.md'],
     ['06-library/05-library_skillcreator.md', '06-library/06-library_skillcreator.md'],
     ['06-library/06-library_archive.md', '06-library/03-library_archive.md'],
@@ -96,12 +101,13 @@
     ['05-build-tools/05-', 'table', 'build_table'],
     ['06-library/03-', 'skill_creator', 'library_skillcreator', '06-library/06-'],
     ['06-library/07-', 'library-editor', 'library_editor', '06-library/02-'],
-    ['07-configuration/01-', 'models', 'configuration_models'],
-    ['07-configuration/02-', 'system_prompts', 'configuration_systemprompts'],
-    ['07-configuration/03-', 'tools', 'configuration_tools'],
-    ['07-configuration/04-', 'mcp', 'configuration_mcp'],
-    ['07-configuration/05-', 'browser', 'configuration_browser'],
-    ['07-configuration/06-', 'workspace', 'configuration_workspace', '07-configuration/08-'],
+    ['07-configuration/01-', 'configuration_models', 'configuration_chat_models'],
+    ['07-configuration/01-', 'models', 'configuration_chat_models'],
+    ['07-configuration/02-', 'system_prompts', 'configuration_systemprompts', '07-configuration/03-'],
+    ['07-configuration/03-', 'tools', 'configuration_tools', '07-configuration/04-'],
+    ['07-configuration/04-', 'mcp', 'configuration_mcp', '07-configuration/05-'],
+    ['07-configuration/05-', 'browser', 'configuration_browser', '07-configuration/06-'],
+    ['07-configuration/06-', 'workspace', 'configuration_workspace', '07-configuration/09-'],
   ]) {
     renamedManualChapters.set(prefix + oldStem + '.md', newPrefix + newStem + '.md');
     renamedBuilderPages.set(oldStem + '.html', newStem + '.html');

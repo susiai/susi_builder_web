@@ -19,7 +19,10 @@
     <loc>https://susi.ai/impressum.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/configuration_models.html</loc>
+    <loc>https://susi.ai/configuration_chat_models.html</loc>
+  </url>
+  <url>
+    <loc>https://susi.ai/configuration_voice_models.html</loc>
   </url>
   <url>
     <loc>https://susi.ai/quests.html</loc>

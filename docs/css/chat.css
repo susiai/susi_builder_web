@@ -376,7 +376,7 @@ html:has(#chat-page) {
 
 #chat-new,
 #chat-import-json,
-#chat-project-new,
+#chat-projects #chat-project-new,
 #chat-project-toggle {
 	flex: none;
 	padding: 0.35rem 0.45rem;
@@ -390,9 +390,22 @@ html:has(#chat-page) {
 	display: none;
 }
 
+.chat-header #chat-project-new {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2.75rem;
+	white-space: nowrap;
+}
+
+.chat-header #chat-project-new span {
+	font-size: 1.25em;
+	line-height: 1;
+}
+
 #chat-new:hover:not(:disabled),
 #chat-import-json:hover:not(:disabled),
-#chat-project-new:hover:not(:disabled),
+#chat-projects #chat-project-new:hover:not(:disabled),
 #chat-project-toggle:hover {
 	background: var(--color-surface-raised);
 	color: var(--color-primary);
@@ -910,12 +923,14 @@ html:has(#chat-page) {
 
 .chat-composer-actions {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: inherit;
 	margin-inline-start: auto;
 }
 
 #chat-send,
+#chat-expert-panel,
 #chat-stop {
 	flex: none;
 	min-height: 2.6rem;
@@ -1051,6 +1066,7 @@ html:has(#chat-page) {
 #chat-attachment-cancel { flex: none; padding: 0.25rem 0.55rem; font-size: 0.78rem; }
 
 #chat-send:focus-visible,
+#chat-expert-panel:focus-visible,
 #chat-stop:focus-visible,
 #chat-new:focus-visible,
 #chat-latest:focus-visible {

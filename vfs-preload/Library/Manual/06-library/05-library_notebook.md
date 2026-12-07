@@ -9,7 +9,7 @@ Open [Library → Interaction Notebook](https://susi.ai/library_notebook.html) t
 3. When the essay is complete, Builder saves it under `/Library/Notebook/` and asks the model for a filename using the **Chat title system prompt**. If the name already exists, Builder adds a number. If naming fails, the timestamp identifies the saved file.
 4. Choose **Edit in Library Editor** to open that exact file. For example, you can correct a technical detail or add a decision made after the conversation.
 
-To change what future entries emphasize or how they are named, edit the prompts in [System Prompts](../07-configuration/02-configuration_systemprompts.md). If generation stops before the essay is saved, you can copy the visible draft or return to the conversation and choose **Create Notebook Entry** again.
+To change what future entries emphasize or how they are named, edit the prompts in [System Prompts](../07-configuration/03-configuration_systemprompts.md). If generation stops before the essay is saved, you can copy the visible draft or return to the conversation and choose **Create Notebook Entry** again.
 
 ## Add or edit a Markdown file
 

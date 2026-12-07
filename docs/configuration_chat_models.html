@@ -4,20 +4,20 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>AI Models, Ollama, OpenAI and OpenRouter Setup · SUSI Builder</title>
-		<meta name="description" content="Run a language model locally with WebGPU, WebGL2, WASM, or Ollama. Connect OpenAI or OpenRouter and configure speech recognition and text-to-speech." />
-		<meta name="keywords" content="local language models, Ollama setup, OpenAI API, OpenRouter, WebGPU inference, speech recognition" />
-		<link rel="canonical" href="https://susi.ai/configuration_models.html" />
+		<title>Chat Models, Ollama, OpenAI and OpenRouter Setup · SUSI Builder</title>
+		<meta name="description" content="Configure and prioritize browser and API models for Chat and Coding Agent. Add Ollama, OpenAI or OpenRouter to your worker and test each model." />
+		<meta name="keywords" content="local language models, Ollama setup, OpenAI API, OpenRouter, WebGPU inference, worker model priority" />
+		<link rel="canonical" href="https://susi.ai/configuration_chat_models.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
-		<meta property="og:url" content="https://susi.ai/configuration_models.html" />
-		<meta property="og:title" content="AI Models, Ollama, OpenAI and OpenRouter Setup · SUSI Builder" />
-		<meta property="og:description" content="Run a language model locally with WebGPU, WebGL2, WASM, or Ollama. Connect OpenAI or OpenRouter and configure speech recognition and text-to-speech." />
+		<meta property="og:url" content="https://susi.ai/configuration_chat_models.html" />
+		<meta property="og:title" content="Chat Models, Ollama, OpenAI and OpenRouter Setup · SUSI Builder" />
+		<meta property="og:description" content="Configure and prioritize browser and API models for Chat and Coding Agent. Add Ollama, OpenAI or OpenRouter to your worker and test each model." />
 		<meta property="og:image" content="https://susi.ai/assets/share/models.jpg" />
 		<meta property="og:image:type" content="image/jpeg" />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
-		<meta property="og:image:alt" content="Models settings showing browser model choices and the Ollama setup option." />
+		<meta property="og:image:alt" content="Chat model settings showing browser model choices and the Ollama setup option." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -26,30 +26,14 @@
 		<script defer src="js/quest-journal.js"></script>
 		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/chat-model-settings.css" />
-		<style>
-			:is(#speech-form, #speech-output-form) > fieldset {
-				min-inline-size: 0;
-				margin-block-end: 1.25rem;
-				border: 1px solid var(--color-border);
-				border-radius: var(--radius);
-			}
-			:is(#speech-status, #speech-output-status, .speech-test [role="status"])[data-error] { color: var(--color-accent-detail); }
-			.speech-test { border-block-start: 1px solid var(--color-border); padding-block-start: 1rem; }
-			.speech-test .model-actions { margin-block-start: 0.75rem; }
-			.speech-test [role="status"] { white-space: pre-wrap; overflow-wrap: anywhere; }
-			@media (max-width: 40rem) {
-				:is(#speech-api-settings, #speech-output-api-settings) .model-key-entry { grid-template-columns: minmax(0, 1fr); }
-			}
-			:is(#speech-progress, #speech-output-progress) { width: 100%; accent-color: var(--color-primary); }
-		</style>
 		<script defer src="js/select-picker.js"></script>
 		<script defer src="js/navigation-frame.js"></script>
 	</head>
 	<body>
-		<iframe id="site-menu" title="Pages" src="navigation.html#models"></iframe>
+		<iframe id="site-menu" title="Pages" src="navigation.html#chat-models"></iframe>
 		<header>
-			<h1>Models</h1>
-			<p>Run a language model in your browser, connect a local Ollama server, or choose a hosted API such as OpenAI or OpenRouter. Set up speech-to-text for dictation and text-to-speech for spoken replies.</p>
+			<h1>Chat Models</h1>
+			<p>Run a language model in your browser, connect a local Ollama server, or choose a hosted API such as OpenAI or OpenRouter.</p>
 		</header>
 
 		<div id="layout">
@@ -69,7 +53,7 @@
 								<li>Install the <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama desktop app</a> or use another OpenAI-compatible local engine. Pick a model that supports <em>tool calls</em> so Chat can read and edit project files.</li>
 								<li>Allow browser connections in your engine. See the <a id="open-ollama-guide" href="#ollama-setup">Ollama setup instructions</a> for installation and download commands.</li>
 								<li>Choose <b>API endpoint</b> and select your inference engine. Ollama uses <code>http://localhost</code> on port <code>11434</code> by default.</li>
-								<li><b>Available models</b> refreshes as you change the engine, host, port, or API key. Select your default for Chat and choose <b>Run test</b> to check that it replies.</li>
+								<li><b>Available models</b> refreshes as you change the engine, host, port, or API key. Select a model and choose <b>Run test</b> to check that it replies.</li>
 							</ol>
 						</div>
 						<form id="llm-config-form">
@@ -222,7 +206,7 @@
 											</li>
 											<li><strong>Connect to Ollama.</strong><br />
 												Use <code>http://localhost</code> as the <strong>API host</strong> and <code>11434</code> as the <strong>port</strong>.<br />
-											Leave the API key blank. Builder loads the model list automatically when you select Ollama or change the address. Select your model, run a test, and save your settings.</li>
+											Leave the API key blank. Builder loads the model list automatically when you select Ollama or change the address. Select your model, run a test, and choose <b>Add to worker</b>.</li>
 										</ul>
 										<details class="engine-docker">
 											<summary>Install with Docker</summary>
@@ -288,7 +272,7 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 											<strong id="browser-model-guide-title">Choose a browser model</strong>
 											<p>Chat tries <b>Primary · WebGPU</b> first, then <b>Second · WebGL2</b>. Both default to <b>LFM3 1.7B</b> on phones and desktops. If WebGL2 replies are slow, try <b>LFM2.5 350M</b>, the smallest model. You can also choose <b>Qwen3.5 0.8B</b> or <b>Llama 3.2 1B Instruct</b>. All four WebGL2 models process prompts and generate replies on your GPU. WebGL2 reuses files downloaded for WebGPU. If both GPU options fail, Chat uses your selected <b>WASM</b> model on the CPU.</p>
 											<p>For faster follow-ups with WebGPU or WASM, keep the chat tab open. Chat can reuse the part of your prompt it has already processed, including images on vision models. Editing earlier text or replacing an image can make Chat read the prompt again. On a cross-origin isolated page with shared memory, WASM requests one thread per logical processor reported by the browser.</p>
-											<p>Selecting a model saves your choice for that backend. Use <b>Run test</b> to check that it replies.</p>
+											<p>Choose a model for each backend, then use <b>Add to worker</b> to save this browser setup as one entry. Use <b>Run test</b> to check that it replies.</p>
 										</div>
 										<p id="browser-model-help">Run local AI models in your browser with WebGPU, WebGL2, or WASM.
 											Models download as needed and work offline once downloaded. You can also connect to Ollama
@@ -315,7 +299,7 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 											<label for="model-id">Model ID</label>
 											<input id="model-id" autocomplete="off" spellcheck="false" placeholder="Choose or enter a model ID" />
 										</div>
-										<p>Choose a model from the list to make it the default in Chat.</p>
+										<p>Choose a model or type its ID, then select <b>Add to worker</b>.</p>
 										<div id="api-catalog-controls" hidden>
 											<div class="model-fields">
 												<div>
@@ -342,14 +326,25 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 								</div>
 							</div>
 							<div class="model-actions" id="chat-model-actions">
-								<button id="save-chat-model" type="submit" disabled>Save settings</button>
+								<button id="save-chat-model" type="submit" disabled>Add to worker</button>
 								<p id="chat-model-settings-status" data-vfs-open-status role="status">Opening the workspace…</p>
 							</div>
 						</form>
 							<form id="ollama-pull-form"></form>
+						<section id="worker-settings" aria-labelledby="worker-models-title">
+							<h3 id="worker-models-title">Worker models</h3>
+							<p>A worker is an ordered list of browser and API models. Chat and Coding Agent use the first idle model. <b>Add to worker</b> puts your selection at the top.</p>
+							<p>Mark at least two models as <b>Expert</b> to make Expert Panel available. Choose different model families for independent perspectives. In Chat or Coding Agent, choose <b>Expert Panel</b> beside Send to consult the idle experts directly. Enable <b>ask_experts</b> in Tools if a profile should also be able to consult the experts on its own.</p>
+							<ol id="worker-models"></ol>
+							<p id="worker-empty" hidden>This list is empty. Choose a model above and select <b>Add to worker</b>.</p>
+							<details>
+								<summary>How does model priority work?</summary>
+								<p>If Ollama is first and a browser model is second, one request can use Ollama while the next runs in your browser. When all entries are busy, a new request waits. Use the arrows to change priority or the trash button to remove an entry.</p>
+							</details>
+						</section>
 						<section id="model-test" aria-labelledby="model-test-title">
 							<h3 id="model-test-title">Test model</h3>
-							<p id="model-test-help">Test the current settings here. Use <b>Save settings</b> to apply other edits, including a typed model ID.</p>
+							<p id="model-test-help">Test the current settings here. Choose <b>Add to worker</b> when you want to use this model in Chat.</p>
 							<form id="model-test-form">
 								<div>
 									<label for="model-test-prompt">Test prompt</label>
@@ -367,192 +362,6 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 					</div>
 					<!-- shared chat model settings -->
 				</section>
-				<section id="speech-to-text" aria-labelledby="speech-title">
-					<h2 id="speech-title"><img src="icons/device-audio-input-microphone.svg" alt="" /> Speech to text</h2>
-					<p>Transcribe audio attachments in Chat and dictate text in Chat or Code Studio.</p>
-					<p id="speech-file-permission" hidden>Chrome may ask for microphone access again after reloading a local file.
-						For a regular local address, run <code>python3 -m http.server 8000 --bind 127.0.0.1 --directory docs</code>
-						from the project folder and open <a href="http://127.0.0.1:8000/chat.html">Chat on localhost</a>.
-						Speech APIs must allow the address you use. Local Whisper and Local Chatterbox process speech on your device.
-						To move your workspace to that address, use <a href="configuration_workspace.html#workspace-backups">Backups and recovery</a>.</p>
-					<form id="speech-form">
-						<fieldset id="speech-provider-options" disabled>
-							<legend>Transcription method</legend>
-							<label><input type="radio" name="speech-provider" value="off" checked /> Off</label>
-							<label><input type="radio" name="speech-provider" value="browser" /> In the browser</label>
-							<label><input type="radio" name="speech-provider" value="api" /> Via API</label>
-						</fieldset>
-						<fieldset id="speech-browser-settings" hidden disabled>
-							<legend>Local Whisper</legend>
-							<div class="model-fields">
-								<div>
-									<label for="speech-model">Whisper model</label>
-									<select id="speech-model" required>
-										<option value="">Choose a Whisper model</option>
-										<option value="whisper-tiny">Whisper Tiny · multilingual</option>
-										<option value="whisper-tiny.en">Whisper Tiny · English</option>
-										<option value="whisper-base">Whisper Base · multilingual</option>
-										<option value="whisper-small">Whisper Small · multilingual</option>
-										<option value="whisper-medium">Whisper Medium · multilingual · WebGPU</option>
-									</select>
-								</div>
-								<div>
-									<label for="speech-device">Run on</label>
-									<select id="speech-device" disabled>
-										<option value="wasm">WASM (CPU)</option>
-										<option value="webgpu">WebGPU (GPU)</option>
-									</select>
-								</div>
-								<div>
-									<label for="speech-language">Spoken language</label>
-									<select id="speech-language" disabled>
-										<option value="auto">Auto-detect</option>
-									</select>
-								</div>
-							</div>
-							<p id="speech-model-info"></p>
-							<p>For a new setup, <b>Run on</b> selects WebGPU if the browser can open a GPU device, or WASM otherwise. Whisper Medium requires WebGPU.</p>
-							<p>Choose the spoken language if you know it. With Auto-detect, Whisper uses the first audio segment to identify the language. On a cross-origin isolated page with shared memory, WASM transcription requests all available CPU threads. Opening Builder from disk uses one thread.</p>
-						</fieldset>
-						<fieldset id="speech-api-settings" hidden disabled>
-							<legend>Transcription API</legend>
-							<label for="speech-api-endpoint">Endpoint URL</label>
-							<div class="model-key-entry">
-								<input id="speech-api-endpoint" type="url" required spellcheck="false" />
-								<div class="model-actions">
-									<button id="speech-api-openai" type="button">Use OpenAI</button>
-									<button id="speech-api-susi-brain" type="button">Use SUSI Brain</button>
-								</div>
-							</div>
-							<div class="model-fields">
-								<div>
-									<label for="speech-api-model">Model ID</label>
-									<input id="speech-api-model" required autocomplete="off" spellcheck="false" />
-								</div>
-								<div>
-									<label for="speech-api-key">API key</label>
-									<input id="speech-api-key" type="password" autocomplete="off" spellcheck="false"
-										aria-describedby="speech-api-help" />
-								</div>
-							</div>
-							<p id="speech-api-help">Audio is sent to this endpoint. <b>Use SUSI Brain</b> selects model <code>small</code>
-								on your local server. Leave the key blank unless your server requires one. OpenAI requires a key.
-								Any key you enter is stored in this tab when you save.</p>
-							<p>OpenAI uses <code>gpt-transcribe</code> for audio attachments and completed microphone recordings.
-								<a href="https://developers.openai.com/api/docs/guides/transcription" target="_blank"
-									rel="noopener noreferrer">OpenAI transcription guide</a></p>
-						</fieldset>
-						<div class="model-actions">
-							<button id="speech-download" type="submit" disabled>Download &amp; apply</button>
-							<button id="speech-cancel" type="button" hidden>Cancel download</button>
-						</div>
-						<progress id="speech-progress" aria-label="Whisper download progress" hidden></progress>
-						<p id="speech-status" role="status"></p>
-					</form>
-					<form id="speech-test-form" class="speech-test" aria-labelledby="speech-test-title" hidden>
-						<h3 id="speech-test-title">Test transcription</h3>
-						<p>Transcribe the English sample “And so, my fellow Americans” or choose an audio file in your selected language.
-							Via API sends the test audio to the endpoint above.</p>
-						<label for="speech-test-input">Use your own audio (optional)</label>
-						<input id="speech-test-input" type="file" accept="audio/*" />
-						<div class="model-actions">
-							<button id="speech-test-run" type="submit" disabled>Test transcription</button>
-							<button id="speech-test-stop" type="button" hidden>Stop test</button>
-						</div>
-						<p id="speech-test-status" role="status"></p>
-					</form>
-				</section>
-				<section id="speech-output" aria-labelledby="speech-output-title">
-					<h2 id="speech-output-title"><img src="icons/status-audio-volume-medium.svg" alt="" /> Speech output</h2>
-					<p>Read Chat replies aloud with an AI-generated voice.</p>
-					<form id="speech-output-form">
-						<fieldset id="speech-output-provider-options" disabled>
-							<legend>Speech output method</legend>
-							<label><input type="radio" name="speech-output-provider" value="off" checked /> Off</label>
-							<label><input type="radio" name="speech-output-provider" value="browser" /> In the browser</label>
-							<label><input type="radio" name="speech-output-provider" value="api" /> Via API</label>
-						</fieldset>
-						<fieldset id="speech-output-browser-settings" hidden disabled>
-							<legend>Local Chatterbox</legend>
-							<p>One download in <code>/Models/Chatterbox/</code> covers all listed languages.</p>
-							<div class="model-fields">
-								<div>
-									<label for="speech-output-language">Playback language</label>
-									<select id="speech-output-language"></select>
-								</div>
-								<div>
-									<label for="speech-output-voice">Voice</label>
-									<select id="speech-output-voice"></select>
-								</div>
-								<div>
-									<label for="speech-output-device">Run speech output on</label>
-									<select id="speech-output-device">
-										<option value="webgpu">WebGPU (GPU)</option>
-										<option value="wasm">WASM (CPU)</option>
-									</select>
-								</div>
-							</div>
-							<p id="speech-output-info"></p>
-							<p>For a new setup, <b>Run speech output on</b> selects WebGPU if the browser can open a GPU device, or WASM otherwise.</p>
-							<p>Chatterbox prepares the next part of a reply while the current part plays. On a cross-origin isolated page with shared memory, WASM speech output requests all available CPU threads. Opening Builder from disk uses one thread.</p>
-						</fieldset>
-						<fieldset id="speech-output-api-settings" hidden disabled>
-							<legend>Realtime API</legend>
-							<label for="speech-output-api-endpoint">Realtime endpoint URL</label>
-							<div class="model-key-entry">
-								<input id="speech-output-api-endpoint" type="url" required spellcheck="false" />
-								<div class="model-actions">
-									<button id="speech-output-api-openai" type="button">Use OpenAI</button>
-									<button id="speech-output-api-susi-brain" type="button">Use SUSI Brain</button>
-								</div>
-							</div>
-							<div class="model-fields">
-								<div>
-									<label for="speech-output-api-model">Model ID</label>
-									<input id="speech-output-api-model" required autocomplete="off" spellcheck="false" />
-								</div>
-								<div>
-									<label for="speech-output-api-voice">Voice</label>
-									<select id="speech-output-api-voice"></select>
-								</div>
-								<div>
-									<label for="speech-output-api-key">API key</label>
-									<input id="speech-output-api-key" type="password" autocomplete="off" spellcheck="false"
-										aria-describedby="speech-output-api-help" />
-								</div>
-							</div>
-							<p id="speech-output-api-help"><b>Use SUSI Brain</b> selects <code>http://127.0.0.1:8042/v1/realtime</code>
-								and model ID <code>small</code>. Leave the key blank unless your server requires one. OpenAI requires a key.</p>
-							<details>
-								<summary>Why does SUSI Brain say “No synthesis model is enabled”?</summary>
-								<p>Open the local <a href="http://127.0.0.1:8042/tts-configuration.html" target="_blank" rel="noopener noreferrer">Text-to-speech Configuration</a>.
-									Add your synthesis endpoint and switch an installed speech model to <b>On</b>.
-									For local Ollama, the endpoint is <code>http://127.0.0.1:11434/v1</code>.
-									Keep <code>small</code> as the model ID in Builder and choose <b>Test speech output</b> again.</p>
-							</details>
-							<p>Clicking the speaker in Chat sends the reply text to this endpoint. Any key you enter is stored in this tab.</p>
-							<p><a href="https://developers.openai.com/api/docs/guides/voice-agents#build-a-chained-voice-workflow"
-								target="_blank" rel="noopener noreferrer">OpenAI chained voice workflow</a></p>
-						</fieldset>
-						<div class="model-actions">
-							<button id="speech-output-enable" type="submit" disabled>Download &amp; enable</button>
-							<button id="speech-output-cancel" type="button" hidden>Cancel download</button>
-						</div>
-						<progress id="speech-output-progress" aria-label="Chatterbox download progress" hidden></progress>
-						<p id="speech-output-status" role="status"></p>
-					</form>
-					<form id="speech-output-test-form" class="speech-test" aria-labelledby="speech-output-test-title" hidden>
-						<h3 id="speech-output-test-title">Test speech output</h3>
-						<p>Listen to the selected voice. Via API sends the test text to the endpoint above.</p>
-						<label for="speech-output-test-input">Test text</label>
-						<input id="speech-output-test-input" type="text" required value="Hello! This is a speech test." />
-						<div class="model-actions">
-							<button id="speech-output-test-run" type="submit" disabled>Test speech output</button>
-							<button id="speech-output-test-stop" type="button" hidden>Stop test</button>
-						</div>
-						<p id="speech-output-test-status" role="status"></p>
-					</form>
-				</section>
 			</main>
 		</div>
 
@@ -561,14 +370,10 @@ docker exec ollama ollama pull lfm3:1.7b-q4_K_M</code></pre>
 		<script defer src="js/model-progress.js"></script>
 		<script defer src="js/llm.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
-		<script defer src="js/page-settings.js"></script>
 		<script defer src="js/transformer-model-assets.js"></script>
 		<script defer src="js/lfm3-webgl2.js"></script>
 		<script defer src="js/llm-local.js"></script>
-		<script defer src="js/stt.js"></script>
-		<script defer src="js/tts.js"></script>
 		<script defer src="js/chat-model-settings.js"></script>
-		<script defer src="js/models.js"></script>
 		<script>
 			document.addEventListener("DOMContentLoaded", () => mountChatModelSettings(document.getElementById("chat-model-settings"), {
 				readConfig: readLLMConfig, writeConfig: writeLLMConfig, readKey: readLLMApiKey, writeKey: writeLLMApiKey

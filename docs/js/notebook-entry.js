@@ -15,7 +15,7 @@ const notebookEntry = (() => {
 		const path = requestPath(id);
 		await vfs.put(path, JSON.stringify(messages), { exclusive: true });
 		try {
-			sessionStorage.setItem(pendingKey, JSON.stringify({ id, sourceChat, attempt, timestamp: chatTimestamp(), options: llmClient.requestOptions(config) }));
+			sessionStorage.setItem(pendingKey, JSON.stringify({ id, sourceChat, attempt, timestamp: chatTimestamp(), useWorker: Boolean(config.workers), options: llmClient.requestOptions(config) }));
 			location.assign("library_notebook.html?create=" + id);
 		} catch (error) {
 			await vfs.rm(path);
@@ -67,7 +67,7 @@ const notebookEntry = (() => {
 	}
 
 	async function create(vfs, id) {
-		const { timestamp, options, messages, sourceChat, attempt } = await takeRequest(vfs, id);
+		const { timestamp, options, messages, sourceChat, attempt, useWorker } = await takeRequest(vfs, id);
 		const draft = document.getElementById("notebook-draft");
 		const field = document.getElementById("notebook-text");
 		const status = document.getElementById("notebook-progress");
@@ -80,14 +80,11 @@ const notebookEntry = (() => {
 		vfs.addEventListener("reset", stop);
 		try {
 			await loadBuilderScripts("llm-client.js", "llm.js", "chat-services.js", "workspace-config-store.js");
-			if (options.provider === "browser") await loadBuilderBrowserModel();
-			else {
-				// Reattach the workspace writer after crossing pages with a JSON ticket.
-				const config = await readLLMConfig();
-				const inference = llmClient.requestOptions({ ...config, chatProvider: "api", apihost: options.baseUrl, model: options.model });
-				options.thinking = inference.thinking;
-				options.apiReasoning = inference.apiReasoning;
-			}
+			const saved = await readBuilderModelConfig();
+			const selection = options.provider === "browser"
+				? { chatProvider: "browser", chatLocalPrimary: options.model, chatLocalWebGL2: options.webgl2Model, chatLocalFallback: options.fallbackModel }
+				: { chatProvider: "api", apihost: options.baseUrl, model: options.model };
+			Object.assign(options, llmClient.requestOptions(useWorker ? saved : { ...saved, ...selection }));
 			const client = llmClient.create({ readApiKey: readLLMApiKey });
 			const { message, finishReason } = await client.streamChat({ ...options, messages, signal,
 				onStatus: text => { status.textContent = text; },

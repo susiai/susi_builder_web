@@ -7,8 +7,8 @@
 +import { kernelStacks } from "./susi-stacks.js";
  import { BlockHost, type BlockDevice, type DiskSnapshotState } from "./block.ts";
  import { ConsoleRing, ConsoleRingReader, newConsoleRing, type ConsoleFull } from "./console-ring.ts";
- import { ConsoleOrder, type CpuEndpoint, type CpuInit, type CpuMessage } from "./cpu.ts";
-@@ -365,6 +366,7 @@
+ import { ConsoleOrder, MAX_CPUS, type CpuBlocker, type CpuEndpoint, type CpuInit, type CpuLimit, type CpuLimitReason, type CpuMessage } from "./cpu.ts";
+@@ -366,6 +367,7 @@
   * halts, panics, traps, hits a host invariant or is stopped.
   */
  export class Kernel {
@@ -16,7 +16,7 @@
  	opts: KernelConfig;
  	log: (msg: string) => void;
  	/** Pending console input chunks. */
-@@ -463,6 +465,7 @@
+@@ -470,6 +472,7 @@
  
  	constructor(opts: KernelConfig) {
  		this.opts = opts;
@@ -24,21 +24,17 @@
  		this.log = opts.log ?? ((m) => console.error(m));
  		this.input = [];
  		this.inputOffset = 0;
-@@ -1148,11 +1151,11 @@
- 				dropStack(k.resumers, task);
- 			},
+@@ -1177,3 +1180,3 @@
  			// (JSPI) Suspends only for snapshot({ commit }), which holds the kernel at its consistent point.
 -			wasm_snapshot_point: new WebAssembly.Suspending((result: number, blocker: bigint, freeMap: bigint, freeBits: bigint) => k.snapshotPoint(result, blocker, freeMap, freeBits)),
 +			wasm_snapshot_point: k.stacks.suspending((result: number, blocker: bigint, freeMap: bigint, freeBits: bigint) => k.snapshotPoint(result, blocker, freeMap, freeBits)),
  
- 			// (JSPI) Park prev, run next. Resolves with the task that later
+@@ -1181,3 +1184,3 @@
  			// switches back to prev.
 -			wasm_switch_to: new WebAssembly.Suspending((prev: bigint, next: bigint, isNew: unknown, prevDead: unknown) => {
 +			wasm_switch_to: k.stacks.suspending((prev: bigint, next: bigint, isNew: unknown, prevDead: unknown) => {
- 				if (k.result) return never(); // exited or stopped: park for good
- 				k.stats.switches++;
- 				const parked = prevDead
-@@ -1177,7 +1180,7 @@
+ 				if (k.result) return stackDropped(); // exited or stopped: unwind, never run again
+@@ -1204,7 +1207,7 @@
  					}
  				}
  				return parked;
@@ -47,7 +43,7 @@
  		};
  
  		Object.assign(unkernel, this.block.imports());
-@@ -1351,7 +1354,7 @@
+@@ -1378,7 +1381,7 @@
  					`(have ${memSize / 1048576} MiB, need at least ${Math.ceil((kernelEnd + 32 * 1048576 + initrd.length) / 1048576) + 1} MiB)`);
  		}
  
@@ -56,7 +52,7 @@
  		if (restore) this.loadSnapshot(restore);
  		// After a snapshot's memory: a saved kernel may have been sampling.
  		if (this.opts.profile) {
-@@ -1359,7 +1362,7 @@
+@@ -1386,7 +1389,7 @@
  			if (p.attach(this, this.opts.spawnSampler)) this.profiler = p;
  		} else if (restore) profileOff(this);
  		const entry = restore ? "kw_resume" : "_start";
@@ -67,34 +63,24 @@
  		start().then(() => this.fatal(`${entry} returned`), (e) => this.onTrap(e));
 --- a/core/wasi.ts
 +++ b/core/wasi.ts
-@@ -483,7 +483,7 @@
- 			// (JSPI) Suspends only when nothing is ready yet. Any host event
- 			// (console input, a network frame, a block completion: Kernel.wake)
+@@ -487,3 +487,3 @@
  			// ends the wait early, possibly with no event at all.
 -			poll_oneoff: new WebAssembly.Suspending((inp: number, out: number, nsubs: number, nevents: number) => {
 +			poll_oneoff: k.stacks.suspending((inp: number, out: number, nsubs: number, nevents: number) => {
- 				if (k.result) return never();
- 				if (!nsubs) return ERRNO.INVAL;
- 				const subs = w.subscriptions(inp, nsubs);
-@@ -522,13 +522,13 @@
- 				});
- 			}),
+ 				if (k.result) return stackDropped();
+@@ -526,3 +526,3 @@
  			// (JSPI) Let the event loop run while user code is busy.
 -			sched_yield: new WebAssembly.Suspending(() => {
 +			sched_yield: k.stacks.suspending(() => {
- 				if (k.result) return never();
- 				k.stats.yields++;
- 				return yieldToEventLoop().then(() => (k.result ? never() : ERRNO.SUCCESS));
- 			}),
- 			// (JSPI) Parks the kernel forever: nothing may run after it.
+ 				if (k.result) return stackDropped();
+@@ -532,3 +532,3 @@
+ 			// (JSPI) Ends the kernel: its stack unwinds, nothing may run after it.
 -			proc_exit: new WebAssembly.Suspending((code: number) => {
 +			proc_exit: k.stacks.suspending((code: number) => {
  				w.exit(code);
- 				return never();
- 			}),
 --- a/core/instance.ts
 +++ b/core/instance.ts
-@@ -1166,8 +1166,6 @@
+@@ -1179,8 +1179,6 @@
  export function createKernelOn(platform: Platform, opts?: CreateKernelOptions & { worker?: false }): Promise<KernelInstance>;
  export function createKernelOn(platform: Platform, opts?: CreateKernelOptions & WorkerOption): Promise<KernelHandle>;
  export async function createKernelOn(platform: Platform, opts: CreateKernelOptions & WorkerOption = {}): Promise<KernelHandle> {

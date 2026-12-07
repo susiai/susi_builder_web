@@ -12,11 +12,11 @@ preview share a virtual file system (VFS) backed by the browser’s IndexedDB, w
 3. Use **Apps → New App** or **Create App** to start another app. Describe what it should do in **Chat**, then
    open the result with **View**.
 
-In **Configuration → Models**, choose a primary WebGPU model and a WASM fallback (text chat tries your selected WebGL2 model second), or select a model from an
-OpenAI-compatible API endpoint such as Ollama. Use **Test model** to try your selection before saving it for Chat.
+In **Configuration → Chat Models**, choose a primary WebGPU model and a WASM fallback (text chat tries your selected WebGL2 model second), or select a model from an
+OpenAI-compatible API endpoint such as Ollama. Use **Test model** to try your selection, then **Add to worker** to put it first in the model list. Chat and Coding Agent reserve the first idle entry for each request.
 The primary model is saved for the current device category in `/config.json` under `chatLocalPrimaryDesktop` or
 `chatLocalPrimaryMobile`.
-Speech-to-text and speech output are off until you configure them there.
+Speech-to-text and speech output are off until you configure them in **Configuration → Voice Models**.
 
 ## Build and edit apps
 
@@ -77,7 +77,7 @@ their own browser history and can transfer a conversation using **Export JSON** 
   [Start Skill Creator.command](<Start Skill Creator.command>) with a workspace opened from disk.
 - **Tools** lets you edit tool descriptions and set the maximum tool calls per reply.
 - **Chat** can use enabled MCP functions from connectors saved in the workspace configuration.
-- In **Models**, choose local Whisper or a transcription API for audio attachments and dictation in Chat.
+- In **Voice Models**, choose local Whisper or a transcription API for audio attachments and dictation in Chat.
   Read completed Chat replies aloud with local Chatterbox or the OpenAI Realtime API. The selected API
   receives the audio or text it processes. API keys stay in the browser tab's session storage.
 

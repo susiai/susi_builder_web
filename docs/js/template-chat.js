@@ -7,7 +7,6 @@
 	const toolsPanel = document.getElementById('agent-tools-form');
 	const get = id => document.getElementById(id);
 	const appId = document.body.dataset.appId;
-	const client = llmClient.create();
 
 	async function openBasicChat() {
 		const projectFiles = window.susi?.files;
@@ -93,6 +92,7 @@
 		const modelStatus = get('chat-model-status');
 		const updateDownloadHelp = bindChatDownloadHelp(status);
 		const workspace = demo ? undefined : await openBasicChat();
+		const client = llmClient.create({ readApiKey: workspace?.apiKey });
 		const settings = await workspace?.readConfig();
 		const selectedModel = settings && client.selectModel(settings);
 		const inference = selectedModel?.options;
@@ -127,7 +127,7 @@
 			container: log, status: get('chat-copy-status'), onLayoutChange: followLatest
 		});
 		const session = new ChatSession({
-			async runReply({ turn, turns, signal, onToken, onReasoning, onRestart, onMessage }) {
+			async runReply({ turn, turns, signal, onToken, onReasoning, onRestart, onMessage }, { onPanelProgress }) {
 				if (demo) {
 					await onMessage({ role: 'assistant', content: '**Sample reply.** Set a model in the new app to receive real replies.' });
 					return;
@@ -137,13 +137,14 @@
 					if (usesKey) await workspace.apiKey(settings.apihost, apiKey);
 					const config = await workspace.settingsStore.read();
 					const { chat: systemPrompt } = systemPromptSettings.resolve(config);
-					const messages = [{ role: 'system', content: systemPrompt }];
+					const history = [{ role: 'system', content: systemPrompt }];
 					for (const item of turns) {
 						if (item === turn || item.state === 'complete') {
-							messages.push({ role: 'user', content: item.prompt }, ...item.messages);
+							history.push({ role: 'user', content: item.prompt }, ...item.messages);
 						}
 					}
-					const events = { signal, messages, onToken, onReasoning, onRestart,
+					const messages = WorkstationToolRegistry.normalizeMessages(history);
+					const events = { signal, messages, onToken, onReasoning, onRestart, onPanelProgress,
 						onStatus: stage => report(status, stage),
 						onProgress(state) {
 							updateDownloadHelp(state);
@@ -156,14 +157,14 @@
 					const tools = toolFree ? [] : registry.listTools(toolSettings.toolDescriptions);
 					if (tools.length) {
 						await runAgent({ ...events, registry, tools, config: settings,
-							client: usesKey ? llmClient.create({ readApiKey: () => apiKey }) : client,
+							client,
 							maxToolCalls: toolSettings.maxToolCalls, onMessage });
 						return;
 					}
 					const { message, finishReason } = await client.streamChat({ ...inference, apiKey, ...events,
 						messages: toolFree ? llmClient.withoutFunctionCalls(messages) : messages });
 					if (!message.content?.trim()) throw new Error('The model returned no text.');
-					await onMessage({ role: 'assistant', content: message.content,
+					await onMessage({ role: 'assistant', content: message.content, model: message.model,
 						...(message.reasoningText && { reasoningText: message.reasoningText }) }, [], finishReason);
 				} catch (error) {
 					if (usesKey && !signal.aborted && error instanceof TypeError) throw new Error('Could not reach the model endpoint. Check the URL and its CORS settings.', { cause: error });
@@ -203,11 +204,12 @@
 			const turn = session.addTurn({ prompt: content });
 			addMessage('user', turn.prompt);
 			const assistant = addMessage('assistant');
+			const panelProgress = renderer.panelProgress(assistant);
 			const reasoningView = renderer.reasoning(assistant);
 			const reply = renderer.stream(assistant, followLatest);
 			input.value = '';
 			try {
-				await session.reply(turn, undefined, {
+				await session.reply(turn, { onPanelProgress: panelProgress }, {
 					onStart() {
 						following = true;
 						followLatest();
@@ -224,7 +226,8 @@
 						reply.restart();
 					},
 					onMessage(message, results) {
-						reply.finish(message.content);
+						panelProgress(null);
+						reply.finish(message.content, message.model);
 						const reasoning = ConversationStore.reasoningText(turn);
 						reasoningView.replace(reasoning && results.length ? reasoning + '\n\n' : reasoning);
 					},
@@ -236,6 +239,7 @@
 					report(status, turn.state === 'stopped' ? 'Reply stopped.' : turn.note, turn.state === 'error');
 				}
 			} finally {
+				panelProgress(null);
 				reply.dispose();
 				updateDownloadHelp();
 				updateControls();

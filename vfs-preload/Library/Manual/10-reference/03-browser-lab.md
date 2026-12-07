@@ -1,6 +1,6 @@
 # Browser practice app and the launch checklist
 
-The [launch checklist](https://susi.ai/browser-lab.html) is the small practice app for [Browser Connector](../07-configuration/05-configuration_browser.md). It starts with an open item called **Check mobile navigation** and lets you add checklist items with a normal or high priority. Reloading the practice page resets its temporary checklist.
+The [launch checklist](https://susi.ai/browser-lab.html) is the small practice app for [Browser Connector](../07-configuration/06-configuration_browser.md). It starts with an open item called **Check mobile navigation** and lets you add checklist items with a normal or high priority. Reloading the practice page resets its temporary checklist.
 
 ## Practice read-only sharing
 

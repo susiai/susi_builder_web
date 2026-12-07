@@ -8,6 +8,20 @@
   "chatLocalWebGL2": "lfm3-1.7b-webgl2",
   "chatLocalFallback": "lfm2.5-350m-wasm",
   "thinking": false,
+  "defaultWorker": "default",
+  "workers": {
+    "default": {
+      "models": [
+        {
+          "chatProvider": "browser",
+          "chatLocalPrimary": "lfm3-1.7b-webgpu",
+          "chatLocalWebGL2": "lfm3-1.7b-webgl2",
+          "chatLocalFallback": "lfm2.5-350m-wasm",
+          "thinking": false
+        }
+      ]
+    }
+  },
   "pages": {
     "library": {
       "enabled": ["/Library/Skills/app-icon-and-favicon.md"]

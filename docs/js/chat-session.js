@@ -82,15 +82,17 @@ class ChatSession {
 					stop: message => controller.abort(new DOMException(message, "AbortError")),
 					onRound: () => { if (acceptsUpdates()) return events.onRound?.(); },
 					onReasoning: token => { if (acceptsUpdates()) events.onReasoning?.(token); },
-					onToken: token => {
+					onToken: (token, model) => {
 						if (!acceptsUpdates()) return;
 						turn.draft += token;
+						if (model) turn.draftModel = model;
 						this.#scheduleSave();
 						events.onToken?.(turn.draft);
 					},
 					onRestart: () => {
 						if (!acceptsUpdates()) return;
 						turn.draft = "";
+						delete turn.draftModel;
 						this.#scheduleSave();
 						events.onRestart?.();
 					},
@@ -98,6 +100,7 @@ class ChatSession {
 						if (!acceptsUpdates()) return;
 						turn.messages.push(message, ...results);
 						turn.draft = "";
+						delete turn.draftModel;
 						if (results.length) void this.persist();
 						else {
 							turn.state = "complete";
@@ -112,11 +115,11 @@ class ChatSession {
 				}
 			} catch (error) {
 				const draft = turn.draft;
-				if (draft) turn.messages.push({ role: "assistant", content: draft });
-				turn.draft = "";
+				const model = turn.draftModel;
+				ConversationStore.settleDraft(turn);
 				turn.state = signal.aborted ? "stopped" : "error";
 				turn.note = signal.aborted ? signal.reason.message : error?.message || "The request failed.";
-				if (!this.#disposed) events.onInterrupted?.(draft);
+				if (!this.#disposed) events.onInterrupted?.(draft, model);
 			}
 			try {
 				await this.#finishReply?.({ turn, signal }, context);

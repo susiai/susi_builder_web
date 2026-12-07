@@ -8,7 +8,7 @@ Builder reads the Markdown files in `/Library/Manual/` when the Manual page open
 
 **Library → About** uses the same viewer to open `06-library/01-library_about.md` directly. Editing that chapter updates the content of both views when they reload.
 
-For example, the Models chapter is `07-configuration/01-configuration_models.md`, which corresponds to `configuration_models.html`. The two-digit prefixes set the order, and the rest of the filename matches the Builder page. Links between chapters open inside Manual. Links to Builder pages open the corresponding tool in the current installation.
+For example, the Chat Models chapter is `07-configuration/01-configuration_chat_models.md`, which corresponds to `configuration_chat_models.html`. The two-digit prefixes set the order, and the rest of the filename matches the Builder page. Links between chapters open inside Manual. Links to Builder pages open the corresponding tool in the current installation.
 
 On upgrade, Builder moves chapters with previous filenames to the new paths and keeps their contents. Bookmarks to the previous chapter names still open the corresponding chapter.
 
@@ -24,4 +24,4 @@ Open or reload a workspace page after installing a Builder update. Builder adds 
 
 For example, if you add team-specific backup steps to the Workspace chapter, future releases keep that copy. Keep team instructions in a separate chapter if you want the bundled Workspace chapter to continue receiving revisions.
 
-**Reset Default Files** in [Workspace](../07-configuration/08-configuration_workspace.md) restores the bundled Markdown files and other defaults at their original paths. Save a separate copy of your edits before using it.
+**Reset Default Files** in [Workspace](../07-configuration/09-configuration_workspace.md) restores the bundled Markdown files and other defaults at their original paths. Save a separate copy of your edits before using it.

@@ -4,7 +4,7 @@ The [frequently asked questions](https://susi.ai/FAQ.html) cover running Builder
 
 ## Do I need an account or a server?
 
-Builder runs in a browser and can use a model on your device. For the built-in browser model, no inference server or API key is required. The model files need an initial download. Use [Models](07-configuration/01-configuration_models.md) if you want to connect Ollama or another OpenAI-compatible inference engine instead. A hosted model, external tool, or speech API receives the part of your request it handles.
+Builder runs in a browser and can use a model on your device. For the built-in browser model, no inference server or API key is required. The model files need an initial download. Use [Chat Models](07-configuration/01-configuration_chat_models.md) if you want to connect Ollama or another OpenAI-compatible inference engine instead. A hosted model, external tool, or speech API receives the part of your request it handles.
 
 ## Can I work offline or open the app from a ZIP?
 
@@ -12,7 +12,7 @@ Download or clone the Builder source, extract it, and open `docs/index.html`. Pr
 
 ## Where did my project or chat go?
 
-Workspace data is tied to the browser profile and the address you opened. If the list looks empty, check whether you switched from the hosted site to localhost, changed profiles, or opened a checkout from disk. Use [Workspace](07-configuration/08-configuration_workspace.md) to inspect and restore a backup from the original profile. To transfer just one chat, export and import JSON in [Chat](02-chat.md).
+Workspace data is tied to the browser profile and the address you opened. If the list looks empty, check whether you switched from the hosted site to localhost, changed profiles, or opened a checkout from disk. Use [Workspace](07-configuration/09-configuration_workspace.md) to inspect and restore a backup from the original profile. To transfer just one chat, export and import JSON in [Chat](02-chat.md).
 
 ## Can I build, edit, or publish without writing code?
 

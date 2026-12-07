@@ -20,7 +20,7 @@ function normalizeAgentProfileId(id) {
 }
 
 const chatToolScopes = {
-	basic: ["get_datetime", "calculator", "webfetch"],
+	basic: ["get_datetime", "calculator", "webfetch", "ask_experts"],
 	terminal: ["run_bash"],
 	file: ["read_file", "edit_file", "write_file"],
 	table: ["read_range", "propose_cells"]
@@ -216,6 +216,9 @@ async function writeAgentSettings(changes, expected = {}, store) {
 			const baseline = expected.toolAvailability?.[id];
 			for (const [name, enabled] of Object.entries(flags)) {
 				if (!agentToolSupported(profile, name)) throw new Error(`${name} is unavailable in ${profile.name}.`);
+				if (name === "ask_experts" && enabled && !llmClient.hasExpertPanel(config)) {
+					throw new Error(llmClient.expertPanelRequirement);
+				}
 				const current = agentToolEnabled(profile, name, settings);
 				if (baseline && Object.hasOwn(baseline, name) && current !== baseline[name] && current !== enabled) {
 					throw new Error(`${name} changed in another page. Reload Tools before saving.`);

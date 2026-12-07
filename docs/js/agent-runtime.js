@@ -7,6 +7,22 @@ function validateAgentMaxToolCalls(value) {
 	return value;
 }
 
+function expertPanelMessages(history, message, results, frames, prompt) {
+	const messages = [...history];
+	// Pair completed sibling calls with their results. The pending panel call belongs to the caller.
+	if (results.length) {
+		messages.push({ role: "assistant", content: message.content, tool_calls: message.tool_calls.slice(0, results.length) }, ...results);
+	} else if (message.content) {
+		messages.push({ role: "assistant", content: message.content });
+	}
+	if (frames.length) messages.push({ role: "user", content: frames });
+	const last = messages.at(-1);
+	if (last?.role !== "user" || (Array.isArray(last.content) ? last.content[0]?.text : last.content) !== prompt) {
+		messages.push({ role: "user", content: prompt });
+	}
+	return messages;
+}
+
 // The UI owns rendering and history. This loop owns budgets, dispatch, cancellation, and matched tool results.
 async function runAgent(options) {
 	const duration = options.maxDurationMs ?? 1800000;
@@ -27,13 +43,18 @@ async function runAgent(options) {
 }
 
 async function runAgentLoop({ client, registry = client, config, messages, tools = registry.listTools(),
-	refreshTools, maxToolCalls, allowEmptyReply = false, signal, context, onRound, onToken, onReasoning, onStatus, onProgress, onRestart, onMessage, onToolStart, onToolResult }) {
+	refreshTools, maxToolCalls, initialToolCalls = [], allowEmptyReply = false, signal, context, onRound, onToken, onReasoning, onStatus, onProgress, onPanelProgress, onRestart, onMessage, onToolStart, onToolResult }) {
 	validateAgentMaxToolCalls(maxToolCalls);
 	const conversation = [...messages];
+	tools = tools.filter(tool => tool.function.name !== "ask_experts" || llmClient.hasExpertPanel(config));
 	const permitted = new Set(tools.map(tool => tool.function.name));
 	const { options: inference } = client.selectModel(config);
 	let frames = [];
 	let toolCalls = 0;
+	let injection = initialToolCalls.map(({ name, args }) => ({
+		type: "function", id: "call_" + crypto.randomUUID().replaceAll("-", ""),
+		function: { name, arguments: JSON.stringify(args) }
+	}));
 	while (true) {
 		signal.throwIfAborted();
 		// Vision endpoints accept images on user messages. Keep the frame in this request only.
@@ -45,9 +66,11 @@ async function runAgentLoop({ client, registry = client, config, messages, tools
 			? (await refreshTools(tools)).filter(tool => permitted.has(tool.function.name)) : tools;
 		const allowed = new Set(roundTools.map(tool => tool.function.name));
 		signal.throwIfAborted();
-		const { message, finishReason } = await client.streamChat({
+		const injected = injection.length > 0;
+		const { message, finishReason } = injected ? { message: { role: "assistant", content: "", tool_calls: injection } } : await client.streamChat({
 			...inference, tools: roundTools, messages: contextMessages, signal, onToken, onReasoning, onStatus, onProgress, onRestart
 		});
+		injection = [];
 		signal.throwIfAborted();
 		if (!message.tool_calls?.length) {
 			if (!message.content && !allowEmptyReply) throw new Error("The model returned an empty response.");
@@ -63,13 +86,19 @@ async function runAgentLoop({ client, registry = client, config, messages, tools
 			signal.throwIfAborted();
 			let output = "Tool-call limit reached. This tool was not run.";
 			if (toolCalls < maxToolCalls) {
-				toolCalls += 1;
+				if (!injected) toolCalls += 1;
 				await onToolStart?.(call);
 				signal.throwIfAborted();
 				if (!allowed.has(call.function.name)) output = "Tool not permitted for this agent profile.";
 				else {
-					try { output = await registry.runTool(call, { signal, run: context }); }
-					catch (error) { signal.throwIfAborted(); output = `Tool failed: ${error.message || error}`; }
+					try {
+						const toolContext = { signal, run: context };
+						if (call.function.name === "ask_experts") {
+							toolContext.consultExperts = prompt => client.consultExperts({ config, signal, onProgress: onPanelProgress,
+								messages: expertPanelMessages(contextMessages, message, results, frames, prompt) });
+						}
+						output = await registry.runTool(call, toolContext);
+					} catch (error) { signal.throwIfAborted(); output = `Tool failed: ${error.message || error}`; }
 				}
 				signal.throwIfAborted();
 			}
@@ -86,7 +115,8 @@ async function runAgentLoop({ client, registry = client, config, messages, tools
 			}
 			const content = typeof output === "string" ? output : JSON.stringify(output) ?? "";
 			const result = { role: "tool", tool_call_id: call.id,
-				content: content.length > 262144 ? content.slice(0, 262144) + "\n[Tool result truncated at 262,144 characters.]" : content };
+				content: content.length > 262144 && call.function.name !== "ask_experts"
+					? content.slice(0, 262144) + "\n[Tool result truncated at 262,144 characters.]" : content };
 			results.push(result);
 			await onToolResult?.(call, result);
 		}

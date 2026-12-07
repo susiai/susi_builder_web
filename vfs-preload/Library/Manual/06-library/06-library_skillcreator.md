@@ -18,7 +18,7 @@ A useful accessibility skill might say to test with Tab, Shift+Tab, Enter, and E
 
 Builder saves the generated file automatically in `/Library/Skills/`. If the filename is already in use, Builder adds a number. Choose **Open skill in Library Editor** to review or edit the saved Markdown. Check the file there to enable it for skill search.
 
-For a missing or unresponsive model, run a test in [Models](../07-configuration/01-configuration_models.md). If a web address fails, check whether you can open it in your browser and whether cross-origin access is allowed. With an API model, the extracted page content or selected image used for generation goes to that endpoint. Choose source material you want it to process.
+For a missing or unresponsive model, run a test in [Chat Models](../07-configuration/01-configuration_chat_models.md). If a web address fails, check whether you can open it in your browser and whether cross-origin access is allowed. With an API model, the extracted page content or selected image used for generation goes to that endpoint. Choose source material you want it to process.
 
 ## Restore missing examples
 

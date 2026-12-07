@@ -117,17 +117,38 @@ globalThis.llmClient = (() => {
     }
 
     function withoutFunctionCalls(messages) {
+        const expertCallIds = new Set();
         return messages.flatMap(message => {
+            for (const call of message.tool_calls ?? []) {
+                if (call.function?.name === 'ask_experts') expertCallIds.add(call.id);
+            }
+            if (message.role === 'tool' && expertCallIds.has(message.tool_call_id)) {
+                return [{ role: 'user', content: 'Results from ask_experts, which asks the idle experts my question. Read and evaluate their individual answers.\n' + message.content }];
+            }
             if (message.role === 'tool' || message.role === 'function') return [];
             if (message.role !== 'assistant' || !(message.tool_calls || message.function_call)) return [message];
             return message.content ? [{ role: 'assistant', content: message.content }] : [];
         });
     }
 
+    // Some experts accept conversation text but reject native tool messages.
+    function panelTextHistory(messages) {
+        return messages.map(message => {
+            if (message.role === 'tool' || message.role === 'function') {
+                return { role: 'user', content: 'Tool result (' + (message.tool_call_id || message.name) + ')\n' + message.content };
+            }
+            const calls = message.tool_calls ?? message.function_call;
+            if (message.role === 'assistant' && calls) {
+                return { role: 'assistant', content: [message.content, JSON.stringify(calls)].filter(Boolean).join('\n') };
+            }
+            return message;
+        });
+    }
+
     function withoutDisplayMetadata(messages) {
         return messages.map(message => {
-            if (!Object.hasOwn(message, 'reasoningText')) return message;
-            const { reasoningText, ...input } = message;
+            if (!Object.hasOwn(message, 'reasoningText') && !Object.hasOwn(message, 'model')) return message;
+            const { reasoningText, model, ...input } = message;
             return input;
         });
     }
@@ -208,10 +229,113 @@ globalThis.llmClient = (() => {
         return saved;
     }
 
+    // Store model settings only. Credentials remain scoped to their endpoint in the tab.
+    function workerModel(config) {
+        const settings = { thinking: config.thinking, requestTimeoutMs: config.requestTimeoutMs };
+        if (config.chatProvider === 'browser') {
+            return { ...settings, chatProvider: 'browser', ...(globalThis.llmLocal?.localConfig(config) ?? { chatLocalPrimary: config.chatLocalPrimary,
+                    chatLocalWebGL2: config.chatLocalWebGL2, chatLocalFallback: config.chatLocalFallback }),
+                chatLocalPrimaryDesktop: config.chatLocalPrimaryDesktop,
+                chatLocalPrimaryMobile: config.chatLocalPrimaryMobile };
+        }
+        return { ...settings, chatProvider: 'api', model: config.model, apihost: config.apihost, chatApiEngine: config.chatApiEngine };
+    }
+
+    function modelKey(model) {
+        return JSON.stringify(model.chatProvider === 'browser'
+            ? ['browser', model.chatLocalPrimaryDesktop ?? model.chatLocalPrimary, model.chatLocalPrimaryMobile ?? model.chatLocalPrimary,
+                model.chatLocalWebGL2, model.chatLocalFallback]
+            : ['api', model.apihost, model.model]);
+    }
+
+    function initialModels(config) {
+        const models = [];
+        if (config.chatProvider === 'browser' || config.model?.trim()) models.push(workerModel(config));
+        if (config.chatProvider !== 'browser' && globalThis.llmLocal) models.push(workerModel(llmLocal.defaultConfig));
+        return models;
+    }
+
+    const workerRoute = Symbol('workerRoute');
+    const expertPanelRequirement = 'Mark at least two worker models as Expert in Chat Models to enable Expert Panel.';
+    function panelExperts(worker) {
+        const experts = Array.isArray(worker?.models) ? worker.models.filter(entry => entry?.expert === true) : [];
+        return experts.length >= 2 ? experts : [];
+    }
+
+    function hasExpertPanel(config) {
+        return panelExperts(config?.workers?.[config.defaultWorker ?? 'default']).length > 0;
+    }
+    const activeModels = new Set();
+    function lockName(worker, model) {
+        return 'susi-worker:' + JSON.stringify([worker.scope, worker.name, modelKey(model)]);
+    }
+
+    // Web Locks make a reservation exclusive across tabs and release it if the tab closes.
+    // Sandboxed previews without access to origin locks still coordinate clients in the page.
+    async function tryReserve(worker, model) {
+        const name = lockName(worker, model);
+        if (activeModels.has(name)) return;
+        let unlock;
+        const held = new Promise(resolve => { unlock = resolve; });
+        let locks;
+        try { locks = globalThis.navigator?.locks; }
+        catch (error) { if (error.name !== 'SecurityError') throw error; }
+        if (locks) {
+            const acquired = await new Promise((resolve, reject) => {
+                locks.request(name, { ifAvailable: true }, lock => {
+                    resolve(Boolean(lock));
+                    if (lock) return held;
+                }).catch(error => error.name === 'SecurityError' ? resolve(true) : reject(error));
+            });
+            if (!acquired || activeModels.has(name)) { unlock(); return; }
+        }
+        activeModels.add(name);
+        let busy = true;
+        let started = false;
+        return { worker, model, get status() { return busy ? 'busy' : 'idle'; },
+            start() {
+                if (!busy || started) throw new Error('This model reservation has already been used.');
+                started = true;
+            },
+            release() {
+                if (!busy) return;
+                busy = false;
+                activeModels.delete(name);
+                unlock();
+            }
+        };
+    }
+
+    async function busyModelKeys(worker) {
+        let held = new Set();
+        try { held = new Set((await globalThis.navigator?.locks?.query())?.held.map(lock => lock.name)); }
+        catch { /* An opaque origin only exposes page-local reservations. */ }
+        return worker.models.filter(model => {
+            const name = lockName(worker, model);
+            return activeModels.has(name) || held.has(name);
+        }).map(modelKey);
+    }
+
+    async function reserveModelFromWorker(worker, signal) {
+        for (;;) {
+            signal?.throwIfAborted();
+            if (worker.reload) worker = await worker.reload();
+            signal?.throwIfAborted();
+            if (!worker.models.length) throw new Error('Add a model to the worker in Chat Models.');
+            for (const model of worker.models) {
+                const reservation = await tryReserve(worker, model);
+                if (reservation) return reservation;
+            }
+            await new Promise(resolve => setTimeout(resolve, 75));
+        }
+    }
+
     function createConfigStore(vfs, path) {
         const store = new WorkspaceConfigStore(vfs, path);
         function resolveConfig(saved) {
-            const config = normalizeLLMConfig(saved);
+            const configured = saved.workers?.[saved.defaultWorker]?.models;
+            const head = configured?.[0] ?? (configured ? { chatProvider: 'api', model: '' } : {});
+            const config = normalizeLLMConfig({ ...saved, ...head });
             config[saveReasoning] = async (endpoint, model, effort) => {
                 const key = reasoningKey(endpoint, model);
                 const previous = config.apiReasoningByModel?.[key];
@@ -223,8 +347,22 @@ globalThis.llmClient = (() => {
                 config.apiReasoningByModel = next.apiReasoningByModel;
             };
             if (globalThis.llmLocal && config.chatProvider === "browser") {
+                if (head.chatProvider === 'browser') {
+                    config.chatLocalPrimaryDesktop = head.chatLocalPrimaryDesktop;
+                    config.chatLocalPrimaryMobile = head.chatLocalPrimaryMobile;
+                }
                 Object.assign(config, llmLocal.localConfig(config));
             }
+            config.defaultWorker = saved.defaultWorker ?? 'default';
+            config.workers = saved.workers ?? { [config.defaultWorker]: { models: initialModels(config) } };
+            const worker = config.workers[config.defaultWorker];
+            if (!Array.isArray(worker?.models)) throw new Error('Invalid default worker configuration.');
+            config[workerRoute] = { name: config.defaultWorker,
+                apiReasoningByModel: config.apiReasoningByModel, [saveReasoning]: config[saveReasoning],
+                scope: [globalThis.document?.body?.dataset?.appId || '', path || '/config.json'],
+                reload: async () => resolveConfig(normalizeWorkspaceLLMConfig(await store.read()))[workerRoute],
+                models: worker.models.map(model => model.chatProvider === 'browser' && globalThis.llmLocal
+                    ? { ...model, ...llmLocal.localConfig(model) } : model) };
             return config;
         }
 
@@ -235,15 +373,47 @@ globalThis.llmClient = (() => {
 
         function update(changes, validate) {
             return store.update(current => {
-                const next = normalizeWorkspaceLLMConfig(current, changes);
+                const { workerEdit, ...draft } = changes ?? {};
+                const next = normalizeWorkspaceLLMConfig(current, draft);
+                const previous = resolveConfig(normalizeWorkspaceLLMConfig(current));
+                const name = previous.defaultWorker;
+                let models = [...previous.workers[name].models];
+                if (workerEdit && workerEdit.action !== 'add') {
+                    const index = previous[workerRoute].models.findIndex(model => modelKey(model) === workerEdit.key);
+                    if (index < 0) throw new Error('The model was removed in another tab. Reload the list.');
+                    if (workerEdit.action === 'expert') models[index] = { ...models[index], expert: workerEdit.expert === true };
+                    else if (workerEdit.action === 'remove') models.splice(index, 1);
+                    else {
+                        const offset = { up: -1, down: 1 }[workerEdit.action];
+                        if (!offset) throw new Error('Unknown worker list action.');
+                        const to = index + offset;
+                        if (to >= 0 && to < models.length) [models[index], models[to]] = [models[to], models[index]];
+                    }
+                    if (workerEdit.action !== 'expert') {
+                        const { expert, ...headSettings } = models[0] ?? { chatProvider: 'api', model: '' };
+                        Object.assign(next, headSettings);
+                    }
+                } else if (workerEdit || (validate && Object.keys(draft).some(key => key !== 'apiReasoningByModel'))) {
+                    // Each newly added browser setup is a portable entry. Legacy entries retain
+                    // their separately saved desktop and mobile choices until explicitly edited.
+                    const model = workerEdit?.action === 'add' && next.chatProvider === 'browser'
+                        ? workerModel({ ...next, chatLocalPrimary: draft.chatLocalPrimary,
+                            chatLocalPrimaryDesktop: undefined, chatLocalPrimaryMobile: undefined })
+                        : workerModel(next);
+                    if (model.chatProvider === 'api' && !model.model?.trim()) throw new Error('Enter a model ID.');
+                    const key = modelKey(model);
+                    const sameEntry = previous[workerRoute].models.find(entry => modelKey(entry) === key);
+                    model.expert = sameEntry?.expert === true;
+                    models = [model, ...models.filter((_, i) => modelKey(previous[workerRoute].models[i]) !== key)];
+                }
+                next.defaultWorker = name;
+                next.workers = { ...previous.workers, [name]: { ...previous.workers[name], models } };
                 if (validate) {
                     const config = resolveConfig(next);
                     if (globalThis.llmLocal && config.chatProvider === "browser") {
                         llmLocal.modelPair(config.chatLocalPrimary, config.chatLocalFallback, config.chatLocalWebGL2);
                     }
-                    let previousTarget;
-                    try { previousTarget = defaultModelTarget(resolveConfig(normalizeWorkspaceLLMConfig(current))); }
-                    catch { /* A save can repair an invalid configuration. */ }
+                    const previousTarget = defaultModelTarget(previous);
                     if (defaultModelTarget(config) !== previousTarget) {
                         next.chatDefaultModelVersion = (config.chatDefaultModelVersion ?? 0) + 1;
                     }
@@ -256,7 +426,7 @@ globalThis.llmClient = (() => {
             async read() {
                 const current = await store.read();
                 const config = normalizeWorkspaceLLMConfig(current);
-                if (Object.keys(config).some(key => current[key] !== config[key]) ||
+                if (!current.workers || !current.defaultWorker || Object.keys(config).some(key => current[key] !== config[key]) ||
                     Object.keys(current).some(key => !Object.hasOwn(config, key))) {
                     // Normalize the latest settings atomically, retaining unrelated configuration sections.
                     return resolveConfig(await update());
@@ -291,8 +461,19 @@ globalThis.llmClient = (() => {
         };
     }
 
-    function requestOptions(config) {
+    function requestOptions(config, { pin = false } = {}) {
+        const worker = config[workerRoute];
         const settings = { thinking: config.thinking, timeoutMs: config.requestTimeoutMs };
+        if (worker) {
+            const target = { ...config, chatProvider: config.chatProvider ?? 'api' };
+            if (!pin && (!worker.models.length || modelKey(target) === modelKey(worker.models[0]))) {
+                settings[workerRoute] = worker;
+            } else {
+                // A form test or explicit conversation selection reserves that exact model.
+                const model = workerModel({ ...target, chatLocalPrimaryDesktop: undefined, chatLocalPrimaryMobile: undefined });
+                settings[workerRoute] = { ...worker, apiReasoningByModel: config.apiReasoningByModel, reload: undefined, models: [model] };
+            }
+        }
         if (config.chatProvider === 'browser') {
             return { ...settings, provider: 'browser', model: config.chatLocalPrimary, webgl2Model: config.chatLocalWebGL2, fallbackModel: config.chatLocalFallback };
         }
@@ -476,7 +657,7 @@ globalThis.llmClient = (() => {
             if (selection && (!canPrepareOnDemand || selection.model !== options.model ||
                 selection.webgl2Model !== options.webgl2Model || selection.fallbackModel !== options.fallbackModel)) {
                 selection.controller.abort();
-                browserBackend.close?.();
+                browserBackend.closeIdle?.();
                 selectedBrowserModels.delete(browserBackend);
                 selection = undefined;
             }
@@ -582,7 +763,7 @@ globalThis.llmClient = (() => {
             let learnedEffort;
             const lifetime = llmRequestLifetime(options.signal, options.timeoutMs);
             try {
-                const headers = buildHeaders(llmEndpointKey(options.baseUrl, options.apiKey ?? this.#readApiKey(options.baseUrl)));
+                const headers = buildHeaders(llmEndpointKey(options.baseUrl, options.apiKey ?? await this.#readApiKey(options.baseUrl)));
                 for (;;) {
                     const response = await fetchModelEndpoint(options.baseUrl, '/v1/chat/completions', {
                         method: 'POST', headers, body: JSON.stringify(payload), signal: lifetime.signal
@@ -626,7 +807,7 @@ globalThis.llmClient = (() => {
 
             function readChoice(data) {
                 if (data?.error) throw new Error(data.error.message || String(data.error));
-                if (typeof data?.model === 'string' && data.model) model = data.model;
+                if (typeof data?.model === 'string' && data.model.trim()) model = data.model.trim();
                 if (data?.usage) usage = { ...usage, ...data.usage };
                 return data?.choices?.[0];
             }
@@ -644,7 +825,7 @@ globalThis.llmClient = (() => {
                 }
                 if (delta.content) {
                     content += delta.content;
-                    options.onToken?.(delta.content);
+                    options.onToken?.(delta.content, model || options.model);
                 }
                 for (const [position, part] of (delta.tool_calls || []).entries()) {
                     if (!part || typeof part !== 'object') throw new Error('The model returned an invalid tool-call delta.');
@@ -702,12 +883,42 @@ globalThis.llmClient = (() => {
         }
 
         async #generateChat(options, stream) {
+            const worker = options[workerRoute];
+            if (worker || options.reservation) {
+                const lease = options.reservation ?? await reserveModelFromWorker(worker, options.signal);
+                lease.start();
+                try {
+                    options.signal?.throwIfAborted();
+                    const target = lease.model;
+                    const selected = requestOptions({ ...target, apiReasoningByModel: lease.worker.apiReasoningByModel,
+                        [saveReasoning]: lease.worker[saveReasoning] });
+                    const same = selected.model === options.model && selected.baseUrl === options.baseUrl &&
+                        selected.provider === options.provider;
+                    const request = { ...options, provider: undefined, baseUrl: undefined, apiReasoning: undefined,
+                        ...selected,
+                        apiKey: selected.baseUrl === options.baseUrl ? options.apiKey : undefined };
+                    if (same && options.apiReasoning?.effort === selected.apiReasoning?.effort) {
+                        request.apiReasoning = options.apiReasoning;
+                    }
+                    if (selected.provider === 'browser' && options.browserThinking !== undefined) request.thinking = options.browserThinking;
+                    if (requiresToolFreeChat(target)) {
+                        request.messages = withoutFunctionCalls(request.messages || this.#getMessages());
+                        request.tools = undefined;
+                        request.toolChoice = undefined;
+                    }
+                    return await this.#executeChat(request, stream);
+                } finally { lease.release(); }
+            }
+            return this.#executeChat(options, stream);
+        }
+
+        async #executeChat(options, stream) {
             const startedAt = performance.now();
             let firstTokenAt = 0;
             const request = { ...options, stream,
-                onToken: stream ? text => {
+                onToken: stream ? (text, model) => {
                     if (!firstTokenAt) firstTokenAt = performance.now();
-                    options.onToken?.(text);
+                    options.onToken?.(text, model);
                 } : undefined,
                 onRestart: options.onRestart && (() => { firstTokenAt = 0; options.onRestart(); })
             };
@@ -723,7 +934,8 @@ globalThis.llmClient = (() => {
                     }
                 }
                 const usage = tokenUsage(reply.usage);
-                const result = { model: reply.model || options.model, message: reply.message, finishReason: reply.finishReason,
+                const model = reply.model || options.model;
+                const result = { model, message: { ...reply.message, model: reply.message.model || model }, finishReason: reply.finishReason,
                     usage, tokenCount: usage?.completion_tokens, startedAt, firstTokenAt, endedAt: performance.now() };
                 if (stream) options.onDone?.(result);
                 return result;
@@ -736,6 +948,54 @@ globalThis.llmClient = (() => {
         streamChat(options = {}) { return this.#generateChat(options, true); }
 
         completeChat(options = {}) { return this.#generateChat(options, false); }
+
+        async consultExperts({ config, messages, signal, onProgress }) {
+            signal.throwIfAborted();
+            let worker = config[workerRoute];
+            if (worker?.reload) worker = await worker.reload();
+            signal.throwIfAborted();
+            const experts = panelExperts(worker);
+            if (!experts.length) throw new Error(expertPanelRequirement);
+            const progress = experts.map(entry => ({ model: entry.chatProvider === 'browser' ? entry.chatLocalPrimary : entry.model,
+                state: 'checking' }));
+            function report(index, state, percent, model = progress[index].model) {
+                if (!onProgress || signal.aborted) return;
+                const old = progress[index];
+                if (old.state === state && old.percent === percent && old.model === model) return;
+                progress[index] = { model, state, percent };
+                onProgress([...progress]);
+            }
+            onProgress?.([...progress]);
+            const instruction = 'Answer the final user question directly as an independent expert. Use the conversation as context. You have no tools.';
+            const history = [...messages];
+            if (history[0]?.role === 'system') history[0] = { ...history[0], content: history[0].content + '\n\n' + instruction };
+            else history.unshift({ role: 'system', content: instruction });
+            let textHistory;
+            const replies = await Promise.all(experts.map(async (entry, index) => {
+                let reservation;
+                try {
+                    const expertHistory = requiresToolFreeChat(entry) ? (textHistory ??= panelTextHistory(history)) : history;
+                    // Skip a held slot immediately. Each accepted completion owns and releases its lease.
+                    reservation = await tryReserve(worker, entry);
+                    if (!reservation) { report(index, 'skipped'); return; }
+                    report(index, 'working');
+                    const { message } = await this.completeChat({ reservation, messages: expertHistory, signal, cacheConversation: false,
+                        onProgress: onProgress && (state => {
+                            if (state.total > 0) report(index, 'downloading', Math.floor(100 * state.loaded / state.total));
+                            else report(index, state.ready ? 'working' : 'preparing');
+                        }) });
+                    if (message.tool_calls?.length || !message.content?.trim()) throw new Error('The expert returned no direct answer.');
+                    report(index, 'answered', undefined, message.model);
+                    return { model: message.model, answer: message.content };
+                } catch (error) {
+                    report(index, 'failed');
+                    return { model: entry.chatProvider === 'browser' ? entry.chatLocalPrimary : entry.model,
+                        error: error.message || String(error) };
+                } finally { reservation?.release(); }
+            }));
+            signal.throwIfAborted();
+            return replies.filter(Boolean);
+        }
 
         async warmup(options = {}) {
             const systemPrompt = typeof options.systemPrompt === 'string' ? options.systemPrompt : this.#systemPrompt;
@@ -759,7 +1019,7 @@ globalThis.llmClient = (() => {
             const lifetime = llmRequestLifetime(options.signal, options.timeoutMs ?? 30000);
             try {
                 const response = await fetchModelEndpoint(options.baseUrl, path, { method,
-                    headers: buildHeaders(llmEndpointKey(options.baseUrl, options.apiKey ?? this.#readApiKey(options.baseUrl)), body !== undefined),
+                    headers: buildHeaders(llmEndpointKey(options.baseUrl, options.apiKey ?? await this.#readApiKey(options.baseUrl)), body !== undefined),
                     ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: lifetime.signal });
                 if (!response.ok) {
                     const data = await readLLMJSON(response, lifetime.touch).catch(() => null);
@@ -805,7 +1065,8 @@ globalThis.llmClient = (() => {
         return new LlmClient({ ...options, browserBackend });
     }
 
-    return { create, requestOptions, normalizeConfig: normalizeLLMConfig, createConfigStore,
+    return { create, requestOptions, reserveModelFromWorker, modelKey, busyModelKeys, hasExpertPanel, expertPanelRequirement,
+        configuredWorker: config => config[workerRoute], normalizeConfig: normalizeLLMConfig, createConfigStore,
         parseConfigFile: (source, path) => WorkspaceConfigStore.parse(source, path),
         createSessionKeyStore,
         validateApiKey: llmEndpointKey, isRetiredEndpoint, defaultOllamaPort: DEFAULT_OLLAMA_PORT, apiEnginePorts, hostedApiEndpoints,

@@ -190,7 +190,7 @@ const stt = (() => {
 			try {
 				if (modules) {
 					if (device === "webgpu" && !await self.navigator.gpu?.requestAdapter()) {
-						throw new Error("WebGPU is unavailable. Select WASM in Models.");
+						throw new Error("WebGPU is unavailable. Select WASM in Voice Models.");
 					}
 					const transformerUrl = URL.createObjectURL(modules.transformers);
 					// The worker owns the factory URL until termination so ORT can start more pthreads.
@@ -300,7 +300,7 @@ const stt = (() => {
 
 	async function transcribeApi({ endpoint, model, keyRequired, apiKey }, file, report, signal) {
 		const key = apiKey ?? readApiKey(endpoint);
-		if (keyRequired && !key) throw new Error("Enter the transcription API key in Models.");
+		if (keyRequired && !key) throw new Error("Enter the transcription API key in Voice Models.");
 		let name = file.name;
 		if (!name && file.type === "audio/wav") name = "recording.wav";
 		if (!apiFormats.has(name?.split(".").at(-1).toLowerCase())) {
@@ -336,7 +336,7 @@ const stt = (() => {
 			request.throwIfAborted();
 			if (error instanceof TypeError) {
 				if (location.protocol === "file:") {
-					throw new Error("Could not read the transcription API response from this local file. Check the request in the browser console. If it shows 401, re-enter the transcription API key in Models and save it. If it shows only a CORS error, check which origins the endpoint allows.", { cause: error });
+					throw new Error("Could not read the transcription API response from this local file. Check the request in the browser console. If it shows 401, re-enter the transcription API key in Voice Models and save it. If it shows only a CORS error, check which origins the endpoint allows.", { cause: error });
 				}
 				throw new Error("Could not reach the transcription API. Check the endpoint and its browser access (CORS).", { cause: error });
 			}
@@ -370,7 +370,7 @@ const stt = (() => {
 					transformerModelAssets.readSpeechRuntime(vfs, device), transformerModelAssets.read(vfs, files)
 				]);
 				request.throwIfAborted();
-				if (!wasm || weights.some(blob => !blob)) throw new Error("Whisper files are missing. Download the model again in Models.");
+				if (!wasm || weights.some(blob => !blob)) throw new Error("Whisper files are missing. Download the model again in Voice Models.");
 				const setup = { modules, wasm, device, modelId: `Xenova/${model.id}`, dtype: model.dtype ?? "q8",
 					files: Object.fromEntries(files.map(({ name }, index) => [name, weights[index]])) };
 				session.worker = await transformerModelAssets.startSpeechWorker(runWorker, setup, request, reportProgress);
@@ -455,7 +455,7 @@ const stt = (() => {
 		function render(ready, disabled = false) {
 			recordButton.disabled = disabled || Boolean(session) || !ready || !supported;
 			recordButton.title = !supported ? "Microphone recording is unavailable in this browser context" :
-				ready ? readyTitle : "Configure speech to text in Models";
+				ready ? readyTitle : "Configure speech to text in Voice Models";
 			recordButton.hidden = !ready || Boolean(session?.recorder);
 			stopButton.hidden = !session?.recorder;
 			stopButton.disabled = !session?.recorder || session.stopped;

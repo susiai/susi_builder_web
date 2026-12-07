@@ -22,6 +22,7 @@
 		<script defer src="js/quest-journal.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/llm-client.js"></script>
 		<script defer src="js/tool-registry.js"></script>
 		<script defer src="js/workstation-tools.js"></script>
 		<script defer src="js/agent-settings.js"></script>
@@ -68,6 +69,7 @@
 						<strong id="agent-tool-definitions-guide-title">What does the model see?</strong>
 						<p>Use the checkboxes to set which tools each profile can use. A dash marks a tool outside the profile’s scope.</p>
 						<p>The model receives the enabled tools for its current profile, with their names, saved descriptions, and argument formats. Edit a description to guide when and how it uses that tool.</p>
+						<p>Mark at least two worker models as <b>Expert</b> in Chat Models to unlock the tool switches. Enable <b>ask_experts</b> to let this profile send a question and its conversation context to all idle models marked <b>Expert</b> in Chat Models. The calling model receives their individual answers and evaluates them.</p>
 						<p>Some tools also need a runtime or your approval. For example, a browser click needs a shared tab and your approval in Browser Connector.</p>
 						<p>Choose <b>Save settings</b> to apply your changes to new replies.</p>
 					</div>

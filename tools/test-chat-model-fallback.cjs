@@ -81,6 +81,16 @@ test("a browser with WebGPU runs only the configured primary", async () => {
 	chat.close();
 });
 
+test("overlapping browser entries use separate decoder workers", async () => {
+	const chat = browser();
+	const other = "qwen3.5-0.8b-webgpu";
+	try {
+		const replies = await Promise.all([chat.send(), chat.send({ model: other })]);
+		assert.deepEqual(replies.map(reply => reply.model), [model, other]);
+		assert.deepEqual(chat.loaded, ["webgpu", "webgpu"]);
+	} finally { chat.close(); }
+});
+
 test("WebGL2 reuses the pinned LFM3 weights and survives consecutive requests", async () => {
 	const primary = browser();
 	await primary.send();
@@ -147,14 +157,14 @@ test("a saved fallback change supersedes a chat override and reaches inference",
 	const pending = await chat.selectModel(saved).status({ prepare: false });
 	assert.ok(pending.pending);
 	assert.ok(pending.modelOrder.includes("Llama 3.2 1B Instruct · WebGL2"));
-	assert.equal((await infer()).model, llama);
+	assert.equal((await infer()).message.model, llama);
 	assert.deepEqual(loaded, ["webgl2", "webgl2"]);
 	const same = await settings.write({ chatLocalWebGL2: llama, thinking: true });
 	assert.equal(same.chatDefaultModelVersion, saved.chatDefaultModelVersion);
 	const changed = await settings.write({ chatLocalFallback: wasm });
 	assert.equal(changed.chatDefaultModelVersion, saved.chatDefaultModelVersion + 1);
 	context.modelWebGLContext = () => { throw new Error("WebGL2 unavailable"); };
-	assert.equal((await infer()).model, wasm);
+	assert.equal((await infer()).message.model, wasm);
 	close();
 });
 

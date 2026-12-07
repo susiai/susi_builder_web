@@ -14,6 +14,7 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 	let baseline;
 	let savedProfiles = {};
 	let saving = false;
+	let panelAvailable = false;
 	let readRequest = 0;
 
 	document.getElementById("agent-tools-actions").colSpan = profiles.length + 2;
@@ -108,9 +109,18 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 		save.disabled = locked || !Object.keys(editedSettings()).length;
 		form.setAttribute("aria-busy", String(saving));
 		maxToolCalls.readOnly = locked;
-		for (const { field, checks } of fields.values()) {
+		for (const [name, { field, checks }] of fields) {
 			field.readOnly = locked;
-			for (const check of checks.values()) check.disabled = locked;
+			const unavailable = name === "ask_experts" && !panelAvailable;
+			for (const check of checks.values()) {
+				check.disabled = locked || unavailable;
+				if (unavailable) {
+					check.title = check.parentElement.title = llmClient.expertPanelRequirement;
+				} else {
+					check.removeAttribute("title");
+					check.parentElement.removeAttribute("title");
+				}
+			}
 		}
 	}
 
@@ -128,13 +138,22 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 	}
 
 	async function refreshSettings() {
-		if (saving || Object.keys(editedSettings()).length) return;
+		if (saving) return;
 		const request = ++readRequest;
 		try {
-			const [settings, codingProfiles] = await Promise.all([readAgentSettings(store), readAgentProfiles(store)]);
+			store ??= new WorkspaceConfigStore(await window.vfsReady);
+			const config = await store.read();
 			if (request !== readRequest || saving) return;
-			savedProfiles = codingProfiles;
-			showSettings(settings);
+			panelAvailable = llmClient.hasExpertPanel(config);
+			// A team may have shrunk while this tab had an unsaved grant.
+			if (!panelAvailable && baseline) {
+				for (const [id, check] of fields.get("ask_experts")?.checks ?? []) {
+					check.checked = baseline.toolAvailability[id].ask_experts;
+				}
+			}
+			if (Object.keys(editedSettings()).length) { updateControls(); return; }
+			savedProfiles = agentProfiles(config);
+			showSettings(agentSettings(config));
 			setStatus(fields.size + " tool definitions.");
 		} catch (error) {
 			if (request === readRequest) setStatus("Could not load settings. " + (error.message || error), true);

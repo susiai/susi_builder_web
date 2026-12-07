@@ -5,6 +5,7 @@ globalThis.WorkstationToolRegistry = (() => {
         'read_file', 'list_files', 'edit_file', 'write_file', 'rename_file',
         'delete_file', 'copy_file', 'mkdir', 'file_exists', 'search_files'
     ]);
+    const optInTools = new Set(['ask_experts']);
 
     const BROWSER_TOOL_SCHEMAS = [
         { name: 'browser_tabs', description: 'List app tabs and still images explicitly shared by the user.', properties: {} },
@@ -48,7 +49,9 @@ globalThis.WorkstationToolRegistry = (() => {
         } }
     ];
 
-    const renamedTools = new Map([['read_attachment', 'read_attachments'], ['run_linux', 'run_bash']]);
+    const renamedTools = new Map([
+        ['read_attachment', 'read_attachments'], ['run_linux', 'run_bash']
+    ]);
 
     // Normalize legacy names in saved conversations and descriptions.
     function agentToolName(name) {
@@ -87,7 +90,7 @@ globalThis.WorkstationToolRegistry = (() => {
             if (!Object.hasOwn(current, name) && Object.hasOwn(current, legacy)) current[name] = current[legacy];
             delete current[legacy];
         }
-        for (const name of ['get_datetime', 'calculator', ...librarySearchTools, 'webfetch', 'read_attachments',
+        for (const name of ['get_datetime', 'calculator', 'ask_experts', ...librarySearchTools, 'webfetch', 'read_attachments',
             'run_bash', 'run_python', 'run_javascript', ...FILE_TOOL_NAMES,
             ...BROWSER_TOOL_SCHEMAS.map(tool => tool.name)]) {
             if (typeof current[name] === 'string') current[name] = agentToolDescription(current[name]);
@@ -239,6 +242,24 @@ globalThis.WorkstationToolRegistry = (() => {
                     }
                 },
                 handler: ({ formula }) => calculateAgentFormula(formula)
+            },
+            {
+                definition: {
+                    type: 'function',
+                    function: {
+                        name: 'ask_experts',
+                        description: 'Ask every idle model marked Expert in the default worker the same prompt in parallel, ' +
+                            'with the current conversation as context. Requires at least two configured experts. Returns a list in worker order with each model’s answer ' +
+                            'or error. An empty list means no expert was available. You must read and evaluate the answers yourself.',
+                        parameters: { type: 'object', properties: {
+                            prompt: { type: 'string', description: 'The question each expert should answer independently.' }
+                        }, required: ['prompt'], additionalProperties: false }
+                    }
+                },
+                handler: ({ prompt }, { consultExperts }) => {
+                    if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Provide a nonempty prompt for the experts.');
+                    return consultExperts(prompt);
+                }
             },
             {
                 definition: {
@@ -758,7 +779,8 @@ globalThis.WorkstationToolRegistry = (() => {
             const permits = capability => !options.profile || options.profile.capabilities.includes(capability);
             const enabled = (name, fallback) => options.enabledTools?.has(name) ?? fallback;
             for (const { definition, handler, capability, available = true } of builtinTools(options)) {
-                if (available && enabled(definition.function.name, !capability || permits(capability))) this.register(definition, handler);
+                const name = definition.function.name;
+                if (available && enabled(name, !optInTools.has(name) && (!capability || permits(capability)))) this.register(definition, handler);
             }
             if (!options.profile || this.#hasBrowser) {
                 for (const schema of BROWSER_TOOL_SCHEMAS) {
@@ -820,7 +842,7 @@ globalThis.WorkstationToolRegistry = (() => {
                 capability === "files.write" || capability === "browser.interact"));
         }
         static defaultToolEnabled(name, profile) {
-            return codingCapabilities.get(name)?.every(capability => profile.capabilities.includes(capability)) ?? false;
+            return !optInTools.has(name) && (codingCapabilities.get(name)?.every(capability => profile.capabilities.includes(capability)) ?? false);
         }
 
         static normalizeName(name) { return agentToolName(name); }

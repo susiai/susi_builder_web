@@ -10,4 +10,4 @@ If View says the folder has no `index.html`, check the selected folder and file 
 
 ## Sandbox, project files, and direct URLs
 
-A preview URL uses `view.html?path=…`, where `path` is the project folder. Use `&menu=false` to hide the Builder menu. The sandboxed frame allows scripts, forms, modals, and downloads. Apps can use the provided `window.susi.files.readFile` and `writeFile` bridge to work with live files inside their project. For a web app or chat UI that calls an API, the external endpoint must allow the browser request. If the local chat model or API fails, see [Models](../07-configuration/01-configuration_models.md).
+A preview URL uses `view.html?path=…`, where `path` is the project folder. Use `&menu=false` to hide the Builder menu. The sandboxed frame allows scripts, forms, modals, and downloads. Apps can use the provided `window.susi.files.readFile` and `writeFile` bridge to work with live files inside their project. For a web app or chat UI that calls an API, the external endpoint must allow the browser request. If the local chat model or API fails, see [Chat Models](../07-configuration/01-configuration_chat_models.md).

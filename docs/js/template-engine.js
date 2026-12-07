@@ -180,7 +180,7 @@ const templateEngine = (() => {
 		let modelSettings, chatIntro, toolSettings, timelineHelp;
 		if (withChat || workbench) {
 			[modelSettings, chatIntro, toolSettings, timelineHelp] = await Promise.all([
-				loadSharedHTML('configuration_models.html', 'chat model settings', reader), loadSharedHTML('chat.html', 'chat intro', reader),
+				loadSharedHTML('configuration_chat_models.html', 'chat model settings', reader), loadSharedHTML('chat.html', 'chat intro', reader),
 				loadSharedHTML('configuration_tools.html', 'tool settings', reader),
 				workbench && loadSharedHTML('chat.html', 'timeline help', reader)
 			]);
@@ -190,8 +190,8 @@ const templateEngine = (() => {
 			files.set('js/chat-tool-defaults.js', 'const chatToolDefaults = ' + JSON.stringify(defaults) + ';\n');
 		}
 		const basicIntro = withChat && chatIntro.split('<!-- workbench-only help -->', 1)[0].trimEnd()
-			.replace('href="configuration_models.html"', 'href="config.html"');
-		const workbenchIntro = workbench && (chatIntro + '\n' + timelineHelp).replaceAll('href="configuration_models.html"', 'href="agent-chat-config.html"');
+			.replace('href="configuration_chat_models.html"', 'href="config.html"');
+		const workbenchIntro = workbench && (chatIntro + '\n' + timelineHelp).replaceAll('href="configuration_chat_models.html"', 'href="agent-chat-config.html"');
 		const pageAssets = packages.filter(item => item.blocks);
 		files.set('index.html', makeTemplateHTML(settings, design, purpose, libraries, pageAssets, playtestNotes, basicIntro || workbenchIntro, files.get('kanban.json')));
 		if (settings.blocks.includes('music-sequencer')) {

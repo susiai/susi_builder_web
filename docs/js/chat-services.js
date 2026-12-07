@@ -7,7 +7,7 @@ function chatTimestamp(date = new Date()) {
 
 async function requestChatTitle(client, options, prompt, question, answer, signal) {
 	const { message } = await client.completeChat({ ...options, signal,
-		...(options.provider === "browser" && { maxTokens: 48, thinking: false, cacheConversation: false }),
+		cacheConversation: false, maxTokens: 48, browserThinking: false, ...(options.provider === "browser" && { thinking: false }),
 		messages: [{ role: "system", content: prompt },
 			{ role: "user", content: `Question: ${question}\n\nAnswer: ${answer}` }] });
 	return message.content?.trim().split(/\s+/u).slice(0, 5).join(" ");
@@ -18,6 +18,7 @@ function createChatServices(getVfs, { modelPreferences, readApiKey = readLLMApiK
 	let chatModels = {};
 
 	function chatModelChoice(config, key) {
+		if (config.workers) return null;
 		const saved = chatModels[key];
 		const choice = followDefaultChanges
 			? (saved?.defaultVersion === (config.chatDefaultModelVersion ?? 0) ? saved.choice : undefined)
@@ -106,6 +107,12 @@ function createChatServices(getVfs, { modelPreferences, readApiKey = readLLMApiK
 		transcribe: (settings, audio, signal, progress) => stt.transcribeWithProgress(getVfs(), settings, audio, signal, progress),
 		playSpeech: (settings, text, signal, status) => tts.play(getVfs(), settings, text, signal, status)
 	};
+}
+
+function prepareExpertPanelCall(config, enabledTools, prompt) {
+	if (!llmClient.hasExpertPanel(config)) throw new Error(llmClient.expertPanelRequirement);
+	enabledTools.add("ask_experts");
+	return { name: "ask_experts", args: { prompt } };
 }
 
 async function seedChatAttachments(textAttachments, enabledTools, registry, signal, onMessage) {

@@ -18,4 +18,4 @@ conditioning rows, audio tokens, and speaker feature rows. They are followed by 
 
 ## Speech recognition test clip
 
-`transcription-sample.js` contains the first 2.6 seconds of [Whisper’s JFK test recording](https://github.com/openai/whisper/blob/main/tests/jfk.flac). The clip is 16 kHz mono PCM WAV and includes the words “And so, my fellow Americans.” The Models page can transcribe it when Builder is opened from disk.
+`transcription-sample.js` contains the first 2.6 seconds of [Whisper’s JFK test recording](https://github.com/openai/whisper/blob/main/tests/jfk.flac). The clip is 16 kHz mono PCM WAV and includes the words “And so, my fellow Americans.” The Voice Models page can transcribe it when Builder is opened from disk.

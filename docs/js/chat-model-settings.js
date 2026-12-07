@@ -154,13 +154,11 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			selection.chatLocalWebGL2 === saved.chatLocalWebGL2 && selection.chatLocalFallback === saved.chatLocalFallback;
 	}
 
-	function readDraft({ modelOnly = false } = {}) {
+	function readDraft() {
 		const changes = {
 			chatProvider: method.value,
-			...(!modelOnly && {
-				...(isBrowser() && { thinking: thinking.checked }),
-				requestTimeoutMs: timeout.valueAsNumber * 1000
-			}),
+			...(isBrowser() && { thinking: thinking.checked }),
+			requestTimeoutMs: timeout.valueAsNumber * 1000,
 			...(isBrowser() ? localSelection : { chatApiEngine: engine.value, apihost: endpointAddress(), model: modelID.value.trim() })
 		};
 		const settings = llmClient.normalizeConfig({ ...config, ...changes });
@@ -173,9 +171,108 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		return { changes, settings, apiKey };
 	}
 
+	const workerList = get("worker-models");
+	function renderWorker() {
+		const worker = llmClient.configuredWorker(config);
+		workerList.replaceChildren();
+		const models = worker?.models ?? [llmLocal.defaultConfig];
+		get("worker-empty").hidden = Boolean(models.length);
+		for (const [index, model] of models.entries()) {
+			const row = document.createElement("li");
+			const card = document.createElement("div");
+			card.className = "worker-model-card";
+			const label = document.createElement("span");
+			label.className = "worker-model-identity";
+			label.id = "worker-model-name-" + index;
+			const browser = model.chatProvider === "browser";
+			const name = browser ? "Browser · " + model.chatLocalPrimary : model.model;
+			const detail = document.createElement("small");
+			detail.textContent = browser ? [model.chatLocalWebGL2, model.chatLocalFallback].join(" → ") : model.apihost;
+			label.append(name, detail);
+			const controls = document.createElement("div");
+			controls.className = "worker-model-controls";
+			const status = document.createElement("small");
+			status.className = "worker-model-status";
+			status.textContent = "idle";
+			const expertLabel = document.createElement("label");
+			expertLabel.className = "worker-expert";
+			const expert = document.createElement("input");
+			expert.type = "checkbox";
+			expert.dataset.action = "expert";
+			expert.checked = model.expert === true;
+			expert.disabled = demo;
+			expert.setAttribute("aria-describedby", label.id);
+			expertLabel.append(expert, "Expert");
+			controls.append(status, expertLabel);
+			row.dataset.key = llmClient.modelKey(model);
+			card.append(label, controls);
+			row.append(card);
+			for (const [action, title, icon] of [["up", "Move up", "↑"], ["down", "Move down", "↓"], ["remove", "Remove", ""]]) {
+				const button = action === "remove" ? deleteControl.content.firstElementChild.cloneNode(true) : document.createElement("button");
+				button.type = "button";
+				if (icon) button.textContent = icon;
+				button.dataset.action = action;
+				button.title = title + " · " + name + " · " + detail.textContent;
+				button.setAttribute("aria-label", button.title);
+				button.disabled = demo || (action === "up" && !index) || (action === "down" && index === models.length - 1);
+				controls.append(button);
+			}
+			workerList.append(row);
+		}
+		void refreshBusy();
+	}
+
+	async function refreshBusy() {
+		if (!config || document.hidden) return;
+		const worker = llmClient.configuredWorker(config);
+		if (!worker) return;
+		const busy = await llmClient.busyModelKeys(worker);
+		if (worker !== llmClient.configuredWorker(config)) return;
+		for (const row of workerList.children) row.querySelector(".worker-model-status").textContent = busy.includes(row.dataset.key) ? "busy" : "idle";
+	}
+
+	workerList.addEventListener("click", async event => {
+		const control = event.target.closest("[data-action]");
+		if (!control || operation || demo) return;
+		const row = control.closest("li");
+		const action = control.dataset.action;
+		const edit = { action, key: row.dataset.key };
+		if (action === "expert") edit.expert = control.checked;
+		if (action === "remove" && !confirm("Remove " + row.querySelector(".worker-model-identity").innerText + " from this worker?")) return;
+		operation = { kind: "worker" };
+		render();
+		try {
+			config = await writeConfig({ workerEdit: edit });
+			const messages = { remove: "Model removed from the worker.", expert: "Research team selection saved." };
+			notice(saveStatus, messages[action] || "Worker order updated.");
+		} catch (error) { notice(saveStatus, error.message, true); }
+		finally {
+			operation = undefined;
+			renderWorker();
+			render();
+			if (action === "expert" && document.activeElement === document.body) {
+				workerList.querySelector(`li[data-key="${CSS.escape(edit.key)}"] input`)?.focus({ preventScroll: true });
+			}
+		}
+	});
+	if (!demo) {
+		window.setInterval(refreshBusy, 750);
+		window.addEventListener("focus", async () => {
+			const previous = config;
+			if (!previous || operation) return;
+			try {
+				const latest = await readConfig();
+				if (config !== previous || operation) return;
+				config = latest;
+				renderWorker();
+			} catch (error) { notice(saveStatus, error.message, true); }
+		});
+	}
+
 	function render() {
 		const local = isBrowser();
 		const locked = demo || !config || Boolean(operation);
+		for (const expert of workerList.querySelectorAll("input")) expert.disabled = locked;
 		const hasHost = Boolean(host.value.trim());
 		refresh.toggleAttribute("data-connected", Boolean(apiCatalog.connected));
 		const refreshLabel = apiCatalog.connected ? "Refresh list" : "Check connection";
@@ -215,7 +312,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		choices.inert = locked;
 		catalogControls.hidden = local || !apiCatalog.models.length;
 		search.disabled = sort.disabled = locked;
-		save.disabled = locked || (!local && (!hasHost || (hosted && !key.value.trim())));
+		save.disabled = locked || (!local && (!modelID.value.trim() || !hasHost || (hosted && !key.value.trim())));
 		testRun.disabled = save.disabled || (!local && !modelID.value.trim());
 		testPrompt.readOnly = Boolean(operation);
 		testCancel.hidden = operation?.kind !== "test";
@@ -224,7 +321,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			const hasDraft = config && !matchesSavedPair(localSelection);
 			const message = localStatus?.ready ?
 				[`${localStatus.label} is ready.`, localStatus.fallbackReason].filter(Boolean).join(" ") :
-				localStatus?.message || (hasDraft && !operation ? "Choose a model or save settings to use this setup in Chat." :
+				localStatus?.message || (hasDraft && !operation ? "Choose Add to worker to use this setup in Chat." :
 					localStatus?.pending ? "The model loads on first use." : "");
 			notice(modelStatus, message, Boolean(localStatus?.message));
 		} else {
@@ -463,7 +560,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	}
 
 	function chooseModel(input) {
-		if (save.disabled) return;
+		if (demo || operation) return;
 		if (isBrowser()) {
 			localSelection[input.name] = input.value;
 			stopLocalModel();
@@ -471,20 +568,12 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			modelID.value = input.value;
 			loadReasoning();
 		}
-		void saveSettings({ modelOnly: true, focus: input });
+		render();
 	}
 
 	choices.addEventListener("click", ({ target }) => {
 		const remove = target.closest("[data-delete-ollama-model]");
-		if (remove) {
-			void updateOllamaModel(remove.dataset.deleteOllamaModel);
-			return;
-		}
-		if (target.type !== "radio" || !target.checked) return;
-		// Selecting the suggested model can leave the checked radio unchanged.
-		if (isBrowser() && matchesSavedPair(localSelection)) return;
-		const draft = isBrowser() ? localSelection[target.name] : modelID.value.trim();
-		if (target.value === draft) chooseModel(target);
+		if (remove) void updateOllamaModel(remove.dataset.deleteOllamaModel);
 	});
 
 	search.addEventListener("keydown", event => {
@@ -564,15 +653,16 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	});
 	refresh.addEventListener("click", loadApiModels);
 
-	async function saveSettings({ modelOnly = false, focus = save } = {}) {
+	async function saveSettings() {
 		if (save.disabled) return;
 		const attempt = globalThis.questJournal?.captureAttempt();
 		operation = { kind: "save" };
 		notice(saveStatus, "Saving…");
 		render();
 		try {
-			const { changes, apiKey } = readDraft({ modelOnly });
-			config = await writeConfig(changes);
+			const { changes, apiKey } = readDraft();
+			config = await writeConfig({ ...changes, workerEdit: { action: "add" } });
+			renderWorker();
 			if (isBrowser()) {
 				cancelLocalCheck();
 				llmLocal.requestPrimaryRetry(config.chatLocalPrimary, config.chatLocalFallback, { webgl2Model: config.chatLocalWebGL2, share: true });
@@ -584,7 +674,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 				}
 				catch { notice(saveStatus, "Settings saved. This browser could not store the session key.", true); return; }
 			}
-			notice(saveStatus, modelOnly ? "Default chat model saved." : "Chat model settings saved.");
+			notice(saveStatus, "Model added at the top of the worker.");
 			void globalThis.questJournal?.reportAttempt(attempt, "saved", { provider: config.chatProvider, model: config.model, host: config.apihost });
 		} catch (error) {
 			notice(saveStatus, error.message || String(error), true);
@@ -593,7 +683,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			render();
 			void checkLocal();
 			if (document.activeElement === document.body && !save.disabled) {
-				(focus.isConnected ? focus : save).focus({ preventScroll: true });
+				save.focus({ preventScroll: true });
 			}
 		}
 	}
@@ -620,7 +710,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			const { settings, apiKey } = readDraft();
 			const { chatLocalPrimary, chatLocalWebGL2, chatLocalFallback } = settings;
 			if (local) llmLocal.requestPrimaryRetry(chatLocalPrimary, chatLocalFallback, { webgl2Model: chatLocalWebGL2 });
-			const inference = llmClient.requestOptions({ ...config, ...settings });
+			const inference = llmClient.requestOptions({ ...config, ...settings }, { pin: true });
 			const { model, message, finishReason } = await client.streamChat({
 				...inference, apiKey,
 				maxTokens: 512,
@@ -701,6 +791,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			if (!models.some(model => model.id === localSelection[name])) localSelection[name] = llmLocal.defaultConfig[name];
 		}
 		config = saved;
+		renderWorker();
 		loadReasoning();
 		notice(saveStatus, demo ? "Create an app to save settings and connect to a model." : "");
 		if (demo) {

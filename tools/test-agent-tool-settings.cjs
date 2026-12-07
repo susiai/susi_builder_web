@@ -9,7 +9,7 @@ const { test } = require("node:test");
 
 function fixture(initial = {}) {
 	const context = vm.createContext({ structuredClone, crypto: webcrypto });
-	for (const name of ["tool-registry.js", "workstation-tools.js", "agent-runtime.js", "agent-settings.js", "workstation-state.js"]) {
+	for (const name of ["llm-client.js", "tool-registry.js", "workstation-tools.js", "agent-runtime.js", "agent-settings.js", "workstation-state.js"]) {
 		const file = path.join(__dirname, "../docs/js", name);
 		vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 	}
@@ -125,23 +125,27 @@ test("saving availability changes only affected cells and detects a stale settin
 });
 
 test("legacy flags fill gaps in the retained profiles and persist under their new keys", async () => {
-	const { store, writeAgentSettings, readAgentSettings } = fixture({ agents: { toolAvailability: {
-		builder: { run_linux: true },
-		planner: { calculator: false },
-		conversation: { calculator: true, webfetch: false, write_file: true },
-		reviewer: { calculator: true, read_file: false, write_file: true },
-		browser: { browser_click: true },
-		"terminal-chat": { run_bash: false },
-		"file-chat": { edit_file: false },
-		"table-chat": { propose_cells: false }
-	} } });
+	const { store, writeAgentSettings, readAgentSettings } = fixture({ agents: {
+		toolDescriptions: { ask_experts: "Use ask_experts for independent reviews." },
+		toolAvailability: {
+			builder: { run_linux: true, ask_experts: true },
+			planner: { calculator: false, ask_experts: false },
+			conversation: { calculator: true, webfetch: false, write_file: true },
+			reviewer: { calculator: true, read_file: false, write_file: true },
+			browser: { browser_click: true },
+			"terminal-chat": { run_bash: false },
+			"file-chat": { edit_file: false },
+			"table-chat": { propose_cells: false }
+		}
+	} });
 	const expected = {
-		builder: { run_bash: true, edit_file: false, propose_cells: false },
-		planner: { calculator: false, read_file: false },
-		chat: { calculator: false, webfetch: false }
+		builder: { run_bash: true, edit_file: false, propose_cells: false, ask_experts: true },
+		planner: { calculator: false, read_file: false, ask_experts: false },
+		chat: { calculator: false, webfetch: false, ask_experts: false }
 	};
 	assert.deepEqual(structuredClone((await readAgentSettings(store)).toolAvailability), expected);
 	await writeAgentSettings({ toolAvailability: { builder: { read_range: false } } }, {}, store);
+	assert.deepEqual((await store.read()).agents.toolDescriptions, { ask_experts: "Use ask_experts for independent reviews." });
 	assert.deepEqual((await store.read()).agents.toolAvailability, {
 		...expected, builder: { ...expected.builder, read_range: false }
 	});
@@ -161,4 +165,21 @@ test("legacy tasks remain readable and can launch with Planner", async () => {
 	await assert.rejects(store.start({ taskId: "browser", profile: "browser", project: "/example/", prompt: "Review" }), /Unknown agent profile/);
 	const run = await store.start({ taskId: "browser", profile: "planner", project: "/example/", prompt: "Review" });
 	assert.equal(run.profile, "planner");
+});
+
+test("ask_experts requires an explicit grant in each supported profile", async () => {
+	const { store, agentEnabledTools, agentProfiles, writeAgentSettings, WorkstationToolRegistry: Registry } = fixture();
+	const profiles = agentProfiles({});
+	const name = "ask_experts";
+	assert.ok(!new Registry().listTools().some(tool => tool.function.name === name));
+	for (const profile of Object.values(profiles)) assert.ok(!agentEnabledTools(profile, {}).has(name));
+	await assert.rejects(writeAgentSettings({ toolAvailability: { chat: { [name]: true } } }, {}, store), /at least two/);
+	await store.update(config => ({ ...config, workers: { default: { models: ["one", "two"].map(model => ({ model, expert: true })) } } }));
+	const saved = await writeAgentSettings({ toolAvailability: { chat: { [name]: true } } }, {}, store);
+	const registry = new Registry({ enabledTools: agentEnabledTools(profiles.chat, saved, "basic") });
+	const tool = registry.listTools().find(tool => tool.function.name === name);
+	assert.deepEqual(Array.from(tool.function.parameters.required), ["prompt"]);
+	assert.match(tool.function.description, /evaluate/i);
+	assert.ok(!agentEnabledTools(profiles.planner, saved).has(name));
+	await assert.rejects(registry.runTool({ function: { name, arguments: '{"prompt":" "}' } }), /nonempty prompt/);
 });

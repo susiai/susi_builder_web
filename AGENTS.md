@@ -14,7 +14,7 @@ Keep each public page's Open Graph URL, title, and description aligned with its 
 
 ## SUSI Builder manual
 
-Write and update the manual in the same change as any change to how SUSI Builder works. Keep one chapter in `vfs-preload/Library/Manual/` for each Builder page. Mirror the main menu and its order with numbered folders and files. Retain the HTML filename stem after the chapter number, for example `07-configuration/01-configuration_models.md` for `docs/configuration_models.html`. Each section folder has an `index.md` with an opening heading for that group. Pages outside the main menu belong under Reference.
+Write and update the manual in the same change as any change to how SUSI Builder works. Keep one chapter in `vfs-preload/Library/Manual/` for each Builder page. Mirror the main menu and its order with numbered folders and files. Retain the HTML filename stem after the chapter number, for example `07-configuration/01-configuration_chat_models.md` for `docs/configuration_chat_models.html`. Each section folder has an `index.md` with an opening heading for that group. Pages outside the main menu belong under Reference.
 
 The Manual browser reads this structure directly. Use a numeric prefix of at least two digits for each chapter and section folder, start each document with a Markdown heading for its visible title, and use relative links between chapters. Add, rename, or remove the chapter and update its links when a page moves. Document the controls users see, practical steps, related search terms, and any technical requirements, limits, or recovery steps.
 
@@ -22,11 +22,11 @@ After changing anything in `vfs-preload/`, run `python3 tools/sync-vfs-preload.p
 
 ## Shared Chat resources
 
-Edit the shared Chat intro in `docs/chat.html`, model settings in `docs/configuration_models.html`, and tool settings in `docs/configuration_tools.html`. After changing a marked HTML fragment or a bundled Chat script or stylesheet in `docs/templates/catalog.js`, run `python3 tools/sync-chat-assets.py` to refresh the bundle used when Builder is opened from disk. Use `--check` to verify the bundle.
+Edit the shared Chat intro in `docs/chat.html`, chat model settings in `docs/configuration_chat_models.html`, and tool settings in `docs/configuration_tools.html`. After changing a marked HTML fragment or a bundled Chat script or stylesheet in `docs/templates/catalog.js`, run `python3 tools/sync-chat-assets.py` to refresh the bundle used when Builder is opened from disk. Use `--check` to verify the bundle.
 
 ## Browser model inference performance
 
-Keep optimizations in the shared backend for all supported models. Chat tries WebGPU, WebGL2, then WASM, using the model selected for each in `configuration_models.html`.
+Keep optimizations in the shared backend for all supported models. Chat tries WebGPU, WebGL2, then WASM, using the model selected for each in `configuration_chat_models.html`.
 
 - **WebGPU and WASM** share the decoder worker in `docs/js/llm-local.js`. Reuse `past_key_values` only when the token prefix and images match exactly. Keep a checkpoint before the assistant prompt and another after the reply, excluding the last sampled token until the decoder has consumed it. The earlier checkpoint still works when a chat template rewrites the assistant turn. Each checkpoint owns its tensors. Background title requests use `cacheConversation: false`.
 - **WebGPU** sizes text prompt batches using the model’s vocabulary size and the adapter’s buffer limits. Use reported capabilities so the same path works on Metal and Vulkan.

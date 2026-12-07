@@ -37,7 +37,7 @@
 				<p><strong>No. This website is the app.</strong> SUSI Builder runs in your browser. You can build and preview apps and run AI models on your own device. You don’t need an account, a cloud service, or a server of your own.</p>
 
 				<h3 id="local-coding">Can the coding agent work without an external AI service?</h3>
-				<p>Yes. Describe a change in the <a href="build_codingagent.html">Coding Agent</a> and the coding agent can read and edit your project files. It runs an AI model directly in your browser using WebGPU and can work offline after the initial model download. To run larger models on your own computer, we recommend the <a href="configuration_models.html#ollama-setup">Ollama desktop app</a>. You can also connect any local inference service with an OpenAI-compatible API and a model that supports tool calls.</p>
+				<p>Yes. Describe a change in the <a href="build_codingagent.html">Coding Agent</a> and the coding agent can read and edit your project files. It runs an AI model directly in your browser using WebGPU and can work offline after the initial model download. To run larger models on your own computer, we recommend the <a href="configuration_chat_models.html#ollama-setup">Ollama desktop app</a>. You can also connect any local inference service with an OpenAI-compatible API and a model that supports tool calls.</p>
 			</section>
 			<section>
 				<h2>Building and sharing apps</h2>
@@ -70,7 +70,7 @@
 				<p>Yes. Download the <a href="https://github.com/susiai/susi_builder_web">source repository</a> as a ZIP, unzip it, and open <code>docs/index.html</code> in your browser. Browser models need an initial download and can run offline afterward. Some optional tools, such as Python, fetch their runtimes on first use.</p>
 
 				<h3>Can I use my own AI model?</h3>
-				<p>Yes. In <a href="configuration_models.html">Models</a>, choose a model to run in the browser with WebGPU, WebGL2, or a WASM fallback, connect to Ollama running on your computer, or enter an OpenAI-compatible API endpoint you already use.</p>
+				<p>Yes. In <a href="configuration_chat_models.html">Chat Models</a>, choose a model to run in the browser with WebGPU, WebGL2, or a WASM fallback, connect to Ollama running on your computer, or enter an OpenAI-compatible API endpoint you already use.</p>
 
 				<h3>What’s the difference between a model, a skill, and a tool?</h3>
 				<p>A language model (LLM) generates the reply. A <a href="library_skillcreator.html">skill</a> gives it written instructions, such as a checklist for reviewing keyboard accessibility. A <a href="configuration_tools.html">tool</a> is a function the model can ask Builder to run, such as searching a file for a matching passage. An <a href="configuration_mcp.html">MCP server</a> can provide more functions through the Model Context Protocol.</p>

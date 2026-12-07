@@ -31,7 +31,7 @@ test("speech tests submit the displayed model and credentials without changing s
 	}
 	await page.routeWebSocket("wss://brain.example/v1/realtime?model=smart", readAloud);
 	await page.routeWebSocket("ws://127.0.0.1:8042/v1/realtime?model=small", readAloud);
-	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/configuration_models.html")).href);
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/configuration_voice_models.html")).href);
 	for (const [prefix, apiPath] of [["speech", "/audio/transcriptions"], ["speech-output", "/realtime"]]) {
 		const field = name => page.locator("#" + prefix + "-" + name);
 		await field("form").getByLabel("Via API").check();

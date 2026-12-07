@@ -19,6 +19,6 @@ Write a procedure under **Skills** in Library Editor, or generate one from a web
 
 ## Where the Library lives
 
-In **Build Tools → File Explorer**, open `/Library/Manual/` to find the Markdown source. Numbered folders and files match the menu order. For example, `07-configuration/01-configuration_models.md` covers Models. The Manual browser and this About page read from the same workspace files, whether Builder is hosted or opened from disk. Skills are stored under `/Library/Skills/` and can be edited in [Library Editor](02-library_editor.md) alongside your notes, manual chapters, and archive documents.
+In **Build Tools → File Explorer**, open `/Library/Manual/` to find the Markdown source. Numbered folders and files match the menu order. For example, `07-configuration/01-configuration_chat_models.md` covers Chat Models. The Manual browser and this About page read from the same workspace files, whether Builder is hosted or opened from disk. Skills are stored under `/Library/Skills/` and can be edited in [Library Editor](02-library_editor.md) alongside your notes, manual chapters, and archive documents.
 
 Editing a chapter makes it your workspace’s copy. When you open an updated Builder, unchanged bundled chapters can receive revisions automatically. See [Builder Manual](04-library_manual.md) for how edits and updates interact.

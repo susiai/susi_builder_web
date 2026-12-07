@@ -1,6 +1,6 @@
 "use strict";
 
-globalThis.llmLocal = (() => {
+globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 	const root = "/Models/Chat/";
 	const contextLimit = 8192;
 
@@ -326,6 +326,7 @@ globalThis.llmLocal = (() => {
 	}
 	let engine;
 	let operation;
+	const concurrentBackends = new Set();
 	let preparation;
 	let activePairKey;
 	let modelChannel;
@@ -368,7 +369,7 @@ globalThis.llmLocal = (() => {
 		const webgl2 = models.find(model => model.id === webgl2Id && model.device === "webgl2");
 		const primary = models.find(model => model.id === primaryId && model.device === "webgpu");
 		const fallback = models.find(model => model.id === fallbackId && model.device === "wasm");
-		if (!primary || !webgl2 || !fallback) throw new Error("Select a WebGPU, WebGL2, and WASM model in Models.");
+		if (!primary || !webgl2 || !fallback) throw new Error("Select a WebGPU, WebGL2, and WASM model in Chat Models.");
 		const candidates = [primary, webgl2, fallback];
 		return { primary, fallback, candidates, key: JSON.stringify(candidates.map(model => [model.id, model.revision])) };
 	}
@@ -430,9 +431,10 @@ globalThis.llmLocal = (() => {
 		try {
 			signal?.throwIfAborted();
 			const pair = requestSelection(model, fallbackModel, device, webgl2Model);
-			usePair(pair);
-			if (!prepare) {
-				if (engine?.ready) return readyState(engine);
+			const occupied = operation && activePairKey !== pair.key;
+			if (!occupied) usePair(pair);
+			if (!prepare || occupied) {
+				if (!occupied && engine?.ready) return readyState(engine);
 				return { ready: false, pending: true,
 					label: pair.fallback ? "Browser model · loads on send" : modelLabel(pair.primary),
 					modelOrder: pair.candidates.map(modelLabel).join(" → ") };
@@ -1104,6 +1106,7 @@ globalThis.llmLocal = (() => {
 	}
 
 	function getModelChannel() {
+		if (temporary) return null;
 		if (modelChannel === undefined) {
 			try {
 				modelChannel = new BroadcastChannel("webstation.chat-model.v1");
@@ -1195,7 +1198,7 @@ globalThis.llmLocal = (() => {
 			transformerModelAssets.loadModules(), transformerModelAssets.read(vfs, manifest)
 		]), signal);
 		signal.throwIfAborted();
-		if (blobs.some(blob => !blob)) throw new Error("Model files are missing. Download the model again in Models.");
+		if (blobs.some(blob => !blob)) throw new Error("Model files are missing. Download the model again in Chat Models.");
 		const files = blobs;
 		const webgl = model.device === "webgl2";
 		const wasm = webgl ? null : files.shift();
@@ -1333,7 +1336,21 @@ globalThis.llmLocal = (() => {
 		return { normalized, requiresVision };
 	}
 
-	async function generate({ model, webgl2Model, fallbackModel, device, messages, tools, thinking, maxTokens, temperature, stopTokens,
+	async function generate(options) {
+		// Concurrent local entries need separate decoders, attention caches and abort controllers.
+		if (operation && !temporary) {
+			const backend = createBrowserBackend(true);
+			concurrentBackends.add(backend);
+			try { return await backend.generate(options); }
+			finally {
+				backend.close();
+				concurrentBackends.delete(backend);
+			}
+		}
+		return generateReply(options);
+	}
+
+	async function generateReply({ model, webgl2Model, fallbackModel, device, messages, tools, thinking, maxTokens, temperature, stopTokens,
 		toolChoice, stream, signal, timeoutMs, onToken, onStatus, onProgress, onRestart, cacheConversation }) {
 		const pair = requestSelection(model, fallbackModel, device, webgl2Model);
 		if (toolChoice && !["auto", "none"].includes(toolChoice)) {
@@ -1360,7 +1377,8 @@ globalThis.llmLocal = (() => {
 		const publishToken = !pair.fallback || onRestart ? onToken : undefined;
 		const attempt = session => withIdleDeadline(request, timeoutMs, async (attemptSignal, touch) => {
 			try {
-				return await exchange(session.worker, payload, { signal: attemptSignal, onActivity: touch, onStatus, onToken: publishToken });
+				return await exchange(session.worker, payload, { signal: attemptSignal, onActivity: touch, onStatus,
+					onToken: publishToken && (text => publishToken(text, session.model.id)) });
 			} catch (error) {
 				if (engine === session && error.code !== "context-limit") release();
 				throw error;
@@ -1382,8 +1400,10 @@ globalThis.llmLocal = (() => {
 					session = await preparePair(pair, { ...options, failedSession: session, failureMessage });
 				}
 			}
-			if (pair.fallback && !onRestart && stream && reply.message.content) onToken?.(reply.message.content);
-			return { ...reply, model: device !== undefined && fallbackModel === undefined ? model : session.model.id };
+			if (pair.fallback && !onRestart && stream && reply.message.content) onToken?.(reply.message.content, session.model.id);
+			// Legacy callers with an explicit device receive their requested ID at the top level.
+			return { ...reply, message: { ...reply.message, model: session.model.id },
+				model: device !== undefined && fallbackModel === undefined ? model : session.model.id };
 		} catch (error) {
 			request.throwIfAborted();
 			throw error;
@@ -1400,7 +1420,9 @@ globalThis.llmLocal = (() => {
 				? preview("status", [options], signal, (name, value) => { if (name === "progress") onProgress?.(value); })
 				: status(options, { signal, prepare }),
 			generate: ({ signal, onToken, onStatus, onProgress, onRestart, ...options }) => {
-				const handlers = { token: onToken, status: onStatus, progress: onProgress, restart: onRestart };
+				let model;
+				const handlers = { model: id => { model = id; }, token: text => onToken?.(text, model),
+					status: onStatus, progress: onProgress, restart: onRestart };
 				return preview("generate", [options, Boolean(onRestart)], signal, (name, value) => handlers[name]?.(value));
 			},
 			close: closePreview,
@@ -1408,25 +1430,36 @@ globalThis.llmLocal = (() => {
 		};
 	}
 
-	window.addEventListener("pagehide", () => {
+	if (temporary) return { generate, close };
+
+	function closeAll() {
+		for (const backend of concurrentBackends) backend.close();
 		close();
+	}
+	window.addEventListener("pagehide", () => {
+		closeAll();
 		modelChannel?.close();
 		modelChannel = undefined;
 	});
-	window.addEventListener("vfs-reset", close);
+	window.addEventListener("vfs-reset", closeAll);
 
 	function previewRequest(method, args, signal, emit) {
 		switch (method) {
 			case "status":
 				return status(args[0], { signal, onProgress: state => emit("progress", state) });
-			case "generate":
+			case "generate": {
+				let lastModel;
 				return generate({
 					...args[0], signal,
-					onToken: text => emit("token", text),
+					onToken(text, model) {
+						if (model !== lastModel) { lastModel = model; emit("model", model); }
+						emit("token", text);
+					},
 					onStatus: text => emit("status", text),
 					onProgress: state => emit("progress", state),
 					onRestart: args[1] ? () => emit("restart") : undefined
 				});
+			}
 			case "retry":
 				return requestPrimaryRetry(args[0], args[1], { webgl2Model: args[2] });
 			case "close":
@@ -1437,5 +1470,5 @@ globalThis.llmLocal = (() => {
 	}
 
 	return { models, modelPaths, defaultConfig, primaryConfigKey, localConfig, modelPair, modelLabel, supportsImages, onModelStatusChange,
-		status, download, generate, close, requestPrimaryRetry, previewRequest };
+		status, download, generate, close: closeAll, closeIdle: () => { if (!operation) close(); }, requestPrimaryRetry, previewRequest };
 })();

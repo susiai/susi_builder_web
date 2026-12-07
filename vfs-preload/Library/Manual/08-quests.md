@@ -23,11 +23,11 @@ For **Ask the Manual**, ask Chat where to see changes Coding Agent makes to an a
 
 For **Remember Why**, use **Create Notebook Entry** in the same Chat conversation where you discussed the decision. Wait for the generated filename, save your entrance edit, then start a separate conversation in Coding Agent. Open the Notebook search result to compare the answer with the file you edited.
 
-If a source is missing, check the file’s checkbox in [Library Editor](06-library/02-library_editor.md). If you ask a model to search, also check the relevant profile in [Tools](07-configuration/03-configuration_tools.md) and choose a model that supports tool calling.
+If a source is missing, check the file’s checkbox in [Library Editor](06-library/02-library_editor.md). If you ask a model to search, also check the relevant profile in [Tools](07-configuration/04-configuration_tools.md) and choose a model that supports tool calling.
 
 ### Total Control
 
-1. Start one of the host programs in [Unkernel Relay](07-configuration/06-configuration_unkernel.md). Leave it running and choose **Activate & Test** in the same Builder workspace. Wait for the HTTP result.
+1. Start one of the host programs in [Unkernel Relay](07-configuration/07-configuration_unkernel.md). Leave it running and choose **Activate & Test** in the same Builder workspace. Wait for the HTTP result.
 2. Exit shells using the old settings and open a fresh [Linux Terminal](05-build-tools/02-build_unkernel-linux-bash.md). Check that the status shows your relay. Run the guide’s APT command, accept the package installation when prompted, and look for the Git version.
 3. Clone [zlib v1.3.1](https://github.com/madler/zlib/tree/v1.3.1) using the guide’s command. Each replay gets its own checkout in your Debian home directory. If you return to an existing checkout, the `git -C` command prints its tag and resumes the quest.
 4. The build command changes to that directory, runs `./configure --static` and `make minigzip`, then shows the executable’s size. Run the final pipeline to compress and decompress a message. Bash prints **Hello from zlib!** when it works.
@@ -46,6 +46,6 @@ On the first step of **One-Room Arcade**, **Move One Card**, and **Data Detectiv
 - **Data Detective** uses a dashboard’s chart and filterable table to answer a data question.
 - **Save Point** downloads and inspects a workspace backup. You can finish without replacing your workspace.
 
-Start with **Hello, Maker Night** if you are new. A first model download can take time, so test the model in [Models](07-configuration/01-configuration_models.md) before demonstrating the AI quests live. If a browser action step stalls, keep the practice tab and [Browser Connector](07-configuration/05-configuration_browser.md) open and look for the approval request.
+Start with **Hello, Maker Night** if you are new. **Say It, Build It** and **Power Up with Ollama** open [Chat Models](07-configuration/01-configuration_chat_models.md). Test your model there before a live demo to allow time for the first download. If a browser action step stalls, keep the practice tab and [Browser Connector](07-configuration/06-configuration_browser.md) open and look for the approval request.
 
 You can **Pause quest**, **Resume quest**, **Restart from step one**, or **Replay quest**. Starting another quest pauses the current one. The journal and completion tally are stored in the browser. Enable JavaScript if you want to track steps and progress.

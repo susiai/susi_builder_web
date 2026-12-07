@@ -13,7 +13,7 @@
 	const manualQuery = "View and saved app preview";
 	const skillSwitch = `input[data-library-file="${skill}"]`;
 	const starterPicker = "#template-starter-picker:not([hidden]), #template-purpose:not([hidden])";
-	const pages = { template: "Create App", configuration_models: "Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
+	const pages = { template: "Create App", configuration_chat_models: "Chat Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
 		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codingagent: "Coding Agent", build_codestudio: "Code Studio", "build_unkernel-linux-bash": "Linux Terminal", configuration_unkernel: "Unkernel Relay", configuration_workspace: "Workspace" };
 
 	function step(page, event, target, text, extra = {}) { return { page, event, target, text, ...extra }; }
@@ -44,15 +44,15 @@
 		]},
 		say: { title: "Say It, Build It", medal: "Wordsmith", steps: [
 			chooseApp,
-			step("configuration_models", "browser-model", "#chat-provider-options", "Choose Browser model and Save settings. The first chat may need time to download the model."),
+			step("configuration_chat_models", "browser-model", "#chat-provider-options", "Choose Browser model and Add to worker. The first chat may need time to download the model."),
 			step("build_codingagent", "headline", "#chat-input", run => 'In Coding Agent, choose Builder and use the workspace default browser model. Ask it to set the main heading in index.html to “' + run.headline + '”. Send the request and wait for the edit.', { profile: "builder", prompt: run => 'Set the main heading (h1) in index.html to “' + run.headline + '”. Add the heading if needed.' }),
 			step("view", "headline-view", "#preview-frame", "Open View to reveal the new headline. If View was already open, reload it.")
 		]},
 		power: { title: "Power Up with Ollama", medal: "Local Legend", steps: [
-			step("configuration_models", "external", "#ollama-setup", "Open the Ollama setup instructions. Install Ollama, download a model with tool support, and allow browser connections. A compatible engine already running on your computer works too.", { confirm: "My local engine is ready" }),
-			step("configuration_models", "connected", "#chat-provider-options", "Choose API endpoint and select your inference engine. Ollama checks localhost on port 11434 by default. Use Check connection or Refresh list if your engine is already selected."),
-			step("configuration_models", "tested", "#model-list", "Select a coding model from Available models, or enter its model ID. Choose Run test. Wait for its reply."),
-			step("configuration_models", "saved", "#save-chat-model", "Choose Save settings to use the tested model in Chat. If you select a different model, test it first.")
+			step("configuration_chat_models", "external", "#ollama-setup", "Open the Ollama setup instructions. Install Ollama, download a model with tool support, and allow browser connections. A compatible engine already running on your computer works too.", { confirm: "My local engine is ready" }),
+			step("configuration_chat_models", "connected", "#chat-provider-options", "Choose API endpoint and select your inference engine. Ollama checks localhost on port 11434 by default. Use Check connection or Refresh list if your engine is already selected."),
+			step("configuration_chat_models", "tested", "#model-list", "Select a coding model from Available models, or enter its model ID. Choose Run test. Wait for its reply."),
+			step("configuration_chat_models", "saved", "#save-chat-model", "Choose Add to worker to use the tested model in Chat. If you select a different model, test it first.")
 		]},
 		operator: { title: "Give the Agent the Controls", medal: "Mission Control", steps: [
 			step("configuration_browser", "practice", "#browser-practice-start", "Choose Open practice tab. Keep Browser Connector open for approvals."),

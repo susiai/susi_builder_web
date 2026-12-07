@@ -48,7 +48,7 @@ async function run(speechOutput) {
 		const file = clip.files[0];
 		if (!speechOutput && !file) throw new Error("Select an audio recording.");
 		const missing = speechOutput ? await tts.missingAssets(vfs, "wasm", true) : await stt.missingAssets(vfs, model, "wasm", true);
-		if (missing.length) throw new Error("Download the selected model in Builder’s Models page first.");
+		if (missing.length) throw new Error("Download the selected model in Builder’s Voice Models page first.");
 		log(`Cross-origin isolated: ${crossOriginIsolated}. Logical cores: ${navigator.hardwareConcurrency}.`);
 		let reference;
 		const [maximum] = transformerModelAssets.wasmThreadCounts("wasm");

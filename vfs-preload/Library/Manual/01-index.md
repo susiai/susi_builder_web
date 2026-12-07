@@ -17,10 +17,10 @@ You can also start from a blank app with **Apps → New App**. For a guided tour
 
 ## Start chatting and choose a model
 
-Open [Chat](02-chat.md) and send a short message. The built-in browser model downloads its files the first time and can run offline afterward. In **Configuration → Models**, you can test the browser model or connect an OpenAI-compatible inference service, including Ollama running on your own computer. See [Models](07-configuration/01-configuration_models.md) for hardware, downloads, speech input, and setup.
+Open [Chat](02-chat.md) and send a short message. The built-in browser model downloads its files the first time and can run offline afterward. In **Configuration → Chat Models**, you can test the browser model or connect an OpenAI-compatible inference service, including Ollama running on your own computer. See [Chat Models](07-configuration/01-configuration_chat_models.md) for hardware, downloads, and inference setup. Use [Voice Models](07-configuration/02-configuration_voice_models.md) for dictation and spoken replies.
 
 ## Where the app and its files live
 
-SUSI Builder uses a virtual file system (VFS) in browser storage. Apps, chats, settings, and other workspace files are shared by Builder pages opened in the same browser profile at the same address. Start in [File Explorer](05-build-tools/04-build_explorer.md) to browse them. A hosted copy, a local development server, and a copy opened from disk can have different workspaces. Use [Workspace](07-configuration/08-configuration_workspace.md) to make a backup before moving between them.
+SUSI Builder uses a virtual file system (VFS) in browser storage. Apps, chats, settings, and other workspace files are shared by Builder pages opened in the same browser profile at the same address. Start in [File Explorer](05-build-tools/04-build_explorer.md) to browse them. A hosted copy, a local development server, and a copy opened from disk can have different workspaces. Use [Workspace](07-configuration/09-configuration_workspace.md) to make a backup before moving between them.
 
 Open `docs/index.html` in a browser to run a checkout from disk. The first model or Debian Linux download still needs a connection, and features such as remote browser tools or API services have their own network requirements. See the [FAQ](09-FAQ.md) for common offline, privacy, and storage questions.

@@ -38,7 +38,8 @@ async function readBuilderModelConfig() {
 	if (typeof llmLocal === "undefined") {
 		// Inspect the saved provider before the normalizing read can migrate a legacy configuration.
 		const saved = await new WorkspaceConfigStore(await window.vfsReady).read();
-		if (saved.chatProvider !== "api" || llmClient.isRetiredEndpoint(saved.apihost)) await loadBuilderBrowserModel();
+		if (!saved.workers || saved.workers[saved.defaultWorker]?.models.some(model => model.chatProvider === "browser") ||
+			saved.chatProvider !== "api" || llmClient.isRetiredEndpoint(saved.apihost)) await loadBuilderBrowserModel();
 	}
 	const config = await readLLMConfig();
 	if (config.chatProvider !== "browser" || typeof llmLocal !== "undefined") return config;
