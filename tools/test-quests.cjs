@@ -24,20 +24,45 @@ function fixture(id, step, page) {
 
 test("Maker Night requires a landing page even after the design and phone checkpoints", async () => {
 	const { journal, run } = fixture("maker", 3, "template");
-	const creation = { attempt: run.attempt, phonePreview: true, project: run.project };
+	const creation = { attempt: run.attempt, phonePreview: false, project: "/Apps/New landing page/" };
+	await journal.signal("created", { ...creation, attempt: "previous", purpose: "landing" });
+	assert.equal(run.step, 3);
 	await journal.signal("created", { ...creation, purpose: "game" });
 	assert.equal(run.step, 3);
 	await journal.signal("created", { ...creation, purpose: "landing" });
 	assert.equal(run.step, 4);
+	assert.equal(run.project, creation.project);
+	await journal.signal("created", { ...creation, purpose: "landing", project: "/Apps/Another app/" });
+	assert.equal(run.step, 4);
+	assert.equal(run.project, creation.project);
+});
+
+test("Maker Night exposes the draft and completed phone checkpoint for a resumed Create App visit", () => {
+	const { journal, run } = fixture("maker", 0, "template");
+	run.appName = "Maker Night";
+	run.design = "harbor";
+	assert.equal(journal.makerTemplate().restore, false);
+	run.step = 2;
+	assert.deepEqual({ ...journal.makerTemplate() }, {
+		appName: "Maker Night", design: "harbor", restore: true, phoneSeen: false
+	});
+	run.step = 3;
+	assert.equal(journal.makerTemplate().phoneSeen, true);
+	run.step = 4;
+	assert.equal(journal.makerTemplate(), undefined);
+	journal.state.active = "card";
+	assert.equal(journal.makerTemplate(), undefined);
 });
 
 test("Ask the Manual advances for the View chapter returned by Chat", async () => {
 	const { journal, run } = fixture("manual", 0, "chat");
-	const search = path => journal.signal("library-result", { tool: "search_manual", project: run.project,
+	const search = (path, attempt = run.attempt) => journal.signal("library-result", { tool: "search_manual", project: run.project, attempt,
 		result: JSON.stringify({ matches: [{ path }] }) });
 	await search("/Library/Manual/07-configuration/08-configuration_workspace.md");
 	assert.equal(run.step, 0);
 	const view = "/Library/Manual/10-reference/02-view.md";
+	await search(view, "previous");
+	assert.equal(run.step, 0);
 	await search(view);
 	assert.equal(run.step, 1);
 	assert.equal(run.file, view);

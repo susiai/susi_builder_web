@@ -41,7 +41,7 @@
 			<section class="quest-track main-track" aria-labelledby="main-title">
 				<header><h2 id="main-title">Main quests</h2><p>Follow the demo route or pick any chapter. Pause and replay at your own pace.</p></header>
 				<ol class="quest-list">
-					<li class="quest-card" data-quest="maker">
+					<li class="quest-card" id="hello-maker-night" data-quest="maker">
 						<span class="quest-emblem" aria-hidden="true">01</span>
 						<div class="quest-copy"><small>Create App · View</small><h3>Hello, Maker Night</h3>
 							<p>Create a landing page, try the phone layout, and open the app you just made.</p>
@@ -50,6 +50,7 @@
 									<li>Name a landing page in Create App and choose a design swatch.</li>
 									<li>Switch the live preview to Phone view, create the app, then open the saved page in View.</li>
 								</ol>
+								<p>Returning from Home resumes your current step and restores your landing page setup. To make a different kind of app, pause the quest first.</p>
 							</details>
 						</div>
 						<div class="quest-card-actions"><span class="quest-state">Available</span><button type="button" data-track="maker" aria-label="Start Hello, Maker Night" disabled>Start quest</button></div>
@@ -71,10 +72,10 @@
 						<span class="quest-emblem" aria-hidden="true">03</span>
 						<div class="quest-copy"><small>Chat · Builder Manual · View</small><h3>Ask the Manual</h3>
 							<p>Where can you see an edit after Coding Agent saves it? Ask Chat, read the source, then open a saved app.</p>
-							<details><summary>Briefing</summary><p>On your first visit, wait for the model to be ready. If the search is missing, check Manual search for Chat in Tools and the View chapter’s checkbox in Library Editor.</p>
+							<details><summary>Briefing</summary><p>Use a model with tool calling in Chat, or choose <b>Search Manual on this device</b> in the quest guide. The local search works when you open Builder from disk and when your model server is off.</p>
 								<ol>
-									<li>Ask Chat to search the Builder Manual for “View and saved app preview”.</li>
-									<li>Expand the result and read the View chapter in Library Editor.</li>
+									<li>Search the Builder Manual for “View and saved app preview”. If the chapter is missing, check that it is enabled in Library Editor.</li>
+									<li>Open the View chapter from the Chat result or the quest guide.</li>
 									<li>In Apps, choose View on a saved app. Reload the preview after a later edit to see the change.</li>
 								</ol>
 							</details>

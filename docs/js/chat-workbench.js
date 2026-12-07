@@ -1634,7 +1634,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					if (turn.state === "error") showModelPreparation();
 					if (pageActive && recheckModel) await loadChatConfig();
 					replySpeech.update(view.speech, turn);
-					if (turn.state === "error") setStatus("Request failed", true);
+					if (turn.state === "error") setStatus(turn.note || "Request failed", true);
 					else if (turn.state === "stopped") setStatus("Stopped");
 					else showReadyStatus();
 					if (pageActive) await refreshProjects();

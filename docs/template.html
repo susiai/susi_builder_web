@@ -6,7 +6,7 @@
 		<meta name="color-scheme" content="dark" />
 		<title>Web App Templates with Live Preview · SUSI Builder</title>
 		<meta name="description" content="Build a downloadable, standalone web app from a template. Preview chatbots, dashboards, portfolios, and games, then customize your app with Coding Agent." />
-		<meta name="keywords" content="web app templates, standalone chatbot, Kanban board, CSV dashboard, BeepBox music sequencer, live preview" />
+		<meta name="keywords" content="web app templates, standalone chatbot, Kanban board, CSV dashboard, BeepBox music sequencer, tower defense game, live preview" />
 		<link rel="canonical" href="https://susi.ai/template.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
@@ -65,10 +65,10 @@
 							<label id="template-starter-label" for="template-purpose">Starter template</label>
 							<select id="template-purpose" name="purpose" aria-describedby="template-purpose-help">
 								<!-- Generated template purposes -->
+								<option value="landing">Landing page</option>
 								<option value="chat" selected>Basic Chat</option>
 								<option value="chat-workbench">Workbench Chat</option>
 								<option value="dashboard">Dashboard</option>
-								<option value="landing">Landing page</option>
 								<option value="portfolio">Portfolio</option>
 								<option value="knowledge">Knowledge base</option>
 								<option value="data">Data workspace</option>
@@ -76,6 +76,7 @@
 								<option value="kanban">Kanban board</option>
 								<option value="notebook">VFS notebook</option>
 								<option value="game">2D game</option>
+								<option value="glitchrail">GLITCHRAY – Tower defense</option>
 								<option value="game-design">Game design lab</option>
 								<!-- Generated template purposes -->
 							</select>
@@ -91,6 +92,14 @@
 								</header>
 								<ul class="template-starter-options" role="list">
 									<!-- Generated template picker -->
+									<li>
+										<button type="button" class="template-starter-option" data-starter="landing" aria-labelledby="starter-name-landing"
+											aria-describedby="starter-example-landing starter-stack-landing">
+											<strong id="starter-name-landing">Landing page</strong>
+											<span id="starter-example-landing">Turn an idea into a page people can visit, with a headline, feature cards, and a sample contact form.</span>
+											<small id="starter-stack-landing">HTML, CSS &amp; vanilla JS · Feature / app cards · Contact / feedback form</small>
+										</button>
+									</li>
 									<li>
 										<button type="button" class="template-starter-option" data-starter="chat" aria-labelledby="starter-name-chat"
 											aria-describedby="starter-example-chat starter-stack-chat">
@@ -113,14 +122,6 @@
 											<strong id="starter-name-dashboard">Dashboard</strong>
 											<span id="starter-example-dashboard">Spot the busiest day on an interactive chart and find your strongest channel in the searchable table.</span>
 											<small id="starter-stack-dashboard">Plotly basic 4.3.0 · Metric cards · Searchable table</small>
-										</button>
-									</li>
-									<li>
-										<button type="button" class="template-starter-option" data-starter="landing" aria-labelledby="starter-name-landing"
-											aria-describedby="starter-example-landing starter-stack-landing">
-											<strong id="starter-name-landing">Landing page</strong>
-											<span id="starter-example-landing">Turn an idea into a page people can visit, with a headline, feature cards, and a sample contact form.</span>
-											<small id="starter-stack-landing">HTML, CSS &amp; vanilla JS · Feature / app cards · Contact / feedback form</small>
 										</button>
 									</li>
 									<li>
@@ -177,6 +178,14 @@
 											<strong id="starter-name-game">2D game</strong>
 											<span id="starter-example-game">Play a tiny treasure hunt right away. Dodge walls, collect crystals, and unlock the exit.</span>
 											<small id="starter-stack-game">HTML, CSS &amp; vanilla JS · Playable tile game</small>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="template-starter-option" data-starter="glitchrail" aria-labelledby="starter-name-glitchrail"
+											aria-describedby="starter-example-glitchrail starter-stack-glitchrail">
+											<strong id="starter-name-glitchrail">GLITCHRAY – Tower defense</strong>
+											<span id="starter-example-glitchrail">Place Pulse inside a bend. Use Arc from sector 4 to chain hits across lanes, then unlock Lance in sector 7 to pick off Jammers at long range.</span>
+											<small id="starter-stack-glitchrail">HTML, CSS &amp; vanilla JS · Neon tower defense</small>
 										</button>
 									</li>
 									<li>

@@ -659,6 +659,20 @@ globalThis.templateCatalog = {
   ],
   "purposes": [
     {
+      "id": "landing",
+      "name": "Landing page",
+      "summary": "Introduce a product, explain its value and invite people in.",
+      "example": "Turn an idea into a page people can visit, with a headline, feature cards, and a sample contact form.",
+      "headline": "Give your next idea a home.",
+      "chart": "none",
+      "libraries": [],
+      "blocks": [
+        "cards",
+        "form"
+      ],
+      "layout": "flow"
+    },
+    {
       "id": "chat",
       "name": "Basic Chat",
       "summary": "Build a chatbot with streaming replies and a separate page for model settings.",
@@ -693,20 +707,6 @@ globalThis.templateCatalog = {
         "table"
       ],
       "layout": "columns"
-    },
-    {
-      "id": "landing",
-      "name": "Landing page",
-      "summary": "Introduce a product, explain its value and invite people in.",
-      "example": "Turn an idea into a page people can visit, with a headline, feature cards, and a sample contact form.",
-      "headline": "Give your next idea a home.",
-      "chart": "none",
-      "libraries": [],
-      "blocks": [
-        "cards",
-        "form"
-      ],
-      "layout": "flow"
     },
     {
       "id": "portfolio",
@@ -804,6 +804,18 @@ globalThis.templateCatalog = {
       "layout": "flow"
     },
     {
+      "id": "glitchrail",
+      "name": "GLITCHRAY – Tower defense",
+      "appName": "GLITCHRAY",
+      "summary": "Defend a data core across ten circuits with maze-like lanes, armored convoys, Jammers, and five towers.",
+      "example": "Place Pulse inside a bend. Use Arc from sector 4 to chain hits across lanes, then unlock Lance in sector 7 to pick off Jammers at long range.",
+      "headline": "Hold the line against the Overclock.",
+      "chart": "none",
+      "libraries": [],
+      "blocks": ["tower-defense"],
+      "layout": "flow"
+    },
+    {
       "id": "game-design",
       "name": "Game design lab",
       "summary": "Paint levels and sprites, playtest the rules and record what to change.",
@@ -894,6 +906,12 @@ globalThis.templateCatalog = {
       "summary": "Movement, wall collisions, collectibles and an exit."
     },
     {
+      "id": "tower-defense",
+      "name": "Neon tower defense",
+      "category": "games",
+      "summary": "Ten sectors, five towers with later unlocks, multiple attack lanes and a final boss."
+    },
+    {
       "id": "level-editor",
       "name": "Tile map editor",
       "category": "games",
@@ -912,6 +930,17 @@ globalThis.templateCatalog = {
       "summary": "Capture the core loop, observations and next experiment in Markdown."
     }
   ],
+  "towerDefenseAssets": {
+    "blocks": ["tower-defense"],
+    "files": [
+      { "source": "docs/js/template-glitchray-audio.js", "path": "js/glitchray-audio.js" },
+      { "source": "docs/js/template-glitchray.js", "path": "js/glitchray.js" },
+      { "source": "docs/templates/glitchray.css", "path": "css/glitchray.css" }
+    ],
+    "scripts": ["js/glitchray-audio.js", "js/glitchray.js"],
+    "styles": ["css/glitchray.css"],
+    "bytes": 46861
+  },
   "sequencerAssets": {
     "blocks": ["music-sequencer"],
     "files": [

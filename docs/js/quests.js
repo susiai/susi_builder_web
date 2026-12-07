@@ -5,10 +5,12 @@
 	const board = document.getElementById("quest-board");
 	const page = location.pathname.split("/").pop().replace(/\.html$/, "") || "index";
 	const params = new URLSearchParams(location.search);
+	const launchMaker = board && params.get("start") === "maker";
 	const $ = selector => document.querySelector(selector);
 	const headline = "Everyone can make something.";
 	const skill = "/Library/Skills/accessibility-review.md";
 	const viewChapter = "/Library/Manual/10-reference/02-view.md";
+	const manualQuery = "View and saved app preview";
 	const skillSwitch = `input[data-library-file="${skill}"]`;
 	const starterPicker = "#template-starter-picker:not([hidden]), #template-purpose:not([hidden])";
 	const pages = { template: "Create App", configuration_models: "Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
@@ -24,11 +26,11 @@
 			step("template", "landing", "#template-name", "Choose Landing page as the starter template, then enter Maker Night or your own app name."),
 			step("template", "design", "#template-designs", "Pick a design for the landing page. Select its swatch to see it in the live preview."),
 			step("template", "phone", "#template-phone", "Choose Phone view in the live preview to see how your design fits a narrow screen."),
-			step("template", "created", "#template-create", "Choose Create App to save your landing page in the workspace.", { purpose: "landing" }), viewApp
+			step("template", "created", "#template-create", "With Landing page selected, choose Create App to save it in the workspace.", { purpose: "landing" }), viewApp
 		]},
 		manual: { title: "Ask the Manual", medal: "Wayfinder", steps: [
-			step("chat", "manual-search", "#chat-input", "Ask Chat where to see a saved change. On your first visit, wait for the model to be ready, then use the quest prompt.", { prompt: () => "Search the Builder Manual for ‘View and saved app preview’. Where can I see the changes Coding Agent makes to my app?" }),
-			step("library_editor", "open-source", "#studio-editor", "Expand Manual search in the reply and open “View and saved app preview”. Find out how to see an edit after it is saved.", { file: viewChapter }),
+			step("chat", "manual-search", "#chat-input", "Ask Chat where to see a saved change, or search the Manual on this device without a model.", { prompt: () => `Search the Builder Manual for ‘${manualQuery}’. Where can I see the changes Coding Agent makes to my app?` }),
+			step("library_editor", "open-source", "#studio-editor", "Open “View and saved app preview” and find out how to see an edit after it is saved. You can open it from the Chat result or this guide.", { file: viewChapter }),
 			step("apps", "manual-view", '#project-list a[data-action="play"]', "In Apps, choose View on a saved app. Its preview opens in a new tab. After a later edit, reload that tab to see the change.")
 		]},
 		remember: { title: "Remember Why", medal: "Memory Keeper", steps: [
@@ -161,8 +163,15 @@
 	</main>
 </body>
 </html>`;
-	let guide, content, announcement, marker, signature, frameRequest, restoredAttempt, projectRequest = 0;
+	let guide, content, announcement, marker, signature, frameRequest, projectRequest = 0;
 	let previewCheckpoint;
+
+	journal.makerTemplate = () => {
+		const state = journal.state, item = currentStep(state);
+		if (state.active !== "maker" || item?.page !== "template") return;
+		const { appName, design } = runOf(state);
+		return { appName, design, restore: item.event !== "landing", phoneSeen: item.event === "created" };
+	};
 
 	function locationFor(item, run) {
 		const target = item.page;
@@ -239,7 +248,9 @@
 			guide?.scrollIntoView({ block: "nearest" });
 			return;
 		}
-		location.href = locationFor(item, runOf(state));
+		const destination = locationFor(item, runOf(state));
+		if (launchMaker) location.replace(destination);
+		else location.href = destination;
 	}
 	function journalLink(text) {
 		const node = link(text, boardUrl);
@@ -269,7 +280,7 @@
 			let matches;
 			try { matches = JSON.parse(data.result).matches; } catch { /* Tool errors can be plain text. */ }
 			if (!Array.isArray(matches) || !matches.some(match => match.path === file)) {
-				return hint("Try the quest prompt again. Check that the source file is enabled in Library Editor.");
+				return hint("Check that the source file is enabled in Library Editor, then try the search again.");
 			}
 			return advance({ file });
 		}
@@ -279,7 +290,10 @@
 			const checkpoint = steps.findIndex(step => step.event === "created");
 			if (checkpoint < run.step) return;
 			const required = steps[checkpoint].purpose;
-			if (required && data.purpose !== required) return hint(textFor(steps[checkpoint], run));
+			if (required && data.purpose !== required) {
+				if (id === "maker") return hint("Choose the Landing page starter to continue Hello, Maker Night.");
+				return hint(textFor(steps[checkpoint], run));
+			}
 			let sample;
 			if (steps[checkpoint].reuse) {
 				sample = await savedSample(await window.vfsReady, data.project, required);
@@ -387,17 +401,26 @@
 		if (status && status.textContent !== message) status.textContent = message;
 	}
 
+	async function searchManualLocally(trigger, run) {
+		trigger.disabled = true;
+		hint("Searching the Builder Manual…");
+		try {
+			const [vfs] = await Promise.all([window.vfsReady,
+				typeof searchLibraryDocuments === "undefined" && loadBuilderScript("library-search.js")]);
+			const result = await searchLibraryDocuments(vfs, "Manual", { query: manualQuery });
+			if (trigger.isConnected) {
+				await journal.signal("library-result", { attempt: run.attempt, tool: "search_manual", result: JSON.stringify(result) });
+			}
+		} catch (error) {
+			if (trigger.isConnected) hint(error.message || "Could not search the Manual. Try again.");
+		} finally {
+			trigger.disabled = false;
+		}
+	}
+
 	function checkPage() {
 		const state = journal.state, item = currentStep(state), run = runOf(state);
 		if (!item || document.visibilityState === "hidden" || !isHere(item, run)) return;
-		const name = page === "template" && $("#template-name");
-		if (name && state.active === "maker" && run.appName && restoredAttempt !== run.attempt) {
-			restoredAttempt = run.attempt;
-			if (name.value === name.defaultValue) {
-				name.value = run.appName;
-				name.dispatchEvent(new Event("change", { bubbles: true }));
-			}
-		}
 		let done = false;
 		switch (item.event) {
 		case "empty-chat": case "empty-agent": {
@@ -408,10 +431,12 @@
 			return;
 		}
 		case "open-source": done = true; break; // isHere verified the open editor path.
-		case "landing":
+		case "landing": {
+			const name = $("#template-name");
 			if ($("#template-purpose")?.value === "landing" && name.value.trim() && name.value !== name.defaultValue)
 				void advance({ appName: name.value.trim() });
 			return;
+		}
 		case "connected": done = !!$("#refresh-models[data-connected]:not([hidden]):enabled"); break;
 		case "phone": done = $("#template-phone")?.getAttribute("aria-pressed") === "true"; break;
 		case "manual-view": done = page === "view"; break;
@@ -590,16 +615,31 @@
 		} catch (error) { journal.problem(error); }
 	}
 	async function offerSavedApp(actions, run) {
-		// An earlier version could save the project and leave its quest at Create App.
+		// The project can be committed before the quest update, for example if the tab closes while saving.
 		if (!run.appName) return;
 		try {
-			const { project } = await pageSettings.read("chat");
-			if (!project) return;
 			const vfs = await window.vfsReady;
-			const manifest = await new ProjectCatalog(vfs).readManifest(project);
-			if (manifest?.name !== run.appName || manifest.purpose !== "landing") return;
-			await vfs.fileSystem.stat(project + "index.html");
-			if (actions.isConnected) actions.append(button("Continue with saved app " + project, () => advance({ project })));
+			const apps = await new ProjectCatalog(vfs).list();
+			if (!actions.isConnected) return;
+			const matches = apps.filter(({ manifest }) => manifest?.name === run.appName && manifest.purpose === "landing");
+			if (!matches.length) return;
+			const picker = element("select");
+			picker.setAttribute("aria-label", "Saved landing page");
+			for (const { path } of matches) picker.add(new Option(path, path));
+			actions.append(picker, button("Continue with saved landing page", async () => {
+				const project = picker.value;
+				try {
+					if ((await vfs.fileSystem.stat(project + "index.html")).isDirectory) throw new Error();
+				} catch { return hint("This landing page is no longer available. Choose Create App to save a new one."); }
+				if (!actions.isConnected) return;
+				await atStep((latest, active, item) => {
+					if (latest.active !== "maker" || active.attempt !== run.attempt || item.event !== "created") return false;
+					active.project = project;
+					move(latest, active);
+					return true;
+				});
+			}));
+			reposition();
 		} catch { /* A deleted or moved project is no longer a continuation option. */ }
 	}
 	async function projectChoice(container, state, run) {
@@ -662,11 +702,13 @@
 	function findTarget(item, run) {
 		if (!item?.target || !isHere(item, run)) return null;
 		if (item.event === "exported") return Array.from(document.querySelectorAll(".app-download")).find(node => node.closest("li")?.querySelector("h2")?.textContent === run.project);
+		if (journal.state.active === "maker" && page === "template" && $("#template-purpose")?.value !== "landing") return $(starterPicker);
 		return $(item.target);
 	}
 	function reposition() {
 		if (!guide || board || guide.hidden) return;
-		const rect = marker?.getBoundingClientRect();
+		const target = page === "index" ? $(".hero-actions") : marker;
+		const rect = target?.getBoundingClientRect();
 		if (page === "chat" || page === "build_codingagent") {
 			const transcript = $(".chat-transcript")?.getBoundingClientRect();
 			if (transcript) {
@@ -767,7 +809,9 @@
 						actions.append(element("p", item.event === "shared" ? "Switch to the practice tab you opened." : "Switch to the Browser Connector tab that opened the checklist."));
 
 					} else {
-						const open = link("Open " + pages[item.page] + " ↗", locationFor(item, run));
+						const label = state.active === "manual" && item.event === "open-source"
+							? "Open the View chapter ↗" : "Open " + pages[item.page] + " ↗";
+						const open = link(label, locationFor(item, run));
 						if (state.active === "worlds" && page === "build_codestudio" && item.page === "build_unkernel-linux-bash") {
 							actions.append(element("p", "Switch back to your terminal tab, or open it here if you closed it."));
 						}
@@ -797,6 +841,10 @@
 						if (prompt.value.trim()) { $("#quest-guide-status").textContent = "Clear your draft first, or send your own request."; return; }
 						prompt.value = item.prompt(run); prompt.dispatchEvent(new Event("input", { bubbles: true })); prompt.focus();
 					}));
+					if (item.event === "manual-search") {
+						const search = button("Search Manual on this device", () => searchManualLocally(search, run));
+						actions.append(search);
+					}
 					if (item.target) actions.append(button("Show control", () => {
 						const target = findTarget(item, run);
 						if (target?.getClientRects().length) target.scrollIntoView({ block: "center", inline: "nearest" });
@@ -855,14 +903,20 @@
 		if (trigger) void start(trigger.dataset.track);
 	});
 	document.addEventListener("click", event => {
-		if (currentStep(journal.state)?.event === "design" && page === "template" && event.target.closest('input[name="design"]')) void advance();
+		const design = page === "template" && event.target.closest('input[name="design"]');
+		if (design && currentStep(journal.state)?.event === "design") void advance({ design: design.value });
 	});
 	document.addEventListener("change", event => {
 		const state = journal.state;
-		if (event.target.id === "template-name" && state.active === "maker" && currentStep(state)?.page === "template") {
-			const value = event.target.value.trim(), run = runOf(state);
-			if (run.step > 0 && value && value !== run.appName) {
-				void atStep((latest, activeRun) => { activeRun.appName = value; return true; });
+		const item = currentStep(state);
+		if (page === "template" && state.active === "maker" && item?.page === "template" && item.event !== "landing") {
+			const control = event.target, run = runOf(state);
+			if (control.id === "template-name") {
+				const value = control.value.trim();
+				if (value && value !== run.appName) void atStep((latest, active) => { active.appName = value; return true; });
+			} else if (control.name === "design") {
+				if (item.event === "design") void advance({ design: control.value });
+				else if (control.value !== run.design) void atStep((latest, active) => { active.design = control.value; return true; });
 			}
 		}
 		syncPage();
@@ -955,4 +1009,5 @@
 		} };
 	};
 	refresh();
+	if (launchMaker) void start("maker");
 })();

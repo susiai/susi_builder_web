@@ -2,6 +2,10 @@
 
 [Quests](https://susi.ai/quests.html) teaches Builder through small tasks in the actual app. Open a quest’s **Briefing** to read the objective, then choose **Start quest**. The field guide follows you to the relevant page. It can show a control, supply an example prompt, or ask you to confirm a step.
 
+On [Home](01-index.md), **Build my first app** starts **Hello, Maker Night** or resumes your unfinished run. Choose **All quests** in the footer to browse the full journal.
+
+If you return at step 4, **Create App** restores the landing page starter and your phone layout. Save the landing page, then choose **View app** to finish. If a previous save finished before the guide advanced, choose your app and select **Continue with saved landing page** in the guide.
+
 ## Main quests and the demo route
 
 | Quest | What you practice |
@@ -15,9 +19,11 @@
 | **Give the Agent the Controls** | Share the practice checklist, send a request from the connected Coding Agent tab, and approve the click in the original Browser Connector tab. |
 | **Total Control** | Activate an internet relay, install Git, and build and run zlib’s minigzip example from GitHub in Debian. |
 
-For **Ask the Manual**, ask where to see changes Coding Agent makes to an app. Expand the Manual search result, open the View chapter, then go to Apps and choose **View** on an app card. The quest finishes when the saved preview loads. Reload that tab after a later edit. For **Remember Why**, use **Create Notebook Entry** in the same Chat conversation where you discussed the decision. Wait for the generated filename, save your entrance edit, then start a separate conversation in Coding Agent. Open the Notebook search result to compare the answer with the file you edited.
+For **Ask the Manual**, ask Chat where to see changes Coding Agent makes to an app, or choose **Search Manual on this device** in the quest guide. The local search reads the bundled workspace manual and works from disk without a model download or a running model server. Open **View and saved app preview** from the result or the guide, then go to Apps and choose **View** on an app card. The quest finishes when the saved preview loads. Reload that tab after a later edit.
 
-If a lookup is missing, check the relevant profile in [Tools](07-configuration/03-configuration_tools.md) and the file’s checkbox in [Library Editor](06-library/02-library_editor.md). A tool-capable model must return the matching source for the search step to count.
+For **Remember Why**, use **Create Notebook Entry** in the same Chat conversation where you discussed the decision. Wait for the generated filename, save your entrance edit, then start a separate conversation in Coding Agent. Open the Notebook search result to compare the answer with the file you edited.
+
+If a source is missing, check the file’s checkbox in [Library Editor](06-library/02-library_editor.md). If you ask a model to search, also check the relevant profile in [Tools](07-configuration/03-configuration_tools.md) and choose a model that supports tool calling.
 
 ### Total Control
 

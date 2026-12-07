@@ -3,7 +3,7 @@
 const templateEngine = (() => {
 	const siteRoot = new URL('../', document.currentScript.src);
 	const { chatModelAssets, chatCoreAssets, chatToolAssets } = templateCatalog;
-	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.notebookAssets, templateCatalog.kanbanAssets, templateCatalog.sequencerAssets];
+	const blockAssets = [templateCatalog.dataAssets, templateCatalog.gameAssets, templateCatalog.towerDefenseAssets, templateCatalog.notebookAssets, templateCatalog.kanbanAssets, templateCatalog.sequencerAssets];
 	const timelineLibrary = templateCatalog.libraries.find(library => library.id === 'chat-workbench');
 	const isChatStarter = id => id === 'chat' || id === 'chat-workbench';
 	const byId = (items, id, label) => {
@@ -238,6 +238,8 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 				'See js/workbench-start.js for the mount call. Set data-app-id on the body and pass container, modelHref or toolsHref to customize the host page.\n\n' : '') +
 			(settings.blocks.includes('music-sequencer') ?
 				'The sequencer and song player use the selected design. In css/app.css, override :root variables such as --color-primary (lead notes), --color-signal (bass and loop), --font-body and --radius.\n' : '') +
+			(settings.blocks.includes('tower-defense') ?
+				'Build towers on the marked sockets and survive each sector’s three to six waves. The wave briefing shows which lanes are under attack. Arc unlocks in sector 4 and chains lightning across packets. Lance unlocks in sector 7 and prioritizes Jammers and Overclock with long-range, armor-piercing shots. The speaker button toggles sound effects, which start off. Edit the sounds in js/glitchray-audio.js. The selected design styles the controls and the circuit. To customize the skin, override :root variables such as --gr-accent, --gr-track, --gr-field or --gr-arc in css/app.css, then reload the app. Edit routes, tower costs and wave packs in js/glitchray.js.\n' : '') +
 			(settings.blocks.includes('kanban-board') ?
 				'Board edits save to kanban.json in Builder. Standalone exports autosave in this browser. Use Import JSON and Export JSON to transfer a board.\n' : '') +
 			(settings.blocks.includes('project-notebook') ?
@@ -288,6 +290,9 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 		const sections = [];
 		const add = (id, title, body) => sections.push({ id, title, html: `<section id="${id}"><h2>${title}</h2>${body}</section>` });
 		const profiles = {
+			glitchrail: { labels: ['Sectors', 'Waves per sector', 'Tower types'], values: ['10', '3–6', '5'],
+				headers: ['Tower', 'Role', 'First sector'], rows: [['Pulse', 'Rapid fire', '1'], ['Cryo', 'Slows packets', '1'],
+					['Nova', 'Area damage', '1'], ['Arc', 'Chain lightning', '4'], ['Lance', 'Long-range armor pierce', '7']] },
 			dashboard: { labels: ['Active users', 'Conversion', 'Response time'], values: ['12,480', '3.8%', '184 ms'],
 				headers: ['Channel', 'Visitors', 'Trend'], rows: [['Direct', '4,820', '+18%'], ['Search', '3,640', '+12%'], ['Community', '2,410', '+24%'], ['Referrals', '1,610', '+9%']] },
 			data: { labels: ['Records', 'Coverage', 'Sources'], values: ['1,204', '98.7%', '6'],
@@ -347,6 +352,10 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 		</details>
 		<div class="with-info chat-status-row"><p id="chat-status" role="status"></p></div>`);
 		const musicStarter = purpose.id === 'beepbox' && hasBlock('music-sequencer');
+		const arcadeHome = purpose.id === 'glitchrail' && settings.blocks.length === 1 && hasBlock('tower-defense') && !libraries.length && settings.layout === 'flow';
+		if (hasBlock('tower-defense')) sections.push({
+			id: 'glitchrail', title: 'GLITCHRAY', html: glitchrayArena(arcadeHome)
+		});
 		if (hasBlock('music-sequencer')) sections.push({
 			id: 'music-sequencer', title: 'BeepBox music sequencer', html: sequencerEditor()
 		});
@@ -503,10 +512,13 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 			...libraries.filter(lib => lib !== timelineLibrary || embeddedWorkbench).flatMap(lib => lib.scripts), ...pagePackages.flatMap(item => item.scripts),
 			...(has('matter') ? ['js/physics.js'] : []), 'js/app.js',
 			...(embeddedWorkbench ? ['js/workbench-start.js'] : [])];
-		return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
+		const opening = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
 			'<meta name="viewport" content="width=device-width, initial-scale=1" />\n' +
 			`<title>${escapeHTML(settings.name)}</title>\n` + styleTags(styles) +
-			'\n</head>\n' + `<body data-layout="${settings.layout}" data-purpose="${settings.purpose}"${settings.appId ? ` data-app-id="${settings.appId}"` : ''}>\n<nav class="project-nav" aria-label="Sections"><strong>${escapeHTML(settings.name)}</strong>` +
+			'\n</head>\n' + `<body data-layout="${settings.layout}" data-purpose="${settings.purpose}"${settings.appId ? ` data-app-id="${settings.appId}"` : ''}>\n`;
+		if (arcadeHome) return opening + '<main class="gr-home">' + sections[0].html + '</main>' +
+			templateFooter('<p id="starter-status" role="status"></p>') + scriptTags(scripts) + '\n</body>\n</html>\n';
+		return opening + `<nav class="project-nav" aria-label="Sections"><strong>${escapeHTML(settings.name)}</strong>` +
 			`<ul>${chatPurpose || (musicStarter && sections.length === 1) ? '' : sections.filter(section => section.id !== 'workbench-panel').slice(0, 3).map(sectionLink).join('')}${chat ? '<li><a href="config.html">Configuration</a></li>' : ''}` +
 			(workbench ? `<li><a href="${embeddedWorkbench ? '#workbench-panel' : 'agent-chat.html'}">Chat Workbench</a></li>` : '') + '</ul></nav>\n' +
 			(musicStarter || chatPurpose || (purpose.id === 'kanban' && hasBlock('kanban-board')) ? `<header class="project-header"><h1>${escapeHTML(settings.name)}</h1></header>\n` :
@@ -521,6 +533,40 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 			'<p id="starter-status" role="status"></p>') + '\n' +
 			scriptTags(scripts) +
 			'\n</body>\n</html>\n';
+	}
+
+	function glitchrayArena(home) {
+		const heading = home ? 'h1' : 'h2';
+		return `<section id="glitchrail" aria-label="GLITCHRAY tower defense">
+<header class="gr-header">
+	<div><p class="gr-genre">Cyberspace tower defense</p><${heading} class="gr-title">GLITCH<span>RAY</span></${heading}></div>
+	<label class="gr-sector">Sector select<select id="gr-sector"></select></label>
+</header>
+<div class="gr-console">
+	<div class="gr-hud"><span>Core <b id="gr-core"></b></span><span>Charge <b id="gr-charge"></b></span><span>Wave <b id="gr-wave"></b></span></div>
+	<p id="gr-briefing" aria-live="polite"></p>
+	<div class="gr-field"><canvas id="gr-field" width="960" height="480" aria-label="Circuit map with labeled lanes and direction arrows leading to the core"></canvas>
+		<div id="gr-pads" role="group" aria-label="Tower sockets"></div></div>
+	<div class="gr-deck">
+		<div class="gr-shop" role="group" aria-label="Choose a tower"></div>
+		<div class="gr-command">
+			<button type="button" id="gr-action">Launch wave 1</button>
+			<button type="button" id="gr-speed" aria-label="Double speed" aria-pressed="false">1×</button>
+			<button type="button" id="gr-audio" aria-label="Game sound" aria-pressed="false" title="Turn game sound on" disabled>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+					<path d="M11 5 6 9H3v6h3l5 4z"/>
+					<path class="gr-sound-on" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+					<path class="gr-sound-off" d="m16 9 5 6m0-6-5 6"/>
+				</svg>
+			</button>
+		</div>
+	</div>
+</div>
+<p id="gr-status" role="status">Choose a tower, then a + socket on the circuit.</p>
+<div class="gr-tools"><details><summary>How to play</summary><p>Choose a tower and click or tap a + socket to build. The ring shows its range. Select a built tower to upgrade it once for its original cost. You can also use Tab and Enter to operate the controls.</p><p>Read the briefing above the circuit before launching. Lane letters match the entry arrows. Use Cryo against fast Rush packets and Nova against armored Shells. Jammers resist Nova blasts and slow nearby towers. A small ring around a tower shows it is firing more slowly.</p><p>Arc unlocks in sector 4. Its lightning jumps to two nearby packets, even across lanes. Lance unlocks in sector 7. It fires slowly but hits at long range, ignores armor, and prioritizes Jammers and Overclock.</p><p>Collect charge from defeated packets. Each leak costs core integrity. Sectors run for three to six waves. Launch when ready, pause to plan, or use Sector select to play any of the ten circuits with that sector’s loadout.</p><p>Use the speaker button beside the speed control to turn sound effects on or off. Each new page load starts muted.</p></details>
+	<button type="button" id="gr-restart">Restart sector</button></div>
+<noscript>Enable JavaScript to play GLITCHRAY.</noscript>
+</section>`;
 	}
 
 	function sequencerEditor() {

@@ -3,6 +3,7 @@
 (async () => {
 	const form = document.getElementById('template-form');
 	const name = document.getElementById('template-name');
+	const defaultAppName = name.defaultValue;
 	const purpose = document.getElementById('template-purpose');
 	const starterPicker = document.getElementById('template-starter-picker');
 	const starterSelection = document.getElementById('template-starter-selection');
@@ -24,6 +25,7 @@
 	const dataSelect = document.getElementById('template-dataset');
 	const dataFile = document.getElementById('template-data-file');
 	const dataStatus = document.getElementById('template-data-status');
+	const journal = globalThis.questJournal;
 	let vfs;
 	let preview, previewEnabled = false;
 	let previewTimer;
@@ -203,6 +205,10 @@
 
 	function recommend() {
 		const selected = templateCatalog.purposes.find(item => item.id === purpose.value);
+		if (name.value === name.defaultValue) {
+			name.defaultValue = selected.appName || defaultAppName;
+			name.value = name.defaultValue;
+		}
 		layout.value = selected.layout;
 		includedChat = chatLibraries.find(id => selected.libraries.includes(id));
 		selectLibraries([...selected.libraries, selected.chart]);
@@ -353,7 +359,10 @@
 		starterPicker.hidden = false;
 		document.getElementById('template-starter-label').htmlFor = starterPicker.id;
 		starterMenu.addEventListener('toggle', event => {
-			if (event.newState === 'open') starterMenu.querySelector('[aria-current="true"]')?.focus();
+			if (event.newState !== 'open') return;
+			const maker = journal?.makerTemplate?.();
+			const firstChoice = maker?.restore === false ? '[data-starter="landing"]' : '[aria-current="true"]';
+			starterMenu.querySelector(firstChoice)?.focus();
 		});
 		starterMenu.addEventListener('click', event => {
 			const choice = event.target.closest('[data-starter]');
@@ -413,6 +422,25 @@
 		frame.style.left = `${left + (available - width * scale) / 2}px`;
 		frame.style.top = `${top}px`;
 	}
+	function restoreMakerDraft() {
+		const draft = journal?.makerTemplate?.();
+		if (!draft?.restore) return;
+		// A resumed tutorial takes its starter and draft from the quest, even
+		// when the last ordinary Create App visit used a different starter.
+		if (purpose.value !== 'landing') {
+			purpose.value = 'landing';
+			recommend();
+		}
+		if (draft.appName) name.value = draft.appName;
+		const design = Array.from(form.querySelectorAll('[name="design"]')).find(input => input.value === draft.design);
+		if (design) design.checked = true;
+		if (draft.phoneSeen) {
+			phoneOverride = true;
+			sizePreview();
+		}
+		showSelection();
+		refreshPreview();
+	}
 	new ResizeObserver(sizePreview).observe(shell);
 	narrow.addEventListener('change', sizePreview);
 	phoneButton.addEventListener('click', () => {
@@ -425,7 +453,14 @@
 		if (creating || !vfs || (readingData && !dataSource.hidden)) return;
 		const selected = options();
 		const phonePreview = phoneButton.getAttribute('aria-pressed') === 'true';
-		const journal = globalThis.questJournal;
+		const maker = journal?.makerTemplate?.();
+		if (maker && (selected.purpose !== 'landing' || (!maker.phoneSeen && !phonePreview))) {
+			status.textContent = selected.purpose !== 'landing'
+				? 'Choose the Landing page starter for Hello, Maker Night. Pause the quest to create a different app.'
+				: 'Try Phone view before saving your Hello, Maker Night landing page.';
+			status.setAttribute('data-error', '');
+			return;
+		}
 		const attempt = journal?.captureAttempt?.();
 		creating = true;
 		for (const control of form.querySelectorAll('input, select, button')) control.disabled = true;
@@ -451,7 +486,7 @@
 			created.hidden = false;
 			status.textContent = '';
 			created.scrollIntoView({ block: 'nearest' });
-			chat.focus({ preventScroll: true });
+			(maker ? play : chat).focus({ preventScroll: true });
 		} catch (error) {
 			status.textContent = error.message || 'Unable to create the app.';
 			status.setAttribute('data-error', '');
@@ -469,7 +504,6 @@
 		}
 	}
 	recommend();
-	previewObserver.observe(shell);
 	try {
 		const settings = await pageSettings.read('templates');
 		const selected = (select, value) => [...select.options].some(option => option.value === value);
@@ -498,6 +532,9 @@
 		}
 		if (preferredDataset === undefined && !readingData && typeof settings.dataset === 'string' &&
 			settings.dataset.startsWith('/')) preferredDataset = settings.dataset;
+		await journal?.ready;
+		restoreMakerDraft();
+		previewObserver.observe(shell);
 		vfs = await window.vfsReady;
 		if (!dataSource.hidden) await listTables();
 		updateCreateStatus();

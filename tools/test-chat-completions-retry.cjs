@@ -20,11 +20,13 @@ const success = () => Response.json({ choices: [{ message: { role: "assistant", 
 
 function endpoint(...responses) {
 	const requests = [];
-	const context = vm.createContext({ setTimeout, clearTimeout, AbortController, DOMException, performance, TextDecoder, URL,
+	const context = vm.createContext({ setTimeout, clearTimeout, AbortController, DOMException, performance, TextDecoder, URL, TypeError,
 		async fetch(url, { body }) {
-			requests.push({ url, payload: JSON.parse(body) });
+			requests.push({ url, payload: body === undefined ? undefined : JSON.parse(body) });
 			assert.ok(responses.length, "unexpected retry");
-			return responses.shift();
+			const response = responses.shift();
+			if (response instanceof Error) throw response;
+			return response;
 		}
 	});
 	vm.runInContext(configSource + "\n" + source, context);
@@ -41,6 +43,16 @@ function configStorage(config) {
 		}
 	};
 }
+
+test("names the unreachable local endpoint and suggests Browser model", async () => {
+	const baseUrl = "http://127.0.0.1:8042";
+	const error = new TypeError("Failed to fetch");
+	const { client, requests } = endpoint(error, error);
+	const explainsConnection = /Could not reach the model endpoint at 127\.0\.0\.1:8042.*Browser model/;
+	await assert.rejects(client.streamChat({ ...options, baseUrl, model: "smart" }), explainsConnection);
+	await assert.rejects(client.listModels({ baseUrl }), explainsConnection);
+	assert.deepEqual(requests.map(({ url }) => url), [baseUrl + "/v1/chat/completions", baseUrl + "/v1/models"]);
+});
 
 test("retries validation on the same Chat Completions endpoint and preserves messages and tools", async () => {
 	for (const error of [rejected(guidance), rejected("Missing required parameter: 'reasoning_effort'."),

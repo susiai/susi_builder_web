@@ -22,6 +22,19 @@ globalThis.llmClient = (() => {
         catch { return false; }
     }
 
+    async function fetchModelEndpoint(baseUrl, path, options) {
+        try { return await fetch(baseUrl + path, options); }
+        catch (error) {
+            if (!(error instanceof TypeError) || options.signal.aborted || !URL.canParse(baseUrl)) throw error;
+            const { host, hostname } = new URL(baseUrl);
+            const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+            const help = local
+                ? 'Check that the server is running on this port and allows requests from this page. You can also choose Browser model in model settings.'
+                : 'Check the endpoint address and confirm it allows requests from this page.';
+            throw new Error(`Could not reach the model endpoint at ${host}. ${help}`, { cause: error });
+        }
+    }
+
     function llmEndpointKey(host, key) {
         if (isRetiredEndpoint(host)) throw new Error('This model endpoint has been retired. Choose a different endpoint.');
         if (key && key !== '_') {
@@ -571,7 +584,7 @@ globalThis.llmClient = (() => {
             try {
                 const headers = buildHeaders(llmEndpointKey(options.baseUrl, options.apiKey ?? this.#readApiKey(options.baseUrl)));
                 for (;;) {
-                    const response = await fetch(options.baseUrl + '/v1/chat/completions', {
+                    const response = await fetchModelEndpoint(options.baseUrl, '/v1/chat/completions', {
                         method: 'POST', headers, body: JSON.stringify(payload), signal: lifetime.signal
                     });
                     if (response.ok) return { response, learnedEffort, ...lifetime };
@@ -745,7 +758,7 @@ globalThis.llmClient = (() => {
             if (!options.baseUrl) throw new Error('Missing baseUrl');
             const lifetime = llmRequestLifetime(options.signal, options.timeoutMs ?? 30000);
             try {
-                const response = await fetch(options.baseUrl + path, { method,
+                const response = await fetchModelEndpoint(options.baseUrl, path, { method,
                     headers: buildHeaders(llmEndpointKey(options.baseUrl, options.apiKey ?? this.#readApiKey(options.baseUrl)), body !== undefined),
                     ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: lifetime.signal });
                 if (!response.ok) {

@@ -17,10 +17,20 @@ uses the same generated files as project creation and does not write a temporary
 - **Spectrum** uses a fixed-width body font, local Silkscreen headings and stepped pixel art in a bright 8-bit palette.
 
 Purposes include Dashboard, Landing page, Portfolio, Knowledge base, Basic Chat, Workbench Chat, Data workspace, Kanban board,
-VFS notebook, 2D game, and Game design lab. Each provides sample content and recommended libraries. Dashboard suggests
+VFS notebook, 2D game, GLITCHRAY tower defense, and Game design lab. Each provides sample content and recommended libraries. Dashboard suggests
 Plotly basic. You can choose uPlot or leave charts out under **Chart library**. Optional blocks include a searchable
 table, metric cards, feature cards, and a demo form.
 Layouts can use one column, an overview grid, or a sidebar.
+
+**GLITCHRAY – Tower defense** starts with one rail and three waves. Later sectors add armored Shells, split breaches, Jammers and three-lane attacks with shortcuts and crossings. Read the wave briefing before placing towers. Pulse can pick off Jammers, Cryo slows fast packets, and Nova blasts pierce Shell armor. Survive six waves in the last sector and stop Overclock before it accelerates to the core. The generated `js/glitchray.js` contains sector routes, tower rules and the timing of each wave. The arena uses Canvas 2D and works in the live preview and the standalone export.
+
+Sectors 7–10 add stair-step routes, switchbacks, crossings and winding outer lanes. Follow the small direction arrows when a route doubles back. Place towers in pockets between parallel runs to cover packets more than once.
+
+Arc unlocks in sector 4. Its lightning can jump to two nearby packets, including packets on a neighboring lane. Lance unlocks in sector 7. Its long-range shots ignore armor and prioritize Jammers and Overclock. **Sector select** gives you the towers available in the sector you open.
+
+The speaker button next to **2×** toggles sound effects. Each page opens muted. The exported `js/glitchray-audio.js` synthesizes distinct tower sounds and wave cues with Web Audio, including when you open the game from disk.
+
+**Design** styles the page, controls, and circuit graphics. In an exported project, add `:root` rules in `css/app.css` to override `--gr-accent`, `--gr-track`, `--gr-field`, or the individual tower colors `--gr-pulse`, `--gr-cryo`, `--gr-nova`, `--gr-arc` and `--gr-lance`. Reload the app to see the palette on the canvas.
 
 ## Chat
 

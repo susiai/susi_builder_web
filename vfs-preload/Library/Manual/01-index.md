@@ -4,7 +4,11 @@ The [SUSI Builder home page](https://susi.ai/) is the starting point for the bro
 
 ## Build and preview a first app
 
-1. Open **Create App**, give the app a name, and choose a purpose such as **Landing page** or **2D game**. Try the live preview, then select **Create App**.
+Choose **Build my first app** on Home to start the **Hello, Maker Night** quest. Choose the **Landing page** template, enter a name, pick a design, and try **Phone view**. Then choose **Create App** and **View app** to open your saved landing page. You can finish this tutorial before downloading a model. If you pause, the same Home link resumes your current step.
+
+To build at your own pace, start with any template.
+
+1. Choose **Start from a template** on Home, give the app a name, and choose a purpose such as **Landing page** or **2D game**. Try the live preview, then select **Create App**.
 2. Open **Apps** and find the new card. Choose **View** to open the saved app in a new tab or **Code Studio** to inspect its files.
 3. Choose **Coding Agent** on the app card, select the **Builder** profile, and ask for one concrete change. Try “Add a checklist with three items and a reset button.” Use **View** to try the changes.
 4. To keep a copy outside Builder, choose **Download as ZIP** on the app card. See [Apps](03-apps.md) for what the ZIP contains and how to publish it.
