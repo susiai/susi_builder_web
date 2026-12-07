@@ -108,9 +108,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			project: activeProject, profile: agentChoice.value };
 		try {
 			const vfs = await window.vfsReady;
-			const saved = await new WorkspaceConfigStore(vfs).read();
-			const prompts = systemPromptSettings.resolve(saved);
-			await notebookEntry.open(vfs, workspace.notebookContext(snapshot, prompts, saved), snapshot.config, timeline ? snapshot.project : undefined);
+			const definition = await AgentDefinitions.load(vfs, "chat-summary");
+			await notebookEntry.open(vfs, workspace.notebookContext(snapshot, definition), snapshot.config, timeline ? snapshot.project : undefined);
 		} catch (error) {
 			setStatus("Could not open Interaction Notebook. " + (error.message || error), true);
 		} finally {

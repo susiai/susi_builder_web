@@ -55,6 +55,7 @@ class ChatSession {
 		const index = this.#turns.indexOf(turn);
 		if (index < 0 || this.running || this.#disposed) return false;
 		this.#turns.splice(index + 1);
+		delete turn.requestPrompt;
 		Object.assign(turn, updates, { messages: [], draft: "", state: "streaming", note: "" });
 		return true;
 	}

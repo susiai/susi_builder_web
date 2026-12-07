@@ -42,10 +42,13 @@ async function runAgent(options) {
 	}
 }
 
-async function runAgentLoop({ client, registry = client, config, messages, tools = registry.listTools(),
+async function runAgentLoop({ client, registry = client, config, messages, readDefinition, guidance, consultationContext, onDefinition, tools = registry.listTools(),
 	refreshTools, maxToolCalls, initialToolCalls = [], allowEmptyReply = false, signal, context, onRound, onToken, onReasoning, onStatus, onProgress, onPanelProgress, onRestart, onMessage, onToolStart, onToolResult }) {
 	validateAgentMaxToolCalls(maxToolCalls);
 	const conversation = [...messages];
+	function checkContext(history) {
+		if (JSON.stringify(history).length > 2 * 1024 * 1024) throw new Error("The conversation exceeds the 2-million-character context limit. Export it and start a focused new chat.");
+	}
 	tools = tools.filter(tool => tool.function.name !== "ask_experts" || llmClient.hasExpertPanel(config));
 	const permitted = new Set(tools.map(tool => tool.function.name));
 	const { options: inference } = client.selectModel(config);
@@ -60,15 +63,21 @@ async function runAgentLoop({ client, registry = client, config, messages, tools
 		// Vision endpoints accept images on user messages. Keep the frame in this request only.
 		const contextMessages = llmClient.withoutDisplayMetadata(frames.length ? [...conversation, { role: "user", content: frames }] : conversation);
 		frames = [];
-		if (JSON.stringify(contextMessages).length > 2 * 1024 * 1024) throw new Error("The conversation exceeds the 2-million-character context limit. Export it and start a focused new chat.");
+		if (!readDefinition || injection.length) checkContext(contextMessages);
 		await onRound?.();
 		const roundTools = toolCalls >= maxToolCalls ? [] : refreshTools
 			? (await refreshTools(tools)).filter(tool => permitted.has(tool.function.name)) : tools;
 		const allowed = new Set(roundTools.map(tool => tool.function.name));
 		signal.throwIfAborted();
 		const injected = injection.length > 0;
+		let dispatched = contextMessages;
 		const { message, finishReason } = injected ? { message: { role: "assistant", content: "", tool_calls: injection } } : await client.streamChat({
-			...inference, tools: roundTools, messages: contextMessages, signal, onToken, onReasoning, onStatus, onProgress, onRestart
+			...inference, tools: roundTools, messages: contextMessages, readDefinition, guidance,
+			onDefinition(selected, history) {
+				checkContext(history);
+				dispatched = history;
+				onDefinition?.(selected);
+			}, signal, onToken, onReasoning, onStatus, onProgress, onRestart
 		});
 		injection = [];
 		signal.throwIfAborted();
@@ -94,8 +103,8 @@ async function runAgentLoop({ client, registry = client, config, messages, tools
 					try {
 						const toolContext = { signal, run: context };
 						if (call.function.name === "ask_experts") {
-							toolContext.consultExperts = prompt => client.consultExperts({ config, signal, onProgress: onPanelProgress,
-								messages: expertPanelMessages(contextMessages, message, results, frames, prompt) });
+							toolContext.consultExperts = prompt => client.consultExperts({ config, guidance: consultationContext, signal, onProgress: onPanelProgress,
+								messages: expertPanelMessages(dispatched, message, results, frames, prompt) });
 						}
 						output = await registry.runTool(call, toolContext);
 					} catch (error) { signal.throwIfAborted(); output = `Tool failed: ${error.message || error}`; }

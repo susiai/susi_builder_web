@@ -1,5 +1,9 @@
 # Repository instructions
 
+## Interface design
+
+Beauty matters in the Builder interface. Align the top and bottom edges of input boxes and adjacent action buttons, with labels above the controls. When space is tight, stack the controls with matching left and right edges. Check alignment at wide and narrow widths.
+
 ## Search indexing
 
 Consider SEO with every change so the application stays easy to discover and welcoming to use. On public pages, answer real user questions with contextual help, worked examples, FAQs, and short tutorials. Put this material in the initial HTML so search engines can index the words people use to describe their tasks. Keep the main workflow concise and use expandable help for longer explanations.

@@ -246,6 +246,10 @@ async function exerciseExpertPanel(t, chatPage) {
 	assert.equal(await button.count(), 0);
 	await add("second");
 	await add("coordinator");
+	await page.evaluate(async () => {
+		const library = await AgentDefinitions.open(new WorkspaceConfigStore(await window.vfsReady));
+		await library.save(await library.read("expert"), { systemPrompt: "Panel review." });
+	});
 	await open("configuration_tools");
 	await page.waitForSelector("#agent-tool-list input:enabled");
 	assert.equal(await panelSwitch.isEnabled(), true);
@@ -266,6 +270,7 @@ async function exerciseExpertPanel(t, chatPage) {
 	assert.deepEqual(experts.map(body => body.model).sort(), ["first", "second"]);
 	for (const expert of experts) {
 		assert.equal(expert.tools, undefined);
+		assert.match(expert.messages[0].content, /^Panel review\./);
 		assert.deepEqual(expert.messages.filter(m => m.role === "user").map(m => m.content), ["Compare these options."]);
 	}
 	assert.equal(rounds.length, 1);

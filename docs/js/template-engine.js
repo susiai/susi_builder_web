@@ -202,6 +202,7 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 </head><body class="beepbox-player"><script src="../js/beepbox-player.js"></script></body></html>`);
 		}
 		if (withChat) {
+			files.set('Agents/', '');
 			files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
 			files.set('tools.html', makeTemplateTools(settings, design, toolSettings, 'index.html'));
 		}
@@ -228,7 +229,7 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 			(withChat ?
 				'Open Configuration to select a browser model with WebGPU, WebGL2, and WASM model choices, or an OpenAI-compatible API endpoint.\n' +
 				'Model settings include a test prompt and Ollama setup help. The endpoint must allow the browser origin via CORS.\n' +
-				'Preview saves chat-settings.json in the app folder. Standalone copies use the shared vfs database for this origin.\n' +
+				'Preview saves chat-settings.json and Agents/chat.json in the app folder. Standalone copies use the shared vfs database for this origin.\n' +
 				'API keys stay in the current browser tab.\n\n' :
 				workbench ? '' : 'The sample data and forms are a starting point; no remote service is configured.\n\n') +
 			(workbench ?
@@ -653,7 +654,7 @@ ${templateFooter()}
 	<link rel="stylesheet" href="css/chat-model-settings.css" />
 	<link rel="stylesheet" href="css/context-help.css" />
 	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, ...(workbenchPage ? timelineLibrary.workspaceScripts : ['js/vfs.js']),
-		'js/chat-model-settings.js', 'js/system-prompt-form.js', 'js/chat.js'])}
+		'js/chat-model-settings.js', 'js/agent-definition-form.js', 'js/chat.js'])}
 </head>
 <body data-purpose="chat" data-app-id="${appId}"${workbenchPage ? ' data-chat-workspace' : ''}>
 	<nav class="project-nav" aria-label="App"><strong>${escapeHTML(name)}</strong><a href="${workbenchPage || 'index.html'}">Back to chat</a></nav>
@@ -665,15 +666,17 @@ ${templateFooter()}
 				${modelSettings}
 			</section>
 			<section aria-labelledby="chat-prompt-title">
-				<h2 id="chat-prompt-title">System Prompt</h2>
-				<form data-system-prompt-form>
-					<label for="systemprompt">Chat system prompt</label>
-					<textarea id="systemprompt" data-system-prompt="chat" rows="4" disabled></textarea>
-					<div class="model-actions">
-						<button type="submit" disabled>Save prompt</button>
-						<button type="button" data-restore-prompts disabled>Restore default</button>
-						<p role="status"></p>
-					</div>
+				<h2 id="chat-prompt-title">Chat agent definition</h2>
+				<form data-agent-form>
+					<fieldset data-agent-editor disabled>
+						<legend>chat</legend>
+						<label>System prompt<textarea name="systemPrompt" rows="4"></textarea></label>
+						<div class="model-actions">
+							<button type="submit" disabled>Save definition</button>
+							<button type="button" data-restore-definition>Restore defaults</button>
+						</div>
+					</fieldset>
+					<p role="status"></p>
 				</form>
 			</section>
 		</main>

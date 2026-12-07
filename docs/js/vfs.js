@@ -56,7 +56,7 @@
   const vfsAppRoot = '/.webstation/apps/';
   const vfsChatTerminalRoot = '/Apps/chat-terminal/';
   const vfsChatTerminalSeed = 'bundled-chat-terminal';
-  const vfsChatTerminalVersion = 4;
+  const vfsChatTerminalVersion = 5;
   const skillDirectory = '/Library/Skills/';
   const skillFolderMigration = 'skills-in-library';
   const editorLibrarySeed = 'library-editor-folders';
@@ -67,11 +67,11 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 99; // Set by tools/sync-vfs-preload.py.
-  const manualRoutesMigration = 'manual-page-names-v9';
+  const bundledManualEdition = 105; // Set by tools/sync-vfs-preload.py.
+  const manualRoutesMigration = 'manual-page-names-v10';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
-    ['07-configuration/02-configuration_systemprompts.md', '07-configuration/03-configuration_systemprompts.md'],
+    ['07-configuration/02-configuration_systemprompts.md', '07-configuration/03-configuration_agents.md'],
     ['07-configuration/03-configuration_tools.md', '07-configuration/04-configuration_tools.md'],
     ['07-configuration/04-configuration_mcp.md', '07-configuration/05-configuration_mcp.md'],
     ['07-configuration/05-configuration_browser.md', '07-configuration/06-configuration_browser.md'],
@@ -103,7 +103,8 @@
     ['06-library/07-', 'library-editor', 'library_editor', '06-library/02-'],
     ['07-configuration/01-', 'configuration_models', 'configuration_chat_models'],
     ['07-configuration/01-', 'models', 'configuration_chat_models'],
-    ['07-configuration/02-', 'system_prompts', 'configuration_systemprompts', '07-configuration/03-'],
+    ['07-configuration/02-', 'system_prompts', 'configuration_agents', '07-configuration/03-'],
+    ['07-configuration/03-', 'configuration_systemprompts', 'configuration_agents'],
     ['07-configuration/03-', 'tools', 'configuration_tools', '07-configuration/04-'],
     ['07-configuration/04-', 'mcp', 'configuration_mcp', '07-configuration/05-'],
     ['07-configuration/05-', 'browser', 'configuration_browser', '07-configuration/06-'],
@@ -664,6 +665,9 @@
     const scriptPath = vfsChatTerminalRoot + 'js/susi_vfs.js';
     const artworkPath = vfsChatTerminalRoot + 'app.png';
     const indexPath = vfsChatTerminalRoot + 'index.html';
+    const runtimePaths = ['index.html', 'js/susi_chat_terminal.js', 'js/susi_chat_executor.js', 'js/susi_llm.js', 'js/susi_vfs.js']
+      .map(name => vfsChatTerminalRoot + name);
+    const definitionScript = vfsChatTerminalRoot + 'js/agent-definitions.js';
     const targetOccupied = async store => {
       const keys = await Promise.all([
         vfsRequest(store.getKey(appsRoot.slice(0, -1))),
@@ -686,7 +690,8 @@
       if (seeded === vfsChatTerminalVersion) return null;
       const install = !seeded && !(await targetOccupied(store));
       const source = install ? undefined : (await vfsRequest(store.get(scriptPath)))?.value;
-      return { install, source, addArtwork: !install && await canAddArtwork(store) };
+      const runtime = !install && source && await Promise.all(runtimePaths.map(async path => (await vfsRequest(store.get(path)))?.value));
+      return { install, source, runtime, addArtwork: !install && await canAddArtwork(store) };
     });
     if (!pending) return;
 
@@ -697,7 +702,14 @@
       const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
       upgrade = hex === 'df78128412772125b6ba38e517369ee0f9d8de67d00f4b2782195e99ebe7df7f';
     }
-    const entries = pending.install || upgrade
+    // Upgrade the sample as a unit only when every dependent runtime file still matches the shipped version.
+    let upgradeRuntime = false;
+    if (pending.runtime && crypto.subtle && pending.runtime.every(source => typeof source === 'string')) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pending.runtime.join('\0')));
+      upgradeRuntime = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('') ===
+        '2223cbcf0f0441c61ee971622960bc93b45f59575b3b055a4a232f9e2b44c356';
+    }
+    const entries = pending.install || upgrade || upgradeRuntime
       ? (await loadVfsPreload()).filter(entry => entry.path.startsWith(vfsChatTerminalRoot))
       : [];
     if (pending.install && !entries.some(entry => entry.path === indexPath)) return;
@@ -725,6 +737,17 @@
           const mtime = Math.max(Date.now(), (current.mtime ?? 0) + 1);
           await vfsRequest(store.put({ ...current, value, mtime }));
         };
+        if (upgradeRuntime && await vfsRequest(store.getKey(definitionScript)) === undefined &&
+            await vfsRequest(store.getKey(vfsDirectoryRange(definitionScript + '/'))) === undefined) {
+          const latest = await Promise.all(runtimePaths.map(path => vfsRequest(store.get(path))));
+          if (latest.every((record, i) => record?.value === pending.runtime[i])) {
+            const bundle = new Map(entries.map(({ path, value }) => [path, value]));
+            if ([...runtimePaths, definitionScript].every(path => typeof bundle.get(path) === 'string')) {
+              for (const path of runtimePaths) await updateScript(path, () => bundle.get(path));
+              await vfsRequest(store.add({ id: definitionScript, value: bundle.get(definitionScript) }));
+            }
+          }
+        }
         if (script) await updateScript(scriptPath, value => value === pending.source ? script.value : value);
         for (const name of ['susi_chat_terminal.js', 'susi_chat_executor.js']) {
           await updateScript(vfsChatTerminalRoot + 'js/' + name, value =>

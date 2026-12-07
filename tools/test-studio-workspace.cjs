@@ -54,3 +54,22 @@ test("editors preserve independent drafts, filter restored paths and keep sessio
 	assert.equal((await readStudioState(store, code)).tabs[0].draft, "code draft");
 	assert.equal(JSON.parse(source).theme, "new");
 });
+
+test("File chat quotes selections in the coding agent's user message and preserves literal placeholders", () => {
+	const env = vm.createContext({});
+	for (const name of ["agent-definitions", "studio-file-chat"]) {
+		vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs/js", name + ".js"), "utf8"), env);
+	}
+	env.data = { useCase: "Edit a file", systemPrompt: "Review <file>",
+		selectedTextInstructions: "Passage in <file>:\n<marked>" };
+	const definition = vm.runInContext('new AgentDefinition("coding", data)', env);
+	const file = "/Apps/$&/<marked>.md";
+	const selection = { text: "```\n<file> $&", start: { row: 1, column: 0 }, end: { row: 2, column: 9 } };
+	const messages = env.StudioFileChat.messages(definition, file, selection, "Fix it");
+	assert.equal(messages[0].content, "Review " + file);
+	assert.equal(messages[1].role, "user");
+	assert.match(messages[1].content, /^Fix it\n\nSelected range: line 2/);
+	assert.ok(messages[1].content.includes("Passage in " + file));
+	assert.ok(messages[1].content.includes("````\n" + selection.text + "\n````"));
+	assert.equal(env.StudioFileChat.messages(definition, file, null, "Fix it")[1].content, "Fix it");
+});

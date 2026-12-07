@@ -101,8 +101,8 @@ test("Basic and Workbench Chat share one copy of the renderer and session in an 
 		for (const guide of ["browser-provider-guide", "api-provider-guide"]) {
 			assert.ok(modelForm.includes(`interestfor="${guide}"`) && modelForm.includes(`id="${guide}"`));
 		}
-		assert.match(html, /<form data-system-prompt-form>[\s\S]*?data-system-prompt="chat"/);
-		assert.ok(local.has("js/system-prompt-settings.js") && local.has("js/system-prompt-form.js"));
+		assert.match(html, /<form data-agent-form>[\s\S]*?name="systemPrompt"/);
+		assert.ok(local.has("js/agent-definitions.js") && local.has("js/agent-definition-form.js"));
 	}
 });
 

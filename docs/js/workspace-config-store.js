@@ -12,6 +12,15 @@ globalThis.WorkspaceConfigStore = class WorkspaceConfigStore {
         this.#path = path;
     }
 
+    sibling(relativePath) {
+        const directory = this.#path.slice(0, this.#path.lastIndexOf("/") + 1);
+        return new WorkspaceConfigStore(this.#storage, directory + relativePath);
+    }
+
+    remove() {
+        return this.#storage.rm(this.#path);
+    }
+
     static parse(source, path = WorkspaceConfigStore.defaultPath) {
         if (source === undefined) return {};
         const config = JSON.parse(source);
@@ -21,13 +30,22 @@ globalThis.WorkspaceConfigStore = class WorkspaceConfigStore {
         return config;
     }
 
-    async read() {
-        let source;
-        try { source = await this.#storage.getasync(this.#path); }
+    async #source() {
+        try { return await this.#storage.getasync(this.#path); }
         catch (error) {
             if (error !== "Key not found" && error?.code !== "ENOENT") throw error;
         }
-        return WorkspaceConfigStore.parse(source, this.#path);
+    }
+
+    async read() {
+        return WorkspaceConfigStore.parse(await this.#source(), this.#path);
+    }
+
+    async readOrCreate(seed) {
+        const source = await this.#source();
+        if (source !== undefined) return WorkspaceConfigStore.parse(source, this.#path);
+        const saved = await this.updateFromSource(current => current === undefined ? seed() : undefined);
+        return WorkspaceConfigStore.parse(saved, this.#path);
     }
 
     // Each invocation receives the latest document. Return an object to save, or undefined to keep its text.

@@ -66,6 +66,7 @@ html:has(#chat-page) {
 	--chat-width: 50rem;
 	--chat-gutter: clamp(0.85rem, 3vw, 1.7rem);
 	--chat-bar-height: 2.75rem;
+	--chat-header-padding-block: 0.35rem;
 	position: relative;
 	display: grid;
 	grid-template-columns: clamp(12rem, 22vw, 19.5rem) minmax(0, 1fr);
@@ -102,6 +103,7 @@ html:has(#chat-page) {
 
 #chat-projects > header:has(.chat-timeline-actions) {
 	flex-wrap: wrap;
+	padding-block: var(--chat-header-padding-block);
 }
 
 .chat-timeline-actions {
@@ -309,7 +311,7 @@ html:has(#chat-page) {
 	align-items: center;
 	gap: 0.5rem;
 	min-height: var(--chat-bar-height);
-	padding: 0.35rem 0.65rem;
+	padding: var(--chat-header-padding-block) 0.65rem;
 	border-bottom: 1px solid var(--color-line);
 	background: var(--color-background-box);
 }
@@ -394,7 +396,10 @@ html:has(#chat-page) {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.4rem;
-	min-height: 2.75rem;
+	min-height: var(--info-target-size, 2rem);
+	padding: 0.2rem 0.55rem;
+	font-size: 0.8rem;
+	line-height: 1.3;
 	white-space: nowrap;
 }
 
@@ -1158,6 +1163,17 @@ html:has(#chat-page) {
 
 	#chat-prompt-shortcut {
 		display: none;
+	}
+}
+
+@container chat-layout (width > 42rem) {
+	#chat:has(.chat-timeline-actions) {
+		/* Keep Timeline, its help control and Import JSON on one line. */
+		grid-template-columns: clamp(15.5rem, 22vw, 19.5rem) minmax(0, 1fr);
+	}
+
+	#chat-projects > header:has(.chat-timeline-actions) {
+		min-height: var(--chat-header-height, var(--chat-bar-height));
 	}
 }
 

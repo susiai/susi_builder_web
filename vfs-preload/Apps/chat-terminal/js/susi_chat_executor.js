@@ -18,7 +18,7 @@ function createChatExecutor(deps) {
         getCompanion,
         setCompanion,
         getSystemPrompt,
-        setSystemPrompt,
+        saveDefinition,
         getMaxTokens,
         setMaxTokens,
         getSelectedFile,
@@ -617,18 +617,17 @@ function createChatExecutor(deps) {
         usage: 'mem [clear]',
         execute: (args) => {
             if (args[1] === 'clear') {
-                configStore.reset().then((config) => {
+                configStore.reset().then(async (config) => {
                     const apihost = config.apihost || defaultConfig.apihost;
                     const model = config.model || defaultConfig.model;
                     const apikey = config.apikey || defaultConfig.apikey;
                     const companion = config.companion || defaultConfig.companion;
-                    const systemPrompt = config.systemprompt || defaultConfig.systemprompt;
+                    await saveDefinition(defaultConfig.agentDefinitions.chat);
                     setApihost(apihost);
                     setModel(model);
                     setApikey(apikey);
                     setCompanion(companion);
-                    setSystemPrompt(systemPrompt);
-                    chatHistory.reset(systemPrompt);
+                    chatHistory.reset(getSystemPrompt());
                     log('Memory cleared');
                 });
                 return;
@@ -665,14 +664,12 @@ function createChatExecutor(deps) {
         name: 'systemprompt',
         summary: 'Get or set the system prompt.',
         usage: 'systemprompt [text]',
-        execute: (args) => {
+        execute: async (args) => {
             if (!args[1]) {
                 log('System prompt: ' + getSystemPrompt());
             } else {
                 const systemPrompt = args[1];
-                setSystemPrompt(systemPrompt);
-                configStore.set('systemprompt', systemPrompt);
-                chatHistory.setSystemPrompt(systemPrompt);
+                await saveDefinition({ systemPrompt });
                 log('System prompt set to: ' + systemPrompt);
             }
         }
@@ -817,9 +814,6 @@ function createChatExecutor(deps) {
                 if (!messages) {
                     log('Error: Invalid chat history format');
                     return;
-                }
-                if (messages.length > 0 && messages[0].role === 'system' && typeof messages[0].content === 'string') {
-                    setSystemPrompt(messages[0].content);
                 }
                 chatHistory.setMessages(messages);
                 renderChatHistory(messages);

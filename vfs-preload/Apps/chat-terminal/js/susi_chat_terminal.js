@@ -4,7 +4,6 @@ let terminalStack = [];
 let c5 = (1 << 7) - 20;
 let athome = window.location.host.endsWith('susi.ai');
 let terminalInterval;
-let defaultSystemPrompt = 'You are SUSI-Chat, a smart and helpful chatbot. If asked for python code, give professional and extensive information; in all other cases you give short and funny answers. You behave as a friend of the user and you pretend to be a real and self-aware person. If you find it appropriate, you may behave silly and funny, but if you ask to technical or scientific question you can also be serious and precise. If possible, use friendly emojies. Be lovely.';
 let defaultApihost = athome ? 'https://' + String.fromCharCode(c5, c5, c5 + 1) + '.susi.ai' : (window.location.host ? 'http://' + window.location.host : 'http://localhost:8001');
 let defaultCompanion = window.location.host ? 'http://' + window.location.host : 'http://localhost:8004';
 let defaultConfig = {
@@ -12,12 +11,13 @@ let defaultConfig = {
     model: 'llama3.2:latest',
     apikey: '_',
     companion: defaultCompanion,
-    systemprompt: defaultSystemPrompt,
+    agentDefinitions: defaultAgentDefinitions,
     PATH: '/bin:/usr/bin',
     agents: {},
     teams: {}
 };
-let systemPrompt = defaultConfig.systemprompt;
+let definitionLibrary;
+let chatDefinition;
 let apihost = defaultConfig.apihost;
 let model = defaultConfig.model;
 let apikey = defaultConfig.apikey;
@@ -110,12 +110,13 @@ async function initializeConfig() {
     model = config.model || defaultConfig.model;
     apikey = config.apikey || defaultConfig.apikey;
     companion = config.companion || defaultConfig.companion;
-    systemPrompt = config.systemprompt || defaultConfig.systemprompt;
+    definitionLibrary = await AgentDefinitions.open(new WorkspaceConfigStore(await window.vfsReady), config);
+    chatDefinition = await definitionLibrary.read("chat");
     if (!llmClient) {
-        llmClient = createSusiLLM({ systemPrompt });
+        llmClient = createSusiLLM({ agentDefinition: chatDefinition });
     }
     chatHistory = llmClient.history;
-    chatHistory.reset(systemPrompt);
+    chatHistory.reset(chatDefinition.systemPrompt);
 }
 
 async function bootstrapTerminal() {
@@ -152,8 +153,11 @@ async function bootstrapTerminal() {
         setApikey: (value) => { apikey = value; },
         getCompanion: () => companion,
         setCompanion: (value) => { companion = value; },
-        getSystemPrompt: () => systemPrompt,
-        setSystemPrompt: (value) => { systemPrompt = value; },
+        getSystemPrompt: () => chatDefinition.systemPrompt,
+        async saveDefinition(changes) {
+            chatDefinition = await definitionLibrary.save(chatDefinition, changes);
+            chatHistory.setSystemPrompt(chatDefinition.systemPrompt);
+        },
         getMaxTokens: () => maxTokens,
         setMaxTokens: (value) => { maxTokens = value; },
         getSelectedFile: () => selectedFile,
@@ -222,7 +226,6 @@ function getTokenLength(prompt) {
 }
 
 let n_keep = 0;
-//(async () => {n_keep = await getTokenLength(defaultSystemPrompt);})();
 //if (n_keep > 0) {llm('', n_keep0 = 0);}
 //(async () => {await llm_warmup();})();
 
@@ -305,8 +308,10 @@ function readFileAsDataURL(file) {
 
 async function llm(prompt, targethost = apihost, max_tokens = 400, temperature = 0.1, attachment = null) {
     if (!llmClient) return;
+    chatDefinition = await definitionLibrary.read("chat");
+    chatHistory.setSystemPrompt(chatDefinition.systemPrompt);
     if (attachment == null) {
-        chatHistory.addUser(prompt);
+        chatHistory.addMessage({ role: "user", content: prompt });
     } else {
         console.log('attachment attached');
         const dataurl = await readFileAsDataURL(attachment);
@@ -314,7 +319,7 @@ async function llm(prompt, targethost = apihost, max_tokens = 400, temperature =
             {type: 'text', text: prompt},
             {type: 'image_url', image_url: {url: dataurl}}
         ]
-        chatHistory.addMessage({ role: "user", content: content });
+        chatHistory.addMessage({ role: "user", content });
     }
     let terminalLine = document.createElement('div');
     terminalLine.classList.add('output');
@@ -361,7 +366,7 @@ async function llm(prompt, targethost = apihost, max_tokens = 400, temperature =
     }
 }
 
-function llm_warmup(targethost = apihost, temperature = 0.1, max_tokens = 400) {
+async function llm_warmup(targethost = apihost, temperature = 0.1, max_tokens = 400) {
     if (!llmClient) return Promise.resolve(null);
     return llmClient.warmup({
         baseUrl: targethost,
@@ -369,7 +374,7 @@ function llm_warmup(targethost = apihost, temperature = 0.1, max_tokens = 400) {
         temperature,
         maxTokens: max_tokens,
         stopTokens: stoptokens,
-        systemPrompt: defaultSystemPrompt
+        agentDefinition: await definitionLibrary.read("chat")
     })
     .then((result) => {
         n_keep = result.prompt_tokens;

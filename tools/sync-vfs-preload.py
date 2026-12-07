@@ -59,10 +59,41 @@ def workspace_entries():
             yield [name, base64.b64encode(path.read_bytes()).decode("ascii")]
 
 
+def sync_files(generated, check):
+    stale = []
+    for name, contents in generated.items():
+        path = ROOT / name
+        if path.exists() and path.read_text(encoding="utf-8") == contents:
+            continue
+        if check:
+            stale.append(name)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(contents, encoding="utf-8")
+    return stale
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Check the package without writing it.")
     args = parser.parse_args()
+
+    definitions = json.loads((SOURCE / "config.json").read_text(encoding="utf-8"))["agentDefinitions"]
+    seeds = {}
+    for name, definition in definitions.items():
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
+            raise ValueError(f"Invalid agent definition name: {name}")
+        prompts = {key: value for key, value in definition.items() if key != "system"}
+        seeds[f"vfs-preload/Agents/{name}.json"] = json.dumps(prompts, ensure_ascii=False, indent=2) + "\n"
+    # Isolated chat apps and older workspaces also need the seeds when opened from disk.
+    defaults = "// Generated from vfs-preload/config.json.\nconst defaultAgentDefinitions = "
+    system_definitions = {name: data for name, data in definitions.items() if data.get("system") is True}
+    seeds["docs/js/agent-defaults.js"] = defaults + json.dumps(system_definitions, ensure_ascii=False, indent=2) + ";\n"
+    terminal = defaults + json.dumps({"chat": definitions["chat"]}, ensure_ascii=False, indent=2) + ";\n"
+    for script in ("workspace-config-store.js", "agent-definitions.js"):
+        terminal += (ROOT / "docs/js" / script).read_text(encoding="utf-8")
+    seeds["vfs-preload/Apps/chat-terminal/js/agent-definitions.js"] = terminal
+    stale = sync_files(seeds, args.check)
 
     entries = sorted(workspace_entries(), key=lambda entry: entry[0])
     editions = manual_editions(entries)
@@ -78,15 +109,7 @@ def main():
         "docs/vfs-preload.json": json.dumps([entry[0] for entry in entries], ensure_ascii=False, indent=2) + "\n",
         "docs/vfs-preload.js": SCRIPT_HEADER + json.dumps(entries, ensure_ascii=False, indent=2) + ");\n",
     }
-    stale = []
-    for name, contents in generated.items():
-        path = ROOT / name
-        if path.exists() and path.read_text(encoding="utf-8") == contents:
-            continue
-        if args.check:
-            stale.append(name)
-        else:
-            path.write_text(contents, encoding="utf-8")
+    stale += sync_files(generated, args.check)
     if stale:
         parser.error(f"Run python3 tools/sync-vfs-preload.py to refresh {', '.join(stale)}")
 

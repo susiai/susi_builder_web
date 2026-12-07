@@ -92,6 +92,7 @@ globalThis.ConversationStore = (() => {
 
 	function validate(turns) {
 		if (!Array.isArray(turns) || turns.some(turn => typeof turn?.prompt !== "string" || !Array.isArray(turn.messages) ||
+			turn.requestPrompt !== undefined && typeof turn.requestPrompt !== "string" ||
 			!turn.messages.every(validMessage) || turn.draft !== undefined && typeof turn.draft !== "string" ||
 			turn.note !== undefined && typeof turn.note !== "string" ||
 			turn.fileReview !== undefined && !validFileReview(turn.fileReview) ||

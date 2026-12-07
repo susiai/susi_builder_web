@@ -72,6 +72,22 @@ function createIndexedVfs(db) {
         };
       });
     },
+    update(key, transform) {
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(['keyValueStore'], 'readwrite');
+        const store = transaction.objectStore('keyValueStore');
+        const request = store.get(key);
+        let value;
+        request.onsuccess = () => {
+          try {
+            value = transform(request.result?.value);
+            if (value !== request.result?.value) store.put({ id: key, value });
+          } catch (error) { reject(error); transaction.abort(); }
+        };
+        transaction.oncomplete = () => resolve(value);
+        transaction.onabort = () => reject(transaction.error);
+      });
+    },
     getasync: function (key) {
       return new Promise((resolve, reject) => {
         const transaction = db.transaction(['keyValueStore'], 'readonly');
@@ -402,6 +418,11 @@ function createMemoryVfs(files = new Map(), persist) {
     put(key, value) {
       const copy = structuredClone(value);
       return update(current => current.set(key, copy)) ?? Promise.resolve();
+    },
+    async update(key, transform) {
+      let value;
+      await update(current => { value = transform(current.get(key)); current.set(key, value); });
+      return value;
     },
     getasync: get,
     get,

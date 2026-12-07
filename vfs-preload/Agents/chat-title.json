@@ -1,0 +1,4 @@
+{
+  "useCase": "Name timeline conversations and notebook entries.",
+  "systemPrompt": "Describe the topic of the supplied question and answer in at most five words. Use the language of the question. Return only the title on one line."
+}

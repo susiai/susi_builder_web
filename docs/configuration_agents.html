@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Agent Definitions for Chat and Code Studio · SUSI Builder</title>
+		<meta name="description" content="Edit the agent definitions that guide Chat replies, expert assessments, conversation titles, notebook summaries, and Code Studio file edits in SUSI Builder." />
+		<meta name="keywords" content="agent definitions, Expert Panel, system prompts, Code Studio selected text" />
+		<link rel="canonical" href="https://susi.ai/configuration_agents.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/configuration_agents.html" />
+		<meta property="og:title" content="Agent Definitions for Chat and Code Studio · SUSI Builder" />
+		<meta property="og:description" content="Edit the agent definitions that guide Chat replies, expert assessments, conversation titles, notebook summaries, and Code Studio file edits in SUSI Builder." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/chat-model-settings.css" />
+		<style>
+			#agent-library { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--panel-padding); }
+			#agent-library > form { display: grid; min-width: 0; margin: 0; }
+			#agent-library fieldset { min-width: 0; margin: 0; }
+			#agent-library legend { padding-inline: .4rem; font-weight: 700; }
+			#agent-library + details { margin-top: 1rem; }
+			[data-agent-list] { container-type: inline-size; }
+			[data-agent-list] h2 { font-size: 1rem; margin: .75rem 0 .4rem; }
+			[data-agent-list] .settings-card label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; margin: 0; cursor: pointer; }
+			[data-agent-list] .settings-card button { display: grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: .35rem; }
+			[data-user-agents]:not(:empty) + p { display: none; }
+			[data-agent-list] input[type="radio"] { width: 1rem; height: 1rem; margin: 0; }
+			[data-new-agent] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: .3rem .6rem; margin: 1rem 0 0; }
+			[data-new-agent] label { grid-column: 1 / -1; margin: 0; }
+			[data-new-agent] input { min-width: 0; margin: 0; }
+			@container (max-width: 17rem) { [data-new-agent] { grid-template-columns: 1fr; } }
+			[data-agent-editor] label { display: block; margin-block: 1rem; }
+			[data-agent-editor] label[hidden] { display: none; }
+			[data-agent-editor] textarea { display: block; width: 100%; margin-top: .35rem; box-sizing: border-box; }
+			[data-agent-editor] [role="status"]:empty { margin: 0; }
+			[data-error] { color: var(--color-accent-detail); }
+			@media (max-width: 42rem) { #agent-library { grid-template-columns: 1fr; } }
+		</style>
+		<script defer src="js/navigation-frame.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/agent-defaults.js"></script>
+		<script defer src="js/agent-definitions.js"></script>
+		<script defer src="js/agent-definition-form.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#agent-definitions"></iframe>
+		<header>
+			<h1>Agent Definitions</h1>
+			<p>An agent runs a model on an inference engine with a definition that guides its replies.</p>
+		</header>
+		<div id="layout">
+			<main>
+				<div id="agent-library">
+					<fieldset class="settings-panel" data-agent-list disabled>
+						<legend>Definition library</legend>
+						<h2 id="system-definitions">System definitions</h2>
+						<ol class="settings-list" aria-labelledby="system-definitions" data-system-agents></ol>
+						<h2 id="user-definitions">User definitions</h2>
+						<ol class="settings-list" aria-labelledby="user-definitions" data-user-agents></ol>
+						<p>No user definitions yet.</p>
+						<template data-delete-agent>
+							<button type="button"><img src="icons/action-edit-delete.svg" width="16" height="16" alt="" /></button>
+						</template>
+						<form data-new-agent>
+							<label for="definition-name">Definition name</label>
+							<input id="definition-name" name="name" required pattern="[A-Za-z0-9_\-]+" title="Use letters, numbers, underscores, or hyphens." />
+							<button type="submit">Add definition</button>
+						</form>
+					</fieldset>
+					<form>
+						<fieldset class="settings-panel" data-agent-editor disabled>
+							<legend>Agent Definition</legend>
+							<label>Use case<textarea name="useCase" rows="2"></textarea></label>
+							<label>System prompt<textarea name="systemPrompt" rows="6"></textarea></label>
+							<label hidden>Selected text instructions<textarea name="selectedTextInstructions" rows="5"></textarea></label>
+							<button type="submit" disabled>Save definition</button>
+							<button type="button" data-restore-definition>Restore defaults</button>
+							<p role="status"></p>
+						</fieldset>
+					</form>
+				</div>
+				<details>
+					<summary>How do I customize an agent?</summary>
+					<p>Choose <b>chat</b> to guide replies, <b>chat-title</b> to name a conversation or notebook entry, or <b>chat-summary</b> to shape the essay in the <a href="library_notebook.html">Interaction Notebook</a>. For a decision log, try “Describe each decision, its rationale, and the remaining questions.” Save the definition and create a notebook entry.</p>
+					<p>Choose <b>expert</b> to guide worker models marked Expert in <a href="configuration_chat_models.html">Chat Models</a>. A single marked model uses this definition for its Chat replies. Mark at least two to use <b>Expert Panel</b> in Chat or Coding Agent. Each available expert assesses the question and conversation independently.</p>
+					<p>In <a href="build_codestudio.html">Code Studio</a>, <b>coding</b> inserts the open path at <code>&lt;file&gt;</code> in its system prompt. Selecting a passage adds its line range and a fenced quote at <code>&lt;marked&gt;</code> in the user message.</p>
+					<p>To create your own definition, enter a name such as <code>research-expert</code> and choose <b>Add definition</b>. Edit its use case and system prompt, then choose <b>Save definition</b>. The library also lists definition files you place in the workspace’s <code>/Agents/</code> folder. To delete a user definition, choose the trash button beside its name and confirm. System definitions are protected from deletion.</p>
+				</details>
+			</main>
+		</div>
+		<script>
+			document.addEventListener("DOMContentLoaded", async () => {
+				const form = document.getElementById("agent-library");
+				try {
+					const vfs = await window.vfsReady;
+					const library = await AgentDefinitions.open(new WorkspaceConfigStore(vfs));
+					await mountAgentDefinitionForm(form, library, await vfs.ls("/Agents/"));
+				} catch (error) {
+					form.querySelector('[role="status"]').textContent = error.message || String(error);
+				}
+			});
+		</script>
+	</body>
+</html>

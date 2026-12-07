@@ -159,16 +159,16 @@ globalThis.TableChat = class TableChat {
 		book.editCells(this.changes.map(({row,column,value}) => ({row,column,value})));
 	}
 
-	async ask({client,config,documentName,instruction,systemPrompt,history = [],profile = resolveAgentProfile(),toolSettings,signal,onStatus}) {
+	async ask({client,config,documentName,instruction,readDefinition,history = [],profile = resolveAgentProfile(),toolSettings,signal,onStatus}) {
 		const registry = new ToolRegistry();
 		const enabledTools = agentEnabledTools(profile, toolSettings, "table");
-		for (const definition of WorkstationToolRegistry.tableTools()) {
-			const { name, parameters } = definition.function;
+		for (const tool of WorkstationToolRegistry.tableTools()) {
+			const { name, parameters } = tool.function;
 			if (!enabledTools.has(name)) continue;
 			if (name === "propose_cells" && this.#sheet.format === "csv") {
 				parameters.properties.edits.items.properties.kind.enum = ["text"];
 			}
-			registry.register(definition, name === "read_range" ? args => this.read(args) : args => this.propose(args));
+			registry.register(tool, name === "read_range" ? args => this.read(args) : args => this.propose(args));
 		}
 		const sheet = this.#sheet;
 		const context = {mode:sheet.format === "csv" ? "CSV" : "Workbook",document:documentName,sheet:sheet.name,rows:sheet.rows.length,columns:sheet.columns.length,
@@ -182,9 +182,8 @@ globalThis.TableChat = class TableChat {
 			(enabledTools.has("propose_cells") ? "For a requested edit use propose_cells. " : "Cell proposals are disabled for this reply. ") +
 			"The user reviews changes and applies them. Keep CSV text exact, including leading zeros and '='. Use English function names in Workbook formulas. Use the formula type only for intended formulas.";
 		const reply = await runAgent({client,config,registry,maxToolCalls:toolSettings.maxToolCalls,signal,onStatus,allowEmptyReply:true,
-			tools:registry.listTools(toolSettings.toolDescriptions),messages:[
-			{role:"system",content:[systemPrompt,prompt].filter(Boolean).join("\n\n")}, ...history,
-			{role:"user",content:"Current table context (JSON)\n"+JSON.stringify(context)+"\n\nRequest\n"+instruction}
+			readDefinition, guidance:prompt, tools:registry.listTools(toolSettings.toolDescriptions),messages:[
+			...history, {role:"user",content:"Current table context (JSON)\n"+JSON.stringify(context)+"\n\nRequest\n"+instruction}
 		]});
 		this.assertCurrent(this.#book);
 		return reply.content?.trim() || "";

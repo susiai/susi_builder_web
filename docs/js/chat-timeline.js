@@ -4,14 +4,9 @@
 // The VFS adapter adds the timeline title to the first stored message.
 const chatTimelineMessages = {
 	encode(turns, { includeImages = true } = {}) {
-		const messages = turns[0]?.systemMessage ? [turns[0].systemMessage] : [];
-		for (const turn of turns) {
-			const images = includeImages ? (turn.attachments || []).filter(file => file.imageUrl) : [];
-			const content = images.length ? [{ type: "text", text: turn.prompt },
-				...images.map(file => ({ type: "image_url", image_url: { url: file.imageUrl } }))] : turn.prompt;
-			messages.push({ role: "user", content }, ...turn.messages);
-			if (turn.draft) messages.push(ConversationStore.draftMessage(turn));
-		}
+		const system = turns[0]?.systemMessage;
+		const messages = chatTurnMessages(turns, includeImages);
+		if (system) messages.unshift(system);
 		return messages;
 	},
 
@@ -37,6 +32,10 @@ const chatTimelineMessages = {
 					}
 				}
 				turn = { prompt, attachments, messages: [], state: "stopped", draft: "", note: "" };
+				if (typeof message.originalPrompt === "string") {
+					turn.requestPrompt = prompt;
+					turn.prompt = message.originalPrompt;
+				}
 				if (!turns.length && systemMessage) turn.systemMessage = systemMessage;
 				turns.push(turn);
 			} else if (turn && ["assistant", "tool", "function"].includes(message?.role)) {
@@ -184,8 +183,8 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 		const answer = turn.messages.at(-1)?.content;
 		if (!answer?.trim()) return;
 		const request = (async () => {
-			const { chatTitle } = systemPromptSettings.resolve(await new WorkspaceConfigStore(vfs).read());
-			return requestChatTitle(inferenceClient, llmClient.requestOptions(config), chatTitle, question, answer);
+			const definition = await AgentDefinitions.load(vfs, "chat-title");
+			return requestChatTitle(inferenceClient, llmClient.requestOptions(config), definition, question, answer);
 		})();
 		if (config.chatProvider === "browser" && !config.workers) browserTitle = request;
 		let title;
@@ -232,10 +231,6 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 
 	const services = createChatServices(() => vfs, { modelPreferences: "chatTimelineModels", followDefaultChanges: true, readApiKey, libraryLinks });
 	return Object.assign(services, {
-		notebookContext({ turns, config }, prompts) {
-			return [...chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) }),
-				{ role: "user", content: prompts.chatSummary }];
-		},
 		store, create: () => createChatFile("[]"), generateTitle, rename, remove, matchHistory,
 		importJSON,
 		exportJSON: (turns, key) => JSON.stringify(addTitle(chatTimelineMessages.encode(turns), titles.get(key)), null, 2),
@@ -284,7 +279,6 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 			}
 			await Promise.all([prepare(), typeof runAgent === "undefined" && loadBuilderScript("agent-runtime.js")]);
 			const saved = await new WorkspaceConfigStore(vfs).read();
-			const prompts = systemPromptSettings.resolve(saved);
 			const profile = agentProfiles(saved).chat;
 			const settings = agentSettings(saved);
 			const toolFree = llmClient.requiresToolFreeChat(config);
@@ -299,11 +293,14 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 			}
 			const registry = await WorkstationToolRegistry.forProfile({ profile, enabledTools, attachments, libraryVfs: vfs,
 				libraryPage: services.libraryPage }, toolFree ? undefined : saved, signal);
-			turns[0].systemMessage ??= { role: "system", content: [prompts.chat, profile.instructions].filter(Boolean).join("\n\n") };
 			await seedChatAttachments(attachments, enabledTools, registry, signal, onMessage);
 			const messages = WorkstationToolRegistry.normalizeMessages(
-				chatTimelineMessages.encode(turns, { includeImages: services.supportsImages(config) }));
-			await runAgent({ client: inferenceClient, config, registry,
+				chatTurnMessages(turns, services.supportsImages(config), turn));
+			await runAgent({ client: inferenceClient, config, registry, guidance: profile.instructions,
+				readDefinition: name => AgentDefinitions.load(vfs, name, saved),
+				onDefinition(selected) {
+					turns[0].systemMessage = selected.systemMessage(profile.instructions);
+				},
 				messages: toolFree && !expertPanel ? llmClient.withoutFunctionCalls(messages) : messages,
 				tools: registry.listTools(settings.toolDescriptions), initialToolCalls,
 				maxToolCalls: settings.maxToolCalls, signal, onRound, onToken, onReasoning, onRestart, onMessage, onToolStart, onStatus, onProgress, onPanelProgress: context.onPanelProgress });

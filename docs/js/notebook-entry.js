@@ -106,8 +106,8 @@ const notebookEntry = (() => {
 			status.textContent = "Entry saved. Generating its filename…";
 			let notice = "";
 			try {
-				const { chatTitle } = await readBuilderSystemPrompts();
-				const title = await requestChatTitle(client, options, chatTitle, messages.at(-1).content, value, signal);
+				const definition = await readBuilderAgentDefinition("chat-title");
+				const title = await requestChatTitle(client, options, definition, messages.at(-1).content, value, signal);
 				const stem = filenameStem(title);
 				if (!stem) throw new Error("The model returned an empty filename.");
 				if (name !== stem + ".md") name = await withAvailableName(stem, path => vfs.mv(root + name, path, { overwrite: false }));

@@ -147,8 +147,8 @@ globalThis.llmClient = (() => {
 
     function withoutDisplayMetadata(messages) {
         return messages.map(message => {
-            if (!Object.hasOwn(message, 'reasoningText') && !Object.hasOwn(message, 'model')) return message;
-            const { reasoningText, model, ...input } = message;
+            if (!Object.hasOwn(message, 'reasoningText') && !Object.hasOwn(message, 'model') && !Object.hasOwn(message, 'originalPrompt')) return message;
+            const { reasoningText, model, originalPrompt, ...input } = message;
             return input;
         });
     }
@@ -358,6 +358,7 @@ globalThis.llmClient = (() => {
             const worker = config.workers[config.defaultWorker];
             if (!Array.isArray(worker?.models)) throw new Error('Invalid default worker configuration.');
             config[workerRoute] = { name: config.defaultWorker,
+                readDefinition: name => new AgentDefinitions(store, saved).read(name),
                 apiReasoningByModel: config.apiReasoningByModel, [saveReasoning]: config[saveReasoning],
                 scope: [globalThis.document?.body?.dataset?.appId || '', path || '/config.json'],
                 reload: async () => resolveConfig(normalizeWorkspaceLLMConfig(await store.read()))[workerRoute],
@@ -471,6 +472,7 @@ globalThis.llmClient = (() => {
             } else {
                 // A form test or explicit conversation selection reserves that exact model.
                 const model = workerModel({ ...target, chatLocalPrimaryDesktop: undefined, chatLocalPrimaryMobile: undefined });
+                model.expert = worker.models.find(entry => modelKey(entry) === modelKey(model))?.expert === true;
                 settings[workerRoute] = { ...worker, apiReasoningByModel: config.apiReasoningByModel, reload: undefined, models: [model] };
             }
         }
@@ -636,13 +638,13 @@ globalThis.llmClient = (() => {
         #normalizeMessages;
         #systemPrompt;
 
-        constructor({ browserBackend, readApiKey = () => "", systemPrompt = "",
+        constructor({ browserBackend, readApiKey = () => "", agentDefinition, systemPrompt = "",
             getMessages = () => [], normalizeMessages = messages => messages } = {}) {
             this.#browserBackend = browserBackend;
             this.#readApiKey = readApiKey;
             this.#getMessages = getMessages;
             this.#normalizeMessages = normalizeMessages;
-            this.#systemPrompt = systemPrompt;
+            this.#systemPrompt = agentDefinition?.systemPrompt ?? systemPrompt;
         }
 
         supportsImages(options) {
@@ -882,6 +884,15 @@ globalThis.llmClient = (() => {
             }
         }
 
+        async #preparePrompt(options, model) {
+            if (!options.readDefinition) return options;
+            const definition = await options.readDefinition(model?.expert === true ? 'expert' : 'chat');
+            options.signal?.throwIfAborted();
+            const messages = definition.messages(options.messages, options.guidance);
+            options.onDefinition?.(definition, messages);
+            return { ...options, messages };
+        }
+
         async #generateChat(options, stream) {
             const worker = options[workerRoute];
             if (worker || options.reservation) {
@@ -894,7 +905,8 @@ globalThis.llmClient = (() => {
                         [saveReasoning]: lease.worker[saveReasoning] });
                     const same = selected.model === options.model && selected.baseUrl === options.baseUrl &&
                         selected.provider === options.provider;
-                    const request = { ...options, provider: undefined, baseUrl: undefined, apiReasoning: undefined,
+                    const prepared = await this.#preparePrompt(options, target);
+                    const request = { ...prepared, provider: undefined, baseUrl: undefined, apiReasoning: undefined,
                         ...selected,
                         apiKey: selected.baseUrl === options.baseUrl ? options.apiKey : undefined };
                     if (same && options.apiReasoning?.effort === selected.apiReasoning?.effort) {
@@ -909,7 +921,7 @@ globalThis.llmClient = (() => {
                     return await this.#executeChat(request, stream);
                 } finally { lease.release(); }
             }
-            return this.#executeChat(options, stream);
+            return this.#executeChat(await this.#preparePrompt(options), stream);
         }
 
         async #executeChat(options, stream) {
@@ -949,7 +961,7 @@ globalThis.llmClient = (() => {
 
         completeChat(options = {}) { return this.#generateChat(options, false); }
 
-        async consultExperts({ config, messages, signal, onProgress }) {
+        async consultExperts({ config, messages, guidance, signal, onProgress }) {
             signal.throwIfAborted();
             let worker = config[workerRoute];
             if (worker?.reload) worker = await worker.reload();
@@ -966,10 +978,10 @@ globalThis.llmClient = (() => {
                 onProgress([...progress]);
             }
             onProgress?.([...progress]);
-            const instruction = 'Answer the final user question directly as an independent expert. Use the conversation as context. You have no tools.';
-            const history = [...messages];
-            if (history[0]?.role === 'system') history[0] = { ...history[0], content: history[0].content + '\n\n' + instruction };
-            else history.unshift({ role: 'system', content: instruction });
+            const definition = await worker.readDefinition('expert');
+            signal.throwIfAborted();
+            const history = definition.messages(messages.filter(message => message.role !== 'system'),
+                [guidance, 'Answer the final question directly. You have no tools during this consultation.'].filter(Boolean).join('\n\n'));
             let textHistory;
             const replies = await Promise.all(experts.map(async (entry, index) => {
                 let reservation;
@@ -998,8 +1010,8 @@ globalThis.llmClient = (() => {
         }
 
         async warmup(options = {}) {
-            const systemPrompt = typeof options.systemPrompt === 'string' ? options.systemPrompt : this.#systemPrompt;
-            const messages = [{ role: 'system', content: systemPrompt }];
+            const messages = [options.agentDefinition?.systemMessage() ?? { role: 'system',
+                content: typeof options.systemPrompt === 'string' ? options.systemPrompt : this.#systemPrompt }];
             const { message, usage } = await this.completeChat({
                 ...options,
                 messages

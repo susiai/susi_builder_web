@@ -1,0 +1,4 @@
+{
+  "useCase": "Turn a conversation into an Interaction Notebook entry.",
+  "systemPrompt": "Turn the full supplied conversation into a standalone Markdown essay. Identify the main topics and most useful insights, then organize them around the subject. Provide the context a reader needs and avoid referring back to the chat. Give it a descriptive title and use headings where they help. Explain the background, reasoning, and conclusions. Preserve meaningful details such as examples, evidence, numbers, technical steps, tradeoffs, and open questions. Distinguish confirmed facts from assumptions and tentative conclusions. Omit greetings and repetition. Use the language of the conversation and return only the essay."
+}

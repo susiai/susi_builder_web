@@ -14,7 +14,7 @@ A tool may also need a ready runtime, a selected project, an active connector, o
 
 ## Consult a research team with ask_experts
 
-In **Chat Models**, mark at least two worker entries as **Expert** to unlock the tool switches. With fewer than two, hover over a disabled switch for the setup requirement. In **Tools**, enable `ask_experts` for Chat, Planner, or Builder and choose **Save settings**. Each profile starts with this tool off. To consult the team for one message in Chat or Coding Agent regardless of that preference, choose **Expert Panel** beside **Send**. The experts answer without tools before the normal worker model receives the question and their answers.
+In **Chat Models**, mark at least two worker entries as **Expert** to unlock the tool switches. With fewer than two, hover over a disabled switch for the setup requirement. In **Tools**, enable `ask_experts` for Chat, Planner, or Builder and choose **Save settings**. Each profile starts with this tool off. To consult the team for one message in Chat or Coding Agent regardless of that preference, choose **Expert Panel** beside **Send**. Each consulted model uses the [expert agent definition](03-configuration_agents.md) to evaluate the question and conversation. The experts answer without tools before the normal worker model receives the question and their answers.
 
 For example, ask “Consult the experts about the two storage designs we discussed. Which trade-offs matter most?” The tool takes one argument, `prompt`. Each idle expert receives the conversation context and that prompt as its next user message. This includes earlier tool results and attachments present in the context. For API experts, this information goes to their configured endpoints.
 

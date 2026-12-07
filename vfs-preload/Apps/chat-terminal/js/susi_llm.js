@@ -1,10 +1,10 @@
 // createSusiLLM is a single-file client for chat history + HTTP calls.
 // Usage:
-//   const llm = createSusiLLM({ systemPrompt });
+//   const llm = createSusiLLM({ agentDefinition });
 //   llm.history.addUser("Hello");
 //   await llm.streamChat({ baseUrl, apiKey, model, stopTokens, onToken: (t) => console.log(t) });
 function createSusiLLM(options = {}) {
-    const defaultSystemPrompt = options.systemPrompt || '';
+    const defaultSystemPrompt = options.agentDefinition?.systemPrompt ?? options.systemPrompt ?? '';
 
     // In-memory chat history. Intended to be the only state store for prompts.
     class SusiChatHistory {
@@ -223,7 +223,7 @@ function createSusiLLM(options = {}) {
 
     // Lightweight model warmup; returns answer + token usage.
     const warmup = async (options = {}) => {
-        const systemPrompt = typeof options.systemPrompt === 'string' ? options.systemPrompt : defaultSystemPrompt;
+        const systemPrompt = options.agentDefinition?.systemPrompt ?? options.systemPrompt ?? defaultSystemPrompt;
         const messages = [{ role: 'system', content: systemPrompt }];
         const data = await completeChat({
             ...options,

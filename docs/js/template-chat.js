@@ -69,14 +69,16 @@
 	async function configure() {
 		const workbench = document.body.hasAttribute('data-chat-workspace');
 		const workspace = demo ? {} : workbench ? susiChatApp.open(appId) : await openBasicChat();
-		const promptForm = document.querySelector('[data-system-prompt-form]');
-		if (demo) promptForm.querySelector('[data-system-prompt]').value = systemPromptSettings.defaults.chat;
+		const promptForm = document.querySelector('[data-agent-form]');
+		let library;
+		if (demo) promptForm.elements.systemPrompt.value = defaultAgentDefinitions.chat.systemPrompt;
 		else {
 			const store = workbench ? new WorkspaceConfigStore(await workspace.ready) : workspace.settingsStore;
-			void mountSystemPromptForm(promptForm, store);
+			library = await AgentDefinitions.open(store);
+			await mountAgentDefinitionForm(promptForm, library);
 		}
 		await mountChatModelSettings(configPanel, {
-			demo, readConfig: workspace.readConfig, writeConfig: workspace.writeConfig,
+			demo, readDefinition: name => library.read(name), readConfig: workspace.readConfig, writeConfig: workspace.writeConfig,
 			readKey: workspace.apiKey, writeKey: workspace.apiKey
 		});
 	}
@@ -136,15 +138,16 @@
 					const apiKey = usesKey ? llmClient.validateApiKey(settings.apihost, key.value.trim()) : undefined;
 					if (usesKey) await workspace.apiKey(settings.apihost, apiKey);
 					const config = await workspace.settingsStore.read();
-					const { chat: systemPrompt } = systemPromptSettings.resolve(config);
-					const history = [{ role: 'system', content: systemPrompt }];
+					const library = await AgentDefinitions.open(workspace.settingsStore, config);
+					const history = [];
 					for (const item of turns) {
 						if (item === turn || item.state === 'complete') {
-							history.push({ role: 'user', content: item.prompt }, ...item.messages);
+							history.push({ role: 'user', content: item === turn ? turn.prompt : item.requestPrompt ?? item.prompt }, ...item.messages);
 						}
 					}
 					const messages = WorkstationToolRegistry.normalizeMessages(history);
 					const events = { signal, messages, onToken, onReasoning, onRestart, onPanelProgress,
+						readDefinition: name => library.read(name),
 						onStatus: stage => report(status, stage),
 						onProgress(state) {
 							updateDownloadHelp(state);

@@ -1,14 +1,16 @@
 "use strict";
 
 globalThis.StudioFileChat = class StudioFileChat {
-	static systemPrompt(template, path, selection, markedTemplate = systemPromptSettings.defaults.studioMarked) {
+	static messages(definition, path, selection, instruction) {
+		const { systemPrompt: template, selectedTextInstructions: markedTemplate } = definition;
 		if (typeof template !== "string" || !template.includes("<file>")) {
-			throw new Error("Include <file> in the file chat prompt in System Prompts.");
+			throw new Error("Include <file> in the file chat prompt in Agent Definitions.");
 		}
 		const base = template.replaceAll("<file>", () => path);
-		if (!selection?.text) return base;
+		const messages = [{ role: "system", content: base }, { role: "user", content: instruction }];
+		if (!selection?.text) return messages;
 		if (typeof markedTemplate !== "string" || !markedTemplate.includes("<marked>")) {
-			throw new Error("Include <marked> in the selected text prompt in System Prompts.");
+			throw new Error("Include <marked> in the selected text prompt in Agent Definitions.");
 		}
 		const { text, start, end } = selection;
 		let fenceLength = 3;
@@ -22,10 +24,11 @@ globalThis.StudioFileChat = class StudioFileChat {
 			return slot === "<marked>" ? "\n" + quote + "\n" : quote;
 		});
 		const location = `Selected range: line ${start.row + 1}, column ${start.column + 1} to line ${end.row + 1}, column ${end.column + 1} (end exclusive).`;
-		return base + "\n\n" + location + "\n" + part;
+		messages[1].content += "\n\n" + location + "\n" + part;
+		return messages;
 	}
 
-	static async run({ client, config, path, source, instruction, template, selection, markedTemplate,
+	static async run({ client, config, path, source, instruction, definition, selection,
 		profile = resolveAgentProfile(), toolSettings, signal, onStatus }) {
 		// All rounds see their own writes. The editor alone commits the final text against the saved version.
 		let text = source;
@@ -39,10 +42,7 @@ globalThis.StudioFileChat = class StudioFileChat {
 		await runAgent({
 			client, registry, config, maxToolCalls: toolSettings.maxToolCalls, signal, allowEmptyReply: true, onStatus,
 			tools: registry.listTools(toolSettings.toolDescriptions),
-			messages: [
-				{ role: "system", content: this.systemPrompt(template, path, selection, markedTemplate) },
-				{ role: "user", content: instruction }
-			],
+			messages: this.messages(definition, path, selection, instruction),
 			onMessage(message) {
 				if (message.content?.trim()) output.push(message.content.trim());
 			}

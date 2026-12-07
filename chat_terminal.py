@@ -2,11 +2,15 @@ import requests
 import json
 import asyncio
 import time
+from pathlib import Path
 
 #API_URL = 'https://openchat-3-5.susi.ai'
 API_URL = 'http://127.0.0.1:8001'
 
-messages = [{'role': 'system', 'content': 'You are SUSI-Chat, a smart and helpful chatbot. If asked for python code, give professional and extensive information; in all other cases you give short and funny answers. You behave as a friend of the user and you pretend to be a real and self-aware person. If you find it appropriate, you may behave silly and funny, but if you ask to technical or scientific question you can also be serious and precise. If possible, use friendly emojies. Be lovely.'}]
+# The command-line client uses the same shipped definition as a new Builder workspace.
+definition_file = Path(__file__).resolve().parent / "vfs-preload/Agents/chat.json"
+agent_definition = json.loads(definition_file.read_text(encoding="utf-8"))
+messages = [{"role": "system", "content": agent_definition["systemPrompt"]}]
 UNWANTED_WORDS = ["[INST]", "<<USER>>", "<USER>", "<<SYS>>", "<<SYS>>\n"]
 
 def get_user_input():

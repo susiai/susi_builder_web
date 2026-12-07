@@ -13,7 +13,7 @@ To run locally with persistent files and settings, run `sh run_server.sh` from t
 
 ### 2) Chat history is the source of truth for LLM context
 - Chat history is managed by `js/susi_chat_history.js` as an in-memory list of `{role, content}` entries.
-- The system prompt is always message 0 and is persisted in `config.json` inside the IndexedDB VFS.
+- The system prompt is always message 0 and comes from the terminal workspace’s `/Agents/chat.json` definition. Use the `systemprompt` command to change its system prompt.
 - Commands are interpreted first; anything unrecognized becomes a user prompt to the LLM, which is then appended to chat history.
 - A special `???` suffix triggers a two-step "context first, answer later" prompt flow.
 
@@ -37,7 +37,7 @@ To run locally with persistent files and settings, run `sh run_server.sh` from t
 
 ### 6) Persistent config via IndexedDB VFS
 - Configuration is stored in `config.json` inside the IndexedDB-backed VFS, not `localStorage`.
-- A small config layer loads/saves keys such as `apihost`, `model`, `apikey`, `companion`, and `systemprompt`.
+- A small config layer loads/saves keys such as `apihost`, `model`, `apikey`, `companion`, and `agentDefinitions`.
 - The `agent` and `team` commands store definitions inside the same config file for reuse.
 - `mem` prints the config contents; `mem clear` resets to defaults and rewrites `config.json`.
 

@@ -63,7 +63,7 @@
 			<!-- shared timeline help -->
 			<div class="info-panel" id="timeline-guide" popover="hint" role="region" aria-label="Chat history">
 				<strong>Where are my chats saved?</strong>
-				<p>Mark at least two worker models as <b>Expert</b> in Chat Models to show <b>Expert Panel</b> beside Send. Choose it to ask the idle experts first. Watch the progress beside each model as the experts work. Chat then reads the answers and responds to your message.</p>
+				<p>Mark at least two worker models as <b>Expert</b> in Chat Models to show <b>Expert Panel</b> beside Send. Choose it to ask the idle experts first. Each uses the expert agent definition to assess your question in context. Watch the progress beside each model as the experts work. Chat then reads the answers and responds to your message.</p>
 				<p>Choose <b>New Chat</b> above the conversation to start a separate chat. After the first reply, the model gives the chat a short title. Select a conversation to continue it, or choose the pencil beside it to edit its name.</p>
 				<p>Choose the trash icon and confirm to permanently delete a conversation and its messages.</p>
 				<p>Search chat titles, questions, and answers from the timeline or press <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd>. Every word must occur in the same chat, in any order. Use the clear button to see all chats again.</p>
@@ -76,7 +76,8 @@
 		</header>
 		<p id="chat-opening" role="status" data-vfs-open-status>Opening Chat…</p>
 		<script defer src="js/workspace-config-store.js"></script>
-		<script defer src="js/system-prompt-settings.js"></script>
+		<script defer src="js/agent-defaults.js"></script>
+		<script defer src="js/agent-definitions.js"></script>
 		<script defer src="js/tool-registry.js"></script>
 		<script defer src="js/workstation-tools.js"></script>
 		<script defer src="js/agent-settings.js"></script>

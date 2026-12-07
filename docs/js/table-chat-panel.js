@@ -163,15 +163,15 @@ function mountTableChat({context, prepare, apply, focusGrid}) {
 		const {signal} = turn.controller;
 		controls(); close.focus(); message("Thinking…");
 		try {
-			const [config, prompts] = await Promise.all([
-				readBuilderModelConfig(), readBuilderSystemPrompts(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js"),
+			const [config] = await Promise.all([
+				readBuilderModelConfig(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js"),
 				loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
 			]);
 			signal.throwIfAborted();
 			const workspace = await new WorkspaceConfigStore(await window.vfsReady).read();
 			signal.throwIfAborted();
 			turn.reply = await turn.session.ask({client:llmClient.create({readApiKey:readLLMApiKey}), config, documentName:current.documentName,
-				instruction,systemPrompt:prompts.chat,history,profile:agentProfiles(workspace).builder,toolSettings:agentSettings(workspace),
+				instruction,readDefinition:readBuilderAgentDefinition,history,profile:agentProfiles(workspace).builder,toolSettings:agentSettings(workspace),
 				signal,onStatus:text => { if (!signal.aborted) message(text); }});
 			signal.throwIfAborted(); check(turn);
 			if (document.querySelector("dialog[open]")) throw new Error("Finish the open dialog and send your prompt again.");

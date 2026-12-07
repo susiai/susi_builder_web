@@ -1,6 +1,7 @@
 "use strict";
 
-async function mountChatModelSettings(container, { readConfig, writeConfig, readKey, writeKey, demo = false } = {}) {
+async function mountChatModelSettings(container, { readConfig, writeConfig, readKey, writeKey,
+	readDefinition = async name => AgentDefinitions.load(await window.vfsReady, name), demo = false } = {}) {
 	const get = id => container.querySelector("#" + id);
 	function notice(element, message, error = false) {
 		if (element.textContent !== message) element.textContent = message;
@@ -180,7 +181,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 		for (const [index, model] of models.entries()) {
 			const row = document.createElement("li");
 			const card = document.createElement("div");
-			card.className = "worker-model-card";
+			card.className = "settings-card";
 			const label = document.createElement("span");
 			label.className = "worker-model-identity";
 			label.id = "worker-model-name-" + index;
@@ -714,7 +715,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			const { model, message, finishReason } = await client.streamChat({
 				...inference, apiKey,
 				maxTokens: 512,
-				messages: [{ role: "user", content: text }],
+				readDefinition, messages: [{ role: "user", content: text }],
 				signal: controller.signal,
 				onStatus: stage => notice(testStatus, stage),
 				onProgress(state) {

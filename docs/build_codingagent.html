@@ -40,7 +40,7 @@
 			<div class="info-panel" id="project-profile-guide" popover="hint" role="region" aria-label="Edit a web app with AI">
 				<strong>How do I edit an app with the coding agent?</strong>
 				<p>Select your project and choose <b>Planner</b> to ask “Which file defines the navigation?” Switch to <b>Builder</b> to request a change, such as adding a Home link. Choose <b>View</b> in <a href="apps.html">Apps</a> to try the saved result.</p>
-				<p>For a second opinion, mark at least two models as <b>Expert</b> in <a href="configuration_chat_models.html">Chat Models</a>. Then choose <b>Expert Panel</b> beside Send. The available experts answer independently using the project conversation before the selected agent evaluates their answers.</p>
+				<p>For a second opinion, mark at least two models as <b>Expert</b> in <a href="configuration_chat_models.html">Chat Models</a>. Then choose <b>Expert Panel</b> beside Send. The available experts use the expert agent definition to assess the project conversation independently before the selected agent evaluates their answers.</p>
 			</div>
 			<!-- shared chat intro -->
 			<div class="with-info">
@@ -69,7 +69,8 @@
 		</header>
 		<script defer src="js/browser-client.js"></script>
 		<script defer src="js/workspace-config-store.js"></script>
-		<script defer src="js/system-prompt-settings.js"></script>
+		<script defer src="js/agent-defaults.js"></script>
+		<script defer src="js/agent-definitions.js"></script>
 		<script defer src="js/tool-registry.js"></script>
 		<script defer src="js/workstation-tools.js"></script>
 		<script defer src="js/agent-settings.js"></script>

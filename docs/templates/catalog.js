@@ -36,8 +36,9 @@ globalThis.templateCatalog = {
     "files": [
       { "source": "docs/js/llm-client.js", "path": "js/llm-client.js" },
       { "source": "docs/js/workspace-config-store.js", "path": "js/workspace-config-store.js", "rawScript": true },
-      { "source": "docs/js/system-prompt-settings.js", "path": "js/system-prompt-settings.js", "rawScript": true },
-      { "source": "docs/js/system-prompt-form.js", "path": "js/system-prompt-form.js", "rawScript": true },
+      { "source": "docs/js/agent-defaults.js", "path": "js/agent-defaults.js", "rawScript": true },
+      { "source": "docs/js/agent-definitions.js", "path": "js/agent-definitions.js", "rawScript": true },
+      { "source": "docs/js/agent-definition-form.js", "path": "js/agent-definition-form.js", "rawScript": true },
       { "source": "docs/js/model-progress.js", "path": "js/model-progress.js", "rawScript": true },
       { "source": "docs/js/transformer-model-assets.js", "path": "js/transformer-model-assets.js", "rawScript": true },
       { "source": "docs/js/lfm3-webgl2.js", "path": "js/lfm3-webgl2.js", "rawScript": true },
@@ -57,7 +58,7 @@ globalThis.templateCatalog = {
       { "source": "docs/js/vendor/onnxruntime-LICENSE.txt", "path": "js/vendor/onnxruntime-LICENSE.txt" },
       { "source": "docs/js/vendor/onnxruntime-ThirdPartyNotices.txt", "path": "js/vendor/onnxruntime-ThirdPartyNotices.txt" }
     ],
-    "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/system-prompt-settings.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/lfm3-webgl2.js", "js/llm-local.js"],
+    "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/agent-defaults.js", "js/agent-definitions.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/lfm3-webgl2.js", "js/llm-local.js"],
     "bytes": 1241500
   },
   "chatCoreAssets": {

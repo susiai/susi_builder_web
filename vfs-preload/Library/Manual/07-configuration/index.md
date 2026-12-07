@@ -4,7 +4,7 @@ Open **Configuration** to choose how SUSI runs, what its agents can do, and how 
 
 - [Chat Models](01-configuration_chat_models.md) selects a browser model or API endpoint for chat.
 - [Voice Models](02-configuration_voice_models.md) sets up speech-to-text for dictation and transcription, and text-to-speech for spoken replies.
-- [System Prompts](03-configuration_systemprompts.md) sets standing instructions for Chat, conversation titles, and Code Studio File chat.
+- [Agent Definitions](03-configuration_agents.md) sets standing instructions for Chat, conversation titles, and Code Studio File chat.
 - [Tools](04-configuration_tools.md) sets tool availability, tool descriptions, and call limits.
 - [MCP connectors](05-configuration_mcp.md) lets you connect and select tools from external Model Context Protocol servers.
 - [Browser Connector](06-configuration_browser.md) shares tab images or participating web apps and handles action approvals.

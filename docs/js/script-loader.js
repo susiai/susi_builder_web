@@ -47,8 +47,8 @@ async function readBuilderModelConfig() {
 	return readLLMConfig();
 }
 
-async function readBuilderSystemPrompts() {
+async function readBuilderAgentDefinition(name) {
 	if (typeof WorkspaceConfigStore === "undefined") await loadBuilderScript("workspace-config-store.js");
-	if (typeof systemPromptSettings === "undefined") await loadBuilderScript("system-prompt-settings.js");
-	return systemPromptSettings.resolve(await new WorkspaceConfigStore(await window.vfsReady).read());
+	if (typeof AgentDefinitions === "undefined") await loadBuilderScripts("agent-defaults.js", "agent-definitions.js");
+	return AgentDefinitions.load(await window.vfsReady, name);
 }

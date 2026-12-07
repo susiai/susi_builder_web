@@ -11,7 +11,7 @@ function writeLLMApiKey(host, key) {
 
 // Compatibility facade for callers using the original history and tool methods.
 function createLLM(options = {}) {
-    const defaultSystemPrompt = options.systemPrompt || '';
+    const defaultSystemPrompt = options.agentDefinition?.systemPrompt ?? options.systemPrompt ?? '';
 
     // In-memory chat history. Intended to be the only state store for prompts.
     class ChatHistory {
@@ -119,7 +119,7 @@ function createLLM(options = {}) {
 
     const transport = llmClient.create({
         browserBackend: options.browserBackend,
-        systemPrompt: defaultSystemPrompt,
+        agentDefinition: options.agentDefinition, systemPrompt: defaultSystemPrompt,
         getMessages: () => history.getMessages(),
         readApiKey: options.readApiKey ?? readLLMApiKey,
         normalizeMessages: globalThis.WorkstationToolRegistry?.normalizeMessages
