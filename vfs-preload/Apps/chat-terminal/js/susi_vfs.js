@@ -40,6 +40,7 @@ async function initializeVfs() {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
+    await migrateIndexedTerminalPrompt(db);
     window.vfs = createIndexedVfs(db);
   } catch (error) {
     if (window.susi?.files || window.location.protocol !== 'file:') {
@@ -50,6 +51,41 @@ async function initializeVfs() {
     window.vfs = createMemoryVfs();
   }
   return window.vfs;
+}
+
+// The earlier terminal kept its editable reply prompt in a separate file.
+function importTerminalPrompt(configText, promptText) {
+  let prompt;
+  try { prompt = JSON.parse(promptText); } catch { return; }
+  if (typeof prompt?.useCase !== 'string' || typeof prompt.systemPrompt !== 'string') return;
+  const config = WorkspaceConfigStore.parse(configText);
+  WorkspaceConfigStore.migrateChatProfile(config);
+  const profile = ((config.agents ??= {}).profiles ??= {}).chat ??= {};
+  profile.systemPrompt = prompt.systemPrompt;
+  return JSON.stringify(config, null, 2);
+}
+
+function migrateIndexedTerminalPrompt(db) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('keyValueStore', 'readwrite');
+    const store = tx.objectStore('keyValueStore');
+    const file = store.get('/Agents/chat.json');
+    file.onsuccess = () => {
+      if (!file.result) return;
+      const config = store.get('/config.json');
+      config.onsuccess = () => {
+        try {
+          const value = importTerminalPrompt(config.result?.value, file.result.value);
+          if (value !== undefined) {
+            store.put({ ...config.result, id: '/config.json', value });
+            store.delete(file.result.id);
+          }
+        } catch (error) { reject(error); tx.abort(); }
+      };
+    };
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
 }
 
 function createIndexedVfs(db) {
@@ -377,7 +413,8 @@ async function createProjectVfs(projectFiles) {
     return files;
   }
 
-  return createMemoryVfs((await load()).files, async change => {
+  const initial = await load();
+  const persist = async change => {
     const before = await load();
     try {
       return await save(before, change);
@@ -387,7 +424,17 @@ async function createProjectVfs(projectFiles) {
       if (latest.file?.lastModified === before.file?.lastModified) throw error;
       return save(latest, change);
     }
-  });
+  };
+  if (initial.files.has('/Agents/chat.json')) {
+    initial.files = await persist(files => {
+      const value = importTerminalPrompt(files.get('/config.json'), files.get('/Agents/chat.json'));
+      if (value !== undefined) {
+        files.set('/config.json', value);
+        files.delete('/Agents/chat.json');
+      }
+    });
+  }
+  return createMemoryVfs(initial.files, persist);
 }
 
 function createMemoryVfs(files = new Map(), persist) {

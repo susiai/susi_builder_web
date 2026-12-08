@@ -51,7 +51,7 @@ Select the **Game sound** speaker next to the speed button to hear tower fire, b
 ## Chat, notebooks, boards, and games
 
 - **Basic Chat** starts a chatbot with streaming replies and its own model settings.
-- **Workbench Chat** uses the same conversation timeline as [Chat](02-chat.md). Choose **View app**, then **New chat** for each topic. Attach a document, ask a question, and return later to search titles and messages. Each chat starter has its own model settings and Tools page. Use **Customize** to add features or other libraries to either starter.
+- **Workbench Chat** uses the same conversation timeline as [Chat](02-chat.md). Choose **View app**, then **New chat** for each topic. Attach a document, ask a question, and return later to search titles and messages. Each chat starter copies the Chat profile’s instructions and supported built-in tool selections at creation. Its own model settings and Tools page apply to that copy. Use **Customize** to add features or other libraries to either starter.
 - **VFS notebook** includes a **Notes editor**. Save the note in the preview to carry its draft into the generated project. In [Preview](10-reference/02-view.md), **Save note** writes that project’s Markdown file and **Reload note** reads the latest saved copy. This template builds an app and has its own files.
 - **Kanban board** supports card editing, dragging, column limits, and archived cards. Preview edits can become part of the generated project’s `kanban.json`.
 - **2D game** starts with a playable level. **Game design lab** adds a tile map editor, sprite editor, and playtest brief. Edits can be saved into the generated project. **Matter.js** adds a separate 2D physics example. **Three.js** adds a WebGL scene example.

@@ -10,7 +10,7 @@ const vm = require("node:vm");
 
 const docs = path.resolve(__dirname, "../docs");
 
-async function build(protocol, options) {
+async function build(protocol, options, workspaceConfig) {
 	const source = protocol === "file:" ? pathToFileURL(path.join(docs, "js/template-engine.js"))
 		: new URL("https://susi.ai/js/template-engine.js");
 	const context = vm.createContext({
@@ -27,9 +27,36 @@ async function build(protocol, options) {
 	for (const file of ["templates/catalog.js", "js/template-engine.js"]) {
 		vm.runInContext(fs.readFileSync(path.join(docs, file), "utf8"), context, { filename: file });
 	}
-	const { entries } = await vm.runInContext("templateEngine.build(options)", context);
+	if (workspaceConfig) {
+		context.vfs = { getasync: () => JSON.stringify(workspaceConfig) };
+		context.ProjectCatalog = class { create() { return "/Apps/Example/"; } };
+		context.loadBuilderScripts = (...names) => names.forEach(name =>
+			vm.runInContext(fs.readFileSync(path.join(docs, "js", name), "utf8"), context, { filename: name }));
+		context.loadBuilderScripts("workspace-config-store.js");
+	}
+	const { entries } = await vm.runInContext(workspaceConfig ? "templateEngine.create(vfs, options)" : "templateEngine.build(options)", context);
 	return new Map(entries.map(({ path, value }) => [path, value]));
 }
+
+test("exported Chat apps seed the saved profile once with the tools their workspace can supply", async () => {
+	const files = await build("file:", { name: "Profile copy", purpose: "chat", libraries: ["chat", "chat-workbench"] }, {
+		agents: { profiles: { chat: { useCase: "Coach", systemPrompt: "Ask a question.", tools: ["calculator", "edit_file", "mcp_notes"] } } }
+	});
+	const context = vm.createContext({ structuredClone });
+	for (const script of ["workspace-config-store", "tool-registry", "workstation-tools", "agent-settings", "chat-tool-defaults"]) {
+		vm.runInContext(files.get("js/" + script + ".js"), context, { filename: script });
+	}
+	let saved = { extra: "keep" };
+	const store = { read: () => saved, update(transform) { saved = transform(saved) ?? saved; } };
+	await context.seedChatToolSettings(store, "chat");
+	assert.deepEqual(structuredClone(saved.agents.profiles.chat), {
+		useCase: "Coach", systemPrompt: "Ask a question.", tools: ["calculator"]
+	});
+	saved.agents.profiles.chat.tools = [];
+	await context.seedChatToolSettings(store, "chat");
+	assert.deepEqual(saved.agents.profiles.chat.tools, []);
+	assert.equal(saved.extra, "keep");
+});
 
 function assertChatPage(files, page, entry) {
 	const html = files.get(page);

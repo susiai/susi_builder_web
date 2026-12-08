@@ -80,16 +80,11 @@ def main():
 
     definitions = json.loads((SOURCE / "config.json").read_text(encoding="utf-8"))["agentDefinitions"]
     seeds = {}
-    for name, definition in definitions.items():
-        if not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
-            raise ValueError(f"Invalid agent definition name: {name}")
-        prompts = {key: value for key, value in definition.items() if key != "system"}
-        seeds[f"vfs-preload/Agents/{name}.json"] = json.dumps(prompts, ensure_ascii=False, indent=2) + "\n"
     # Isolated chat apps and older workspaces also need the seeds when opened from disk.
     defaults = "// Generated from vfs-preload/config.json.\nconst defaultAgentDefinitions = "
     system_definitions = {name: data for name, data in definitions.items() if data.get("system") is True}
     seeds["docs/js/agent-defaults.js"] = defaults + json.dumps(system_definitions, ensure_ascii=False, indent=2) + ";\n"
-    terminal = defaults + json.dumps({"chat": definitions["chat"]}, ensure_ascii=False, indent=2) + ";\n"
+    terminal = defaults + "{};\n"
     for script in ("workspace-config-store.js", "agent-definitions.js"):
         terminal += (ROOT / "docs/js" / script).read_text(encoding="utf-8")
     seeds["vfs-preload/Apps/chat-terminal/js/agent-definitions.js"] = terminal

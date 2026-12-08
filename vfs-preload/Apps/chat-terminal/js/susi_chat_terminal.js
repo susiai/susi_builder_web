@@ -11,9 +11,8 @@ let defaultConfig = {
     model: 'llama3.2:latest',
     apikey: '_',
     companion: defaultCompanion,
-    agentDefinitions: defaultAgentDefinitions,
     PATH: '/bin:/usr/bin',
-    agents: {},
+    agents: { profiles: { chat: WorkspaceConfigStore.defaultChatProfile } },
     teams: {}
 };
 let definitionLibrary;
@@ -40,25 +39,9 @@ const configStore = (() => {
 
     const cloneDefaults = () => JSON.parse(JSON.stringify(defaultConfig));
 
-    const save = async () => {
-        if (!cache) return;
-        try {
-            const vfs = await window.vfsReady;
-            await vfs.put(path, JSON.stringify(cache, null, 2));
-        } catch (error) {
-            console.error('Error saving config:', error);
-        }
-    };
-
+    const store = async () => new WorkspaceConfigStore(await window.vfsReady, path);
     const load = async () => {
-        const vfs = await window.vfsReady;
-        try {
-            const raw = await vfs.get(path);
-            cache = JSON.parse(raw);
-        } catch (error) {
-            cache = cloneDefaults();
-            await save();
-        }
+        cache = await (await store()).readOrCreate(cloneDefaults);
         return cache;
     };
 
@@ -68,14 +51,11 @@ const configStore = (() => {
     };
 
     const set = async (key, value) => {
-        if (!cache) await load();
-        cache[key] = value;
-        await save();
+        cache = await (await store()).update(config => ({ ...config, [key]: value }));
     };
 
     const reset = async () => {
-        cache = cloneDefaults();
-        await save();
+        cache = await (await store()).update(cloneDefaults);
         return cache;
     };
 
@@ -156,6 +136,7 @@ async function bootstrapTerminal() {
         getSystemPrompt: () => chatDefinition.systemPrompt,
         async saveDefinition(changes) {
             chatDefinition = await definitionLibrary.save(chatDefinition, changes);
+            await configStore.load();
             chatHistory.setSystemPrompt(chatDefinition.systemPrompt);
         },
         getMaxTokens: () => maxTokens,

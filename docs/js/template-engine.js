@@ -185,7 +185,7 @@ const templateEngine = (() => {
 				workbench && loadSharedHTML('chat.html', 'timeline help', reader)
 			]);
 			settings.appId = newVfsGeneration();
-			const defaults = { chat: Object.fromEntries(Object.entries(options.toolAvailability?.chat ?? {})
+			const defaults = options.chatProfile ? { profile: options.chatProfile } : { chat: Object.fromEntries(Object.entries(options.toolAvailability?.chat ?? {})
 				.filter(([, value]) => typeof value === 'boolean')) };
 			files.set('js/chat-tool-defaults.js', 'const chatToolDefaults = ' + JSON.stringify(defaults) + ';\n');
 		}
@@ -202,7 +202,6 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 </head><body class="beepbox-player"><script src="../js/beepbox-player.js"></script></body></html>`);
 		}
 		if (withChat) {
-			files.set('Agents/', '');
 			files.set('config.html', makeTemplateChatConfig(settings, design, modelSettings));
 			files.set('tools.html', makeTemplateTools(settings, design, toolSettings, 'index.html'));
 		}
@@ -229,7 +228,7 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 			(withChat ?
 				'Open Configuration to select a browser model with WebGPU, WebGL2, and WASM model choices, or an OpenAI-compatible API endpoint.\n' +
 				'Model settings include a test prompt and Ollama setup help. The endpoint must allow the browser origin via CORS.\n' +
-				'Preview saves chat-settings.json and Agents/chat.json in the app folder. Standalone copies use the shared vfs database for this origin.\n' +
+				'Preview saves model settings and agent definitions in chat-settings.json in the app folder. Standalone copies use the shared vfs database for this origin.\n' +
 				'API keys stay in the current browser tab.\n\n' :
 				workbench ? '' : 'The sample data and forms are a starting point; no remote service is configured.\n\n') +
 			(workbench ?
@@ -270,15 +269,12 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 	async function create(vfs, options, reader) {
 		const libraries = options.libraries ?? byId(templateCatalog.purposes, options.purpose || 'dashboard', 'purpose').libraries;
 		if (Array.isArray(libraries) && libraries.some(id => id === 'chat' || id === 'chat-workbench')) {
-			const config = await new WorkspaceConfigStore(vfs).read().catch(() => ({}));
+			const config = await new WorkspaceConfigStore(vfs).read();
 			if (config.agents) {
 				await loadBuilderScripts('tool-registry.js', 'workstation-tools.js', 'agent-runtime.js', 'agent-settings.js');
-				const settings = agentSettings(config);
 				const { chat } = agentProfiles(config);
-				const names = WorkstationToolRegistry.configurableTools().map(tool => tool.function.name);
-				const toolAvailability = { chat: Object.fromEntries(names.filter(name => agentToolSupported(chat, name))
-					.map(name => [name, agentToolEnabled(chat, name, settings)])) };
-				options = { ...options, toolAvailability };
+				options = { ...options, chatProfile: { useCase: chat.description, systemPrompt: chat.instructions,
+					tools: [...agentEnabledTools(chat, libraries.includes("chat-workbench") ? "conversation" : "basic")] } };
 			}
 		}
 		const project = await build(options, reader);
@@ -666,13 +662,13 @@ ${templateFooter()}
 				${modelSettings}
 			</section>
 			<section aria-labelledby="chat-prompt-title">
-				<h2 id="chat-prompt-title">Chat agent definition</h2>
+				<h2 id="chat-prompt-title">Chat profile</h2>
 				<form data-agent-form>
 					<fieldset data-agent-editor disabled>
 						<legend>chat</legend>
 						<label>System prompt<textarea name="systemPrompt" rows="4"></textarea></label>
 						<div class="model-actions">
-							<button type="submit" disabled>Save definition</button>
+							<button type="submit" disabled>Save profile</button>
 							<button type="button" data-restore-definition>Restore defaults</button>
 						</div>
 					</fieldset>

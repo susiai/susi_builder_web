@@ -3,12 +3,40 @@
 // A definition is independent of model selection. Each request combines its messages
 // with the selected worker's inference options, including when a worker falls back.
 class AgentDefinition {
+	static automationFolder = "Automation/";
+
+	static isAutomation(name) {
+		return name.startsWith(this.automationFolder);
+	}
+
+	static localName(name) {
+		return this.isAutomation(name) ? name.slice(this.automationFolder.length) : name;
+	}
+
+	static validateName(name) {
+		if (!/^[\w-]+$/.test(this.localName(name))) throw new Error("Unknown agent definition: " + name);
+	}
+
 	constructor(name, data) {
 		this.name = name;
-		for (const field of ["useCase", "systemPrompt",
+		const automation = AgentDefinition.isAutomation(name);
+		for (const field of ["useCase", "systemPrompt", ...(automation ? ["mission", "knowledge"] : []),
 			...(name === "coding" ? ["selectedTextInstructions"] : [])]) {
-			if (typeof data[field] !== "string") throw new Error(`Invalid ${field} in Agents/${name}.json.`);
+			if (typeof data[field] !== "string") throw new Error(`Invalid ${field} in the ${name} definition in configuration.`);
 			this[field] = data[field];
+		}
+		if (automation) {
+			this.kind = "automation";
+			if (!Array.isArray(data.sensors)) throw new Error("Automation profile sensors must be a list.");
+			this.sensors = structuredClone(data.sensors);
+		}
+		if (data.access !== undefined) {
+			if (!["chat", "planner", "builder"].includes(data.access)) throw new Error("Invalid profile access.");
+			this.access = data.access;
+		}
+		if (data.tools !== undefined) {
+			if (!Array.isArray(data.tools) || data.tools.some(name => typeof name !== "string")) throw new Error("Invalid profile tools.");
+			this.tools = data.tools;
 		}
 	}
 
@@ -25,7 +53,7 @@ class AgentDefinitions {
 	constructor(store, config) {
 		this.store = store;
 		this.config = config;
-		this.defaults = { ...defaultAgentDefinitions, ...config.agentDefinitions };
+		this.defaults = defaultAgentDefinitions;
 	}
 
 	static async open(store, config) {
@@ -34,74 +62,84 @@ class AgentDefinitions {
 
 	static async load(vfs, name, config) {
 		const library = await this.open(new WorkspaceConfigStore(vfs), config);
-		return library.read(name);
+		return new AgentDefinition(name, library.record(name, library.config));
 	}
 
-	names(files) {
-		const names = new Set(Object.keys(this.defaults));
-		for (const file of files) {
-			if (/^[\w-]+\.json$/.test(file)) names.add(file.slice(0, -5));
+	async readProfile(id) {
+		id = normalizeAgentProfileId(id);
+		if (agentProfileDefaults.some(profile => profile.id === id)) return agentProfiles(this.config)[id];
+		const match = /^(user|automation):([\w-]+)$/.exec(id);
+		if (!match) throw new Error("Unknown agent profile.");
+		const name = (match[1] === "automation" ? AgentDefinition.automationFolder : "") + match[2];
+		if (this.isSystem(name)) throw new Error("Choose an agent profile. This entry is a built-in prompt.");
+		return customAgentProfile(await this.read(name));
+	}
+
+	records(config) {
+		const records = config.agentDefinitions;
+		if (records === undefined) return {};
+		if (!records || typeof records !== "object" || Array.isArray(records)) {
+			throw new Error("agentDefinitions in configuration must be a JSON object.");
 		}
+		return records;
+	}
+
+	names(config = this.config) {
+		const names = new Set([...Object.keys(this.defaults), ...Object.keys(this.records(config))]);
+		names.delete("chat"); // Chat is listed with the workspace profiles.
 		return names;
 	}
 
-	file(name) {
-		if (!/^[\w-]+$/.test(name)) throw new Error("Unknown agent definition: " + name);
-		return this.store.sibling("Agents/" + name + ".json");
-	}
-
 	isSystem(name, config = this.config) {
-		return defaultAgentDefinitions[name]?.system === true || config.agentDefinitions?.[name]?.system === true;
+		return name === "chat" || this.defaults[name]?.system === true || config.agentDefinitions?.[name]?.system === true;
 	}
 
 	async remove(name) {
-		const file = this.file(name);
-		const checkUser = config => {
+		AgentDefinition.validateName(name);
+		this.config = await this.store.update(config => {
 			if (this.isSystem(name, config)) throw new Error(`The system definition ${name} cannot be deleted.`);
-		};
-		checkUser(this.config);
-		const latest = await this.store.read();
-		checkUser(latest);
-		if (Object.hasOwn(latest.agentDefinitions ?? {}, name)) {
-			// Remove the configured seed first so reopening the library cannot recreate the file.
-			await this.store.update(config => {
-				checkUser(config);
-				if (config.agentDefinitions) delete config.agentDefinitions[name];
-				return config;
-			});
-		}
-		delete this.defaults[name];
-		await file.remove();
+			if (!Object.hasOwn(this.records(config), name)) throw new Error(`Missing definition: ${name}.`);
+			delete config.agentDefinitions[name];
+			return config;
+		});
 	}
 
-	async create(name) {
-		const data = { useCase: "", systemPrompt: "" };
-		await this.file(name).updateFromSource(source => {
-			if (source !== undefined || Object.hasOwn(this.defaults, name)) {
-				throw new Error(`A definition named ${name} already exists.`);
+	async create(name, data = { useCase: "", systemPrompt: "" }) {
+		AgentDefinition.validateName(name);
+		const leaf = AgentDefinition.localName(name);
+		this.config = await this.store.update(config => {
+			const reserved = [...agentProfileDefaults.map(profile => profile.name), ...this.names(config)];
+			if (reserved.some(key => AgentDefinition.localName(key).toLowerCase() === leaf.toLowerCase())) {
+				throw new Error(`A profile named “${leaf}” already exists. Choose a different name.`);
 			}
-			return data;
+			new AgentDefinition(name, data);
+			config.agentDefinitions = { ...config.agentDefinitions, [name]: data };
+			return config;
 		});
 		return new AgentDefinition(name, data);
 	}
 
-	// Import older prompt settings only when creating the corresponding file.
-	seed(name, defaults) {
-		if (!Object.hasOwn(defaults, name)) throw new Error(`Missing Agents/${name}.json.`);
-		const { useCase, systemPrompt, selectedTextInstructions } = defaults[name];
-		const data = { useCase, systemPrompt };
-		const legacy = (key, oldKey) => this.config.systemPrompts?.[key] ?? (oldKey && this.config[oldKey]);
+	// Older workspaces stored prompt text in model settings. An explicit definition takes precedence.
+	record(name, config) {
+		AgentDefinition.validateName(name);
+		if (name === "chat") {
+			const profile = config.agents?.profiles?.chat ?? {};
+			const defaults = WorkspaceConfigStore.defaultChatProfile;
+			return { ...profile, useCase: profile.useCase ?? profile.description ?? defaults.useCase,
+				systemPrompt: profile.systemPrompt ?? profile.instructions ?? defaults.systemPrompt };
+		}
+		if (Object.hasOwn(this.records(config), name)) return config.agentDefinitions[name];
+		if (!Object.hasOwn(this.defaults, name)) throw new Error(`Missing definition: ${name}.`);
+		const data = { ...this.defaults[name] };
+		const { selectedTextInstructions } = data;
+		const legacy = (key, oldKey) => config.systemPrompts?.[key] ?? (oldKey && config[oldKey]);
 		const fields = {
-			chat: ["chat", "systemprompt"], "chat-title": ["chatTitle", "chatTitlePrompt"],
+			"chat-title": ["chatTitle", "chatTitlePrompt"],
 			"chat-summary": ["chatSummary"], coding: ["studioFile", "studioFilePrompt"]
 		};
 		if (Object.hasOwn(fields, name)) {
 			const prompt = legacy(...fields[name]);
-			const retired = "Du bist ein nicht sehr gesprächiger Chatbot, eher mürrisch, wortkarg. Wenn nicht gefragt, antworte nur mit einzelnen Sätzen.";
-			if (typeof prompt === "string") {
-				const retiredChat = name === "chat" && this.config.systemPrompts?.chat === undefined && prompt.trim() === retired;
-				if (!retiredChat && (name === "chat" || prompt.trim())) data.systemPrompt = prompt;
-			}
+			if (typeof prompt === "string" && prompt.trim()) data.systemPrompt = prompt;
 		}
 		if (name === "coding") {
 			const marked = legacy("studioMarked", "studioMarkedPrompt");
@@ -111,27 +149,24 @@ class AgentDefinitions {
 	}
 
 	async read(name) {
-		const file = this.file(name);
-		// A user seed may have been deleted in another open library.
-		const defaults = Object.hasOwn(this.defaults, name) && !this.isSystem(name)
-			? (await this.store.read()).agentDefinitions ?? {} : this.defaults;
-		// The first opener seeds the file under the same VFS lock as concurrent editors.
-		const data = await file.readOrCreate(() => this.seed(name, defaults));
-		return new AgentDefinition(name, data);
+		return new AgentDefinition(name, this.record(name, await this.store.read()));
 	}
 
 	async save(original, changes) {
 		const name = original.name;
-		const saved = await this.file(name).update(data => {
+		this.config = await this.store.update(config => {
+			const data = this.record(name, config);
 			for (const [field, value] of Object.entries(changes)) {
-				if (data[field] !== original[field] && data[field] !== value) {
+				if (JSON.stringify(data[field]) !== JSON.stringify(original[field]) && JSON.stringify(data[field]) !== JSON.stringify(value)) {
 					throw new Error("This definition changed in another page. Reload before saving.");
 				}
 			}
 			const next = { ...data, ...changes };
-			new AgentDefinition(name, next); // Validate before committing a file edited outside the form.
-			return next;
+			new AgentDefinition(name, next);
+			if (name === "chat") ((config.agents ??= {}).profiles ??= {}).chat = next;
+			else config.agentDefinitions = { ...config.agentDefinitions, [name]: next };
+			return config;
 		});
-		return new AgentDefinition(name, saved);
+		return new AgentDefinition(name, this.record(name, this.config));
 	}
 }

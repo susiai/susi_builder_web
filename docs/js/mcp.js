@@ -226,7 +226,6 @@ const { susiMcpClient, susiMcp } = (() => {
 
 	// Workspace configuration, session tokens and tool grants.
 	const tokenKey = "webstation.mcp-tokens.v1";
-	const profileIds = ["builder", "planner", "chat"];
 	function serversIn(config) {
 		const servers = config.mcpServers ?? [];
 		const ids = new Set(), aliases = new Set();
@@ -244,7 +243,7 @@ const { susiMcpClient, susiMcp } = (() => {
 					throw new Error("Invalid or duplicate MCP function in config.json.");
 				}
 				if (tool.profiles !== undefined && (!Array.isArray(tool.profiles) ||
-					tool.profiles.some(id => !profileIds.includes(id)) || new Set(tool.profiles).size !== tool.profiles.length)) {
+					tool.profiles.some(id => !agentProfileDefaults.some(profile => profile.id === id)) || new Set(tool.profiles).size !== tool.profiles.length)) {
 					throw new Error("Invalid MCP tool profiles in config.json.");
 				}
 				aliases.add(tool.alias); names.add(tool.name);
@@ -261,9 +260,16 @@ const { susiMcpClient, susiMcp } = (() => {
 	async function update(vfs, change) {
 		const saved = await new WorkspaceConfigStore(vfs).update(config => {
 			const servers = serversIn(config);
+			const profiles = agentProfiles(config);
+			const known = new Set(servers.flatMap(server => server.tools.map(tool => tool.alias)));
 			change(servers);
 			config.mcpServers = servers;
-			serversIn(config);
+			const listed = new Set(serversIn(config).flatMap(server => server.tools.map(tool => tool.alias)));
+			const added = [...listed].filter(alias => !known.has(alias));
+			for (const profile of Object.values(profiles)) {
+				profile.tools = profile.tools.filter(name => !known.has(name) || listed.has(name)).concat(added);
+			}
+			storeAgentProfiles(config, profiles);
 			return config;
 		});
 		return saved.mcpServers;
@@ -328,29 +334,13 @@ const { susiMcpClient, susiMcp } = (() => {
 					const old = previous.get(tool.name);
 					const alias = old?.alias || "mcp_" + slug(server.name).slice(0, 12) + "_" + slug(tool.name).slice(0, 30) +
 						"_" + newVfsGeneration().slice(0, 16);
-					return { ...tool, alias, profiles: old?.profiles ?? [...profileIds] };
+					return { ...tool, alias };
 				});
 				server.version = client.version;
 				server.catalogRevision = newVfsGeneration();
 			});
 			return { servers, skipped };
 		} finally { await client.close(); }
-	}
-
-	function select(vfs, reference, aliases, enabled, profile) {
-		if (typeof enabled !== "boolean" || (profile !== undefined && !profileIds.includes(profile))) {
-			throw new Error("Invalid MCP tool selection.");
-		}
-		return update(vfs, servers => {
-			const changed = new Set(aliases);
-			const server = existing(servers, reference);
-			for (const tool of server.tools) {
-				if (!changed.delete(tool.alias)) continue;
-				tool.profiles = profileIds.filter(id =>
-					profile === undefined || profile === id ? enabled : tool.profiles?.includes(id));
-			}
-			if (changed.size) throw new Error("The tool list changed. Review the current list.");
-		});
 	}
 
 	function toolOutput(result) {
@@ -367,35 +357,42 @@ const { susiMcpClient, susiMcp } = (() => {
 		return result.isError ? "MCP tool error: " + output : output;
 	}
 
-	function forAgent(vfs, profile, config) {
-		if (!profileIds.includes(profile)) throw new Error("Unknown MCP agent profile.");
+	function forAgent(vfs, profile, config, selectedTools) {
+		const custom = /^(user|automation):([\w-]+)$/.exec(profile);
+		if (!custom && !agentProfileDefaults.some(item => item.id === profile)) throw new Error("Unknown MCP agent profile.");
+		const store = new WorkspaceConfigStore(vfs);
+		const name = custom && (custom[1] === "automation" ? "Automation/" : "") + custom[2];
+		const initial = new Set(selectedTools ?? (custom ? [] : agentProfiles(config)[profile].tools));
 		const routes = new Map(), connections = new Map(), tools = [];
 		let closed = false;
 		for (const server of serversIn(config)) for (const tool of server.tools) {
-			if (!tool.profiles?.includes(profile)) continue;
+			if (!initial.has(tool.alias)) continue;
 			routes.set(tool.alias, { id: server.id, url: server.url, name: tool.name, schema: JSON.stringify(tool.inputSchema) });
 			tools.push({ type: "function", function: { name: tool.alias,
 				description: server.name + " · " + tool.name + (tool.description ? "\n" + tool.description : ""), parameters: tool.inputSchema } });
 		}
-		function currentGrants(servers) {
+		async function currentGrants() {
+			const latest = await store.read();
+			const servers = serversIn(latest);
+			const selected = new Set(custom ? latest.agentDefinitions?.[name]?.tools : agentProfiles(latest)[profile].tools);
 			const grants = new Map();
 			for (const server of servers) for (const tool of server.tools) {
 				const route = routes.get(tool.alias);
-				if (tool.profiles?.includes(profile) && route?.id === server.id && route.url === server.url && route.name === tool.name &&
+				if (selected.has(tool.alias) && route?.id === server.id && route.url === server.url && route.name === tool.name &&
 					route.schema === JSON.stringify(tool.inputSchema)) grants.set(tool.alias, { server, tool });
 			}
 			return grants;
 		}
 		async function check(alias, signal) {
 			signal?.throwIfAborted();
-			const grant = currentGrants(await read(vfs)).get(alias);
+			const grant = (await currentGrants()).get(alias);
 			if (closed || !grant) throw new Error("This MCP function is no longer enabled for this profile.");
 			return grant;
 		}
 		return {
 			tools,
 			async filterTools(advertised) {
-				const grants = currentGrants(await read(vfs));
+				const grants = await currentGrants();
 				return advertised.filter(tool => !tool.function.name.startsWith("mcp_") || grants.has(tool.function.name));
 			},
 			async call(alias, args, { signal, run } = {}) {
@@ -432,6 +429,6 @@ const { susiMcpClient, susiMcp } = (() => {
 
 	return {
 		susiMcpClient: { endpoint, validateToken, connect },
-		susiMcp: { read, saveServer, removeServer, tokenFor, setToken, discover, select, forAgent }
+		susiMcp: { read, saveServer, removeServer, tokenFor, setToken, discover, forAgent }
 	};
 })();

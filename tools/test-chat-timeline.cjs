@@ -6,6 +6,16 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 
+function definitions(files) {
+	return JSON.parse(files.get("/config.json") ?? "{}").agentDefinitions ?? {};
+}
+
+function putDefinition(files, name, data) {
+	const config = JSON.parse(files.get("/config.json") ?? "{}");
+	config.agentDefinitions = { ...config.agentDefinitions, [name]: data };
+	files.set("/config.json", JSON.stringify(config));
+}
+
 function fixture({ titleResponse, browserBackend, completeChat } = {}) {
 	const files = new Map(), requests = [];
 	const vfs = {
@@ -68,10 +78,8 @@ test("Chat advertises and calls an enabled MCP tool and observes profile revocat
 		if (url === endpoint) {
 			assert.equal(body.method, "tools/call");
 			calls.push(body.params.name);
-			// The MCP settings page can change a grant while a model reply is running.
-			const mcp = vm.runInContext("susiMcp", env);
-			const [server] = await mcp.read(env.vfs);
-			await mcp.select(env.vfs, server, [alias], false, "chat");
+			// A profile can change while a model reply is running.
+			await env.writeAgentSettings({ toolAvailability: { chat: { [alias]: false } } });
 			return Response.json({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: "Today's headlines" }] } });
 		}
 		advertised.push(body.tools.map(tool => tool.function.name));
@@ -95,7 +103,7 @@ test("Chat advertises and calls an enabled MCP tool and observes profile revocat
 	assert.equal(turn.messages.find(message => message.role === "tool").content, "Today's headlines");
 });
 
-test("MCP discovery grants all profiles per new tool and preserves individual selections on refresh", async () => {
+test("profiles assign discovered MCP tools and retain selections across discovery and live revocation", async () => {
 	const names = ["search", "read"];
 	const { env, files } = fixture({ completeChat(url, body) {
 		const result = body.method === "server/discover" ? { supportedVersions: ["2026-07-28"], capabilities: { tools: {} } } :
@@ -110,17 +118,18 @@ test("MCP discovery grants all profiles per new tool and preserves individual se
 	await mcp.discover(vfs, second, signal);
 	const { servers: [listed] } = await mcp.discover(vfs, first, signal);
 	const profiles = ["builder", "planner", "chat"];
-	assert.deepEqual(Array.from(listed.tools, tool => [...tool.profiles]), [profiles, profiles]);
+	const assigned = (config, alias) => profiles.filter(id => env.agentProfiles(config)[id].tools.includes(alias));
+	assert.deepEqual(Array.from(listed.tools, tool => assigned(JSON.parse(files.get("/config.json")), tool.alias)), [profiles, profiles]);
+	assert.ok(listed.tools.every(tool => !Object.hasOwn(tool, "profiles")));
 	const [search, read] = listed.tools.map(tool => tool.alias);
 	const session = mcp.forAgent(vfs, "planner", JSON.parse(files.get("/config.json")));
-	await mcp.select(vfs, listed, [search], false, "planner");
-	await mcp.select(vfs, listed, [read], false, "chat");
+	await env.writeAgentSettings({ toolAvailability: { planner: { [search]: false }, chat: { [read]: false } } });
 	await assert.rejects(session.call(search, {}, { signal }), /no longer enabled/);
 	const stillAdvertised = await session.filterTools(session.tools);
 	assert.ok(stillAdvertised.some(tool => tool.function.name === read));
 	names.push("latest");
 	const { servers: [refreshed] } = await mcp.discover(vfs, listed, signal);
-	assert.deepEqual(Array.from(refreshed.tools, tool => [...tool.profiles]), [["builder", "chat"], ["builder", "planner"], profiles]);
+	assert.deepEqual(Array.from(refreshed.tools, tool => assigned(JSON.parse(files.get("/config.json")), tool.alias)), [["builder", "chat"], ["builder", "planner"], profiles]);
 	assert.deepEqual(Array.from(refreshed.tools.slice(0, 2), tool => tool.alias), [search, read]);
 	const config = JSON.parse(files.get("/config.json"));
 	for (const profile of profiles) {
@@ -130,13 +139,45 @@ test("MCP discovery grants all profiles per new tool and preserves individual se
 		assert.ok(aliases.includes(refreshed.tools[2].alias));
 		assert.ok(aliases.includes(config.mcpServers[1].tools[0].alias));
 	}
-	const listedAliases = refreshed.tools.map(tool => tool.alias);
-	await mcp.select(vfs, refreshed, listedAliases, false);
-	const { servers: [cleared] } = await mcp.discover(vfs, refreshed, signal);
-	assert.ok(cleared.tools.every(tool => tool.profiles.length === 0));
-	await mcp.select(vfs, cleared, [search], true, "planner");
-	const [saved] = await mcp.read(vfs);
-	assert.deepEqual(Array.from(saved.tools, tool => [...tool.profiles]), [["planner"], [], []]);
+	const data = { useCase: "Find references", systemPrompt: "Read the sources.", tools: [search] };
+	putDefinition(files, "researcher", data);
+	const profile = env.customAgentProfile({ ...data, name: "researcher" });
+	const registry = await vm.runInContext("WorkstationToolRegistry", env).forProfile({
+		libraryVfs: vfs, profile, enabledTools: env.agentEnabledTools(profile, "coding")
+	}, config, signal);
+	assert.deepEqual(Array.from(registry.listTools(), item => item.function.name), [search]);
+	putDefinition(files, "researcher", { ...data, tools: [] });
+	assert.equal((await registry.mcp.filterTools(registry.listTools())).length, 0);
+	await assert.rejects(registry.mcp.call(search, {}, { signal }), /no longer enabled/);
+
+});
+
+test("file, table and terminal replies receive Builder instructions and only their page's selected tools", async () => {
+	const { env, files } = fixture();
+	const config = { agents: { profiles: { builder: { useCase: "Review", systemPrompt: "Include a short review.",
+		tools: ["read_file", "read_range", "run_bash"] } } } };
+	files.set("/config.json", JSON.stringify(config));
+	for (const script of ["studio-file-chat", "table-chat", "console-chat"]) env.loadBuilderScript(script + ".js");
+	env.loadBuilderScripts = async () => {};
+	const requests = [];
+	const client = { selectModel: () => ({ options: {} }), async streamChat(request) {
+		requests.push(request);
+		return { message: { role: "assistant", content: "Reviewed." } };
+	} };
+	const profile = env.agentProfiles(config).builder;
+	const options = { client, config: {}, profile, toolSettings: env.agentSettings(config), signal: new AbortController().signal,
+		instruction: "Review this." };
+	await env.StudioFileChat.run({ ...options, path: "/report.txt", source: "Text", definition: { systemPrompt: "Inspect <file>." } });
+	const table = new env.TableChat({ activeSheet: { name: "Report", format: "csv", rows: [], columns: [] } });
+	await table.ask({ ...options, documentName: "report.csv" });
+	const ConsoleChat = vm.runInContext("ConsoleChat", env);
+	const terminal = new ConsoleChat(client, { parse: () => [], renderer: { render: () => "" } });
+	await terminal.suggest({}, "Review this.", { signal: options.signal, runBash() {} });
+	await terminal.suggest({}, "Review this.", { signal: options.signal });
+	assert.deepEqual(requests.map(request => Array.from(request.tools, tool => tool.function.name)),
+		[["read_file"], ["read_range"], ["run_bash"], []]);
+	for (const request of requests) assert.match(request.messages[0].content, /Include a short review/);
+	assert.match(requests[0].messages[0].content, /Inspect \/report.txt/);
 });
 
 test("system prompt edits migrate legacy settings independently of inference configuration", async () => {
@@ -157,21 +198,52 @@ test("system prompt edits migrate legacy settings independently of inference con
 	await assert.rejects(library.save(title, { systemPrompt: "Stale edit." }), /changed in another page/);
 	assert.equal((await library.read("coding")).systemPrompt, "Explain <file>.");
 	assert.equal((await library.read("coding")).selectedTextInstructions, "Review <marked>.");
-	assert.equal(JSON.parse(files.get("/Agents/chat-title.json")).systemPrompt, "Create a short title.");
+	assert.equal(definitions(files)["chat-title"].systemPrompt, "Create a short title.");
 	assert.equal(JSON.parse(files.get(configPath)).apihost, "invalid model host");
 	const inference = vm.runInContext("llmClient.normalizeConfig({systemprompt: 'Legacy', systemPrompts: {chat: 'Custom'}})", env);
 	assert.ok(!Object.hasOwn(inference, "systemprompt") && !Object.hasOwn(inference, "systemPrompts"));
 });
 
-test("the definition library lists configured and user definitions and creates files without overwriting", async () => {
+test("Chat owns the former reply text and each selected profile supplies its own system message", async () => {
+	const { files, env, requests } = fixture({ completeChat() {
+		return Response.json({ choices: [{ message: { role: "assistant", content: "Done." }, finish_reason: "stop" }] });
+	} });
+	const store = new env.WorkspaceConfigStore(env.vfs);
+	const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, "../vfs-preload/config.json"), "utf8"));
+	const text = "You are not a very talkative chatbot, rather grumpy and terse. Unless asked otherwise, respond with just one sentence.";
+	assert.equal(env.agentProfiles(shipped).chat.instructions, text);
+	assert.equal(env.resolveAgentProfile("chat").instructions, text);
+	assert.ok(!Object.hasOwn(shipped.agentDefinitions, "chat"));
+	files.set("/config.json", JSON.stringify({ agents: { profiles: { chat: { systemPrompt: "Obsolete", tools: ["calculator"] } } },
+		agentDefinitions: { chat: { systemPrompt: "Speak briefly." }, Research: { useCase: "", systemPrompt: "Cite sources." } } }));
+	const library = await vm.runInContext("AgentDefinitions.open(new WorkspaceConfigStore(vfs))", env);
+	assert.ok(!library.names().has("chat"));
+	const saved = JSON.parse(files.get("/config.json"));
+	assert.deepEqual(saved.agents.profiles.chat, { systemPrompt: "Speak briefly.", tools: ["calculator"] });
+	assert.ok(!Object.hasOwn(saved.agentDefinitions, "chat"));
+	await library.save(await library.read("chat"), { systemPrompt: "Chat only." });
+	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example" };
+	for (const id of ["chat", "builder", "planner", "user:Research"]) {
+		const profiles = await vm.runInContext("AgentDefinitions.open(new WorkspaceConfigStore(vfs))", env);
+		const profile = await profiles.readProfile(id);
+		await env.runAgent({ client: env.llmClient.create(), config, profile, tools: [], messages: [{ role: "user", content: "Hello" }],
+			maxToolCalls: 1, signal: new AbortController().signal });
+		const system = requests.at(-1).messages.filter(message => message.role === "system");
+		assert.deepEqual(system, [{ role: "system", content: profile.instructions }]);
+		assert.equal(system[0].content.includes("Chat only."), id === "chat");
+	}
+	assert.equal((await store.read()).agents.profiles.chat.systemPrompt, "Chat only.");
+});
+
+test("the definition library lists configured and user definitions and creates configuration records without overwriting", async () => {
 	const { files, env } = fixture();
 	const data = { useCase: "Review", systemPrompt: "Check sources." };
 	files.set("/config.json", JSON.stringify({ agentDefinitions: { reviewer: data } }));
-	files.set("/Agents/expert.json", JSON.stringify(data));
-	files.set("/Agents/my-expert.json", JSON.stringify(data));
+	putDefinition(files, "expert", data);
+	putDefinition(files, "my-expert", data);
 	files.set("/Agents/nested/other.json", JSON.stringify(data));
 	const library = await vm.runInContext("AgentDefinitions.open(new WorkspaceConfigStore(vfs))", env);
-	const names = () => library.names([...files.keys()].filter(key => key.startsWith("/Agents/")).map(key => key.slice(8)));
+	const names = () => library.names();
 	assert.ok(names().has("expert") && names().has("reviewer") && names().has("my-expert"));
 	assert.ok(!names().has("Expert") && !names().has("nested/other"));
 	const previous = new Map(files);
@@ -182,16 +254,72 @@ test("the definition library lists configured and user definitions and creates f
 	assert.deepEqual(files, previous);
 	const created = await library.create("research-expert");
 	assert.equal(created.name, "research-expert");
-	assert.deepEqual(JSON.parse(files.get("/Agents/research-expert.json")), { useCase: "", systemPrompt: "" });
+	assert.deepEqual(definitions(files)["research-expert"], { useCase: "", systemPrompt: "" });
 	assert.ok(names().has(created.name));
 	await library.save(created, data);
 	assert.equal((await library.read(created.name)).systemPrompt, data.systemPrompt);
+	assert.deepEqual(await env.vfs.ls("/Agents/"), ["nested/other.json"]);
+});
+
+test("profile names are unique across types, capitalization and concurrent library sessions", async () => {
+	const { files, env } = fixture();
+	const open = () => vm.runInContext("AgentDefinitions.open(new WorkspaceConfigStore(vfs))", env);
+	const [first, second] = await Promise.all([open(), open()]);
+	const automation = { useCase: "", systemPrompt: "", mission: "", knowledge: "", sensors: [] };
+	files.set("/config.json", JSON.stringify({ agentDefinitions: { Mentor: { useCase: "", systemPrompt: "" } } }));
+	for (const name of ["builder", "PLANNER", "Chat", "expert", "coding", "mentor"]) {
+		await assert.rejects(first.create(name), /already exists/);
+		await assert.rejects(second.create("Automation/" + name, automation), /already exists/);
+	}
+	const attempts = await Promise.allSettled([first.create("Review"), second.create("Automation/review", automation)]);
+	assert.deepEqual(attempts.map(attempt => attempt.status).sort(), ["fulfilled", "rejected"]);
+	assert.match(attempts.find(attempt => attempt.status === "rejected").reason.message, /already exists/);
+	const winner = attempts.find(attempt => attempt.status === "fulfilled").value.name;
+	await assert.rejects(first.create("REVIEW"), /already exists/);
+	await assert.rejects(second.create("Automation/REVIEW", automation), /already exists/);
+	await first.remove(winner);
+	await second.create("Automation/Review", automation);
+	await assert.rejects(first.create("review"), /already exists/);
+	assert.ok(definitions(files)["Automation/Review"]);
+});
+
+test("Automation profiles persist their starting state and give each instance independent working data", async () => {
+	const { files, env } = fixture();
+	const library = await vm.runInContext("AgentDefinitions.open(new WorkspaceConfigStore(vfs))", env);
+	const data = { useCase: "Maintain the manual", systemPrompt: "Keep a review log.",
+		access: "planner", tools: ["read_file"], mission: "Find outdated examples.",
+		knowledge: "Start with the configuration chapters.", sensors: [] };
+	const key = "Automation/manual-review";
+	await library.create("interactive-review");
+	await library.create(key, data);
+	const saved = await library.read(key);
+	const edited = await library.save(saved, { mission: "Review changed examples." });
+	await assert.rejects(library.save(saved, { mission: "Conflicting target." }), /changed in another page/);
+	await assert.rejects(library.save(edited, { knowledge: 42 }), /Invalid knowledge/);
+	await assert.rejects(library.save(edited, { sensors: "undefined" }), /sensors must be a list/);
+	await assert.rejects(library.create("Automation/../chat", data), /Unknown agent definition/);
+	assert.ok(library.names().has(key));
+	assert.deepEqual(Array.from(await env.listCustomAgentNames(env.vfs)), ["interactive-review"]);
+	const profile = env.customAgentProfile(await library.read(key));
+	const instance = () => env.createAgentInstance(profile, profile.tools);
+	const first = instance(), second = instance();
+	assert.equal(first.profileId, "automation:manual-review");
+	first.mission = "Check the export examples first.";
+	first.knowledge += "\nFound an outdated export example.";
+	first.sensors.push("instance-local");
+	assert.equal(second.mission, "Review changed examples.");
+	assert.equal(second.knowledge, data.knowledge);
+	assert.deepEqual(Array.from(second.sensors), []);
+	assert.deepEqual(Array.from(profile.sensors), []);
+	assert.deepEqual(definitions(files)[key], { ...data, mission: second.mission });
+	await library.remove(key);
+	assert.ok(!definitions(files)[key] && definitions(files)["interactive-review"]);
 });
 
 test("the library protects system definitions and persistently removes only the chosen user definition", async () => {
 	const { files, env } = fixture();
 	const data = { useCase: "Research", systemPrompt: "Check sources." };
-	const config = { agentDefinitions: { chat: data, supervisor: { ...data, system: true }, reviewer: data } };
+	const config = { agentDefinitions: { chat: data, supervisor: { ...data, system: true }, reviewer: data, unopened: data } };
 	files.set("/config.json", JSON.stringify(config));
 	const open = () => vm.runInContext("AgentDefinitions.open(new WorkspaceConfigStore(vfs))", env);
 	const library = await open();
@@ -199,38 +327,39 @@ test("the library protects system definitions and persistently removes only the 
 		assert.ok(library.isSystem(name));
 		await library.read(name);
 		await assert.rejects(library.remove(name), /system definition/);
-		assert.ok(files.has("/Agents/" + name + ".json"));
+		assert.ok(!files.has("/Agents/" + name + ".json"));
 	}
+	await library.remove("unopened");
+	assert.equal((await open()).names().has("unopened"), false);
 	const reviewer = await library.read("reviewer");
 	const otherTab = await open();
 	await library.create("other");
 	assert.equal(library.isSystem("reviewer"), false);
 	await library.remove("reviewer");
-	assert.equal(files.has("/Agents/reviewer.json"), false);
-	assert.equal((await open()).names([]).has("reviewer"), false);
+	assert.equal(Object.hasOwn(definitions(files), "reviewer"), false);
+	assert.equal((await open()).names().has("reviewer"), false);
 	await assert.rejects(otherTab.read("reviewer"), /Missing/);
 	await assert.rejects(library.save(reviewer, { systemPrompt: "Stale edit" }));
-	assert.equal(files.has("/Agents/reviewer.json"), false);
-	assert.ok(files.has("/Agents/other.json"));
-	assert.deepEqual(JSON.parse(files.get("/config.json")).agentDefinitions, { chat: data, supervisor: config.agentDefinitions.supervisor });
+	assert.equal(Object.hasOwn(definitions(files), "reviewer"), false);
+	assert.ok(Object.hasOwn(definitions(files), "other"));
 	await library.remove("other");
-	assert.equal(files.has("/Agents/other.json"), false);
+	assert.deepEqual(definitions(files), { supervisor: config.agentDefinitions.supervisor });
+	assert.equal(JSON.parse(files.get("/config.json")).agents.profiles.chat.systemPrompt, data.systemPrompt);
+	assert.equal(Object.hasOwn(definitions(files), "other"), false);
 	await assert.rejects(library.remove("../config"), /Unknown agent definition/);
 	const changed = JSON.parse(files.get("/config.json"));
 	changed.agentDefinitions.promoted = { ...data, system: true };
 	files.set("/config.json", JSON.stringify(changed));
-	files.set("/Agents/promoted.json", JSON.stringify(data));
 	await assert.rejects(library.remove("promoted"), /system definition/);
-	assert.ok(files.has("/Agents/promoted.json"));
+	assert.ok(definitions(files).promoted.system);
 });
 
 test("follow-ups use current agent settings and retain the requests sent on earlier turns", async () => {
 	const { files, requests, session, timeline } = fixture({ completeChat() {
 		return Response.json({ choices: [{ message: { role: "assistant", content: "Done." }, finish_reason: "stop" }] });
 	} });
-	const file = "/Agents/chat.json";
-	const defaults = JSON.parse(fs.readFileSync(path.join(__dirname, "../vfs-preload" + file), "utf8"));
-	files.set(file, JSON.stringify({ ...defaults, systemPrompt: "First system.", userPromptInstructions: "Retired template: <prompt>" }));
+	const defaults = JSON.parse(fs.readFileSync(path.join(__dirname, "../vfs-preload/config.json"), "utf8")).agents.profiles.chat;
+	putDefinition(files, "chat", { ...defaults, systemPrompt: "First system.", userPromptInstructions: "Retired template: <prompt>" });
 	const key = await timeline.create();
 	const editor = session();
 	await editor.open(key);
@@ -240,22 +369,24 @@ test("follow-ups use current agent settings and retain the requests sent on earl
 	const next = session();
 	await next.open(key);
 	assert.equal(next.turns[0].prompt, "$&");
-	files.set(file, JSON.stringify({ ...defaults, systemPrompt: "Second system." }));
+	const config = JSON.parse(files.get("/config.json"));
+	config.agents.profiles.chat.systemPrompt = "Second system.";
+	files.set("/config.json", JSON.stringify(config));
 	assert.equal(await next.reply(next.addTurn({ prompt: "new text" }), context), true);
 	assert.match(requests[1].messages[0].content, /^Second system\./);
 	assert.deepEqual(requests[1].messages.filter(message => message.role === "user"),
 		[{ role: "user", content: "$&" }, { role: "user", content: "new text" }]);
 });
 
-test("the reserved worker selects Expert for Chat, including busy fallback, and preserves earlier prompts", async () => {
+test("Chat keeps its profile when a busy worker falls back to an Expert model", async () => {
 	const { files, requests, session, timeline, env } = fixture({ completeChat() {
 		return Response.json({ choices: [{ message: { role: "assistant", content: "Done." }, finish_reason: "stop" }] });
 	} });
 	const primary = { chatProvider: "api", apihost: "https://model.invalid", model: "primary" };
 	const secondary = { ...primary, model: "secondary", expert: true };
 	files.set("/config.json", JSON.stringify({ ...primary, workers: { default: { models: [primary, secondary] } } }));
-	files.set("/Agents/chat.json", JSON.stringify({ useCase: "Chat", systemPrompt: "Regular reply." }));
-	files.set("/Agents/expert.json", JSON.stringify({ useCase: "Expert", systemPrompt: "Weigh the evidence." }));
+	putDefinition(files, "chat", { useCase: "Chat", systemPrompt: "Regular reply." });
+	putDefinition(files, "expert", { useCase: "Expert", systemPrompt: "Weigh the evidence." });
 	const config = await timeline.readModelConfig();
 	const context = { config, prepare() {} };
 	const key = await timeline.create();
@@ -266,8 +397,7 @@ test("the reserved worker selects Expert for Chat, including busy fallback, and 
 		const turn = editor.addTurn({ prompt: "proposal" });
 		assert.equal(await editor.reply(turn, context), true, turn.note);
 		assert.equal(requests[0].model, "secondary");
-		assert.match(requests[0].messages[0].content, /^Weigh the evidence\./);
-		assert.doesNotMatch(requests[0].messages[0].content, /Regular reply/);
+		assert.equal(requests[0].messages[0].content, "Regular reply.");
 		assert.equal(requests[0].messages[1].content, "proposal");
 	} finally { busy.release(); }
 	const next = session();
@@ -824,8 +954,8 @@ test("ask_experts gathers idle experts concurrently and returns their independen
 		{ chatProvider: "browser", chatLocalPrimary: "local", expert: true }, { ...api("failed-expert"), expert: true }];
 	files.set("/config.json", JSON.stringify({ ...models[0], defaultWorker: "team", workers: { team: { models } },
 		agents: { toolAvailability: { chat: { ask_experts: true } } } }));
-	files.set("/Agents/chat.json", JSON.stringify({ useCase: "chat", systemPrompt: "Coordinator only." }));
-	files.set("/Agents/expert.json", JSON.stringify({ useCase: "expert", systemPrompt: "Independent review." }));
+	putDefinition(files, "chat", { useCase: "chat", systemPrompt: "Coordinator only." });
+	putDefinition(files, "expert", { useCase: "expert", systemPrompt: "Independent review." });
 	const config = await timeline.readModelConfig();
 	const worker = env.llmClient.configuredWorker(config);
 	const held = await env.llmClient.reserveModelFromWorker({ ...worker, reload: undefined, models: [models[2]] });
@@ -864,8 +994,8 @@ test("the Expert Panel button applies the saved Expert definition to each consul
 	const models = ["coordinator", "one", "two"].map(model => ({ chatProvider: "api", apihost: "https://model.invalid",
 		model, expert: model !== "coordinator" }));
 	files.set("/config.json", JSON.stringify({ ...models[0], workers: { default: { models } } }));
-	files.set("/Agents/chat.json", JSON.stringify({ useCase: "chat", systemPrompt: "Summarize." }));
-	files.set("/Agents/expert.json", JSON.stringify({ useCase: "expert", systemPrompt: "Assess independently." }));
+	putDefinition(files, "chat", { useCase: "chat", systemPrompt: "Summarize." });
+	putDefinition(files, "expert", { useCase: "expert", systemPrompt: "Assess independently." });
 	const editor = session();
 	await editor.open(await timeline.create());
 	const turn = editor.addTurn({ prompt: "the plan" });

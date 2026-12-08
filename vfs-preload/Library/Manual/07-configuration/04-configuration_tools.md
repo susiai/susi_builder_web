@@ -1,20 +1,20 @@
 # Tools, function calling, and agent profiles
 
-[Configuration → Tools](https://susi.ai/configuration_tools.html) controls which functions a model can request and describes them to the model. A tool call asks Builder to do something outside text generation, such as calculating a value, reading an attachment, searching files, or running code.
+[Configuration → Tools](https://susi.ai/configuration_tools.html) lists the built-in tools and lets you edit their descriptions and the maximum calls per reply. A tool call asks Builder to do something outside text generation, such as calculating a value, reading an attachment, searching files, or running code.
 
 ## Enable a tool for the right profile
 
-Find the tool in **Tool definitions**, use the checkbox for the intended profile, and choose **Save settings**. A dash means the tool is outside that profile’s scope.
+Open [Agent Profiles](03-configuration_agents.md), select the profile, check the tools it should receive, and choose **Save profile**. The Workspace profiles start with these defaults.
 
 - **Chat** serves general conversations and both chat starters. Its supported tools can include a calculator, a date and time lookup, web fetching, and, in Chat and Workbench Chat, attachments and Library searches. A generated app searches its own workspace.
 - **Planner** can read and search a selected project and review it. When configured, it can read a shared browser app. Use it for inspection and planning.
 - **Builder** can change project files and run enabled tools such as Bash, Python, and JavaScript. Code Studio File chat, Linux Terminal Console Chat, and Table Chat use a subset of the Builder tools appropriate to their screen.
 
-A tool may also need a ready runtime, a selected project, an active connector, or approval. **Browser Connector** controls permission for interactive browser actions. **MCP connectors** controls which external tools the servers expose to the agent. The file and folder checkboxes in [Library Editor](../06-library/02-library_editor.md) control which documents each Library search can return.
+A tool may also need a ready runtime, a selected project, an active connector, or approval. **Browser Connector** controls permission for interactive browser actions. **MCP connectors** discovers external tools for selection in Agent Profiles. The file and folder checkboxes in [Library Editor](../06-library/02-library_editor.md) control which documents each Library search can return.
 
 ## Consult a research team with ask_experts
 
-In **Chat Models**, mark at least two worker entries as **Expert** to unlock the tool switches. With fewer than two, hover over a disabled switch for the setup requirement. In **Tools**, enable `ask_experts` for Chat, Planner, or Builder and choose **Save settings**. Each profile starts with this tool off. To consult the team for one message in Chat or Coding Agent regardless of that preference, choose **Expert Panel** beside **Send**. Each consulted model uses the [expert agent definition](03-configuration_agents.md) to evaluate the question and conversation. The experts answer without tools before the normal worker model receives the question and their answers.
+In **Agent Profiles**, select the profile, enable `ask_experts`, and choose **Save profile**. To use the tool, mark at least two worker entries as **Expert** in **Chat Models**. Each profile starts with this tool off. To consult the team for one message in Chat or Coding Agent regardless of that preference, choose **Expert Panel** beside **Send**. Each consulted model uses the [expert agent definition](03-configuration_agents.md) to evaluate the question and conversation. The experts answer without tools before the normal worker model receives the question and their answers.
 
 For example, ask “Consult the experts about the two storage designs we discussed. Which trade-offs matter most?” The tool takes one argument, `prompt`. Each idle expert receives the conversation context and that prompt as its next user message. This includes earlier tool results and attachments present in the context. For API experts, this information goes to their configured endpoints.
 
@@ -22,7 +22,7 @@ The experts answer independently and concurrently. The live progress panel shows
 
 ## Search the Library in Chat and Coding Agent
 
-All four Library searches are on by default for Chat, Planner, and Builder. The **Chat** column controls both the Chat page and the Chat profile in Coding Agent. Choose a checkbox in **Planner** or **Builder** to change that profile independently. The tool description helps the model choose a shelf.
+All four Library searches are on by default for Chat, Planner, and Builder. The **Chat** profile supplies the selections for Chat and for Chat in Coding Agent. Each profile saves its own selections. The tool description helps the model choose a shelf.
 
 | Tool | When to use it | Example query |
 | --- | --- | --- |

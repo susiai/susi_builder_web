@@ -4,105 +4,201 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>Agent Definitions for Chat and Code Studio · SUSI Builder</title>
-		<meta name="description" content="Edit the agent definitions that guide Chat replies, expert assessments, conversation titles, notebook summaries, and Code Studio file edits in SUSI Builder." />
-		<meta name="keywords" content="agent definitions, Expert Panel, system prompts, Code Studio selected text" />
+		<title>Agent Profiles · SUSI Builder</title>
+		<meta name="description" content="Define profiles for Chat, Coding Agent, and Automation. Set initial tools and instructions, and give an Automation agent its starting mission and knowledge." />
+		<meta name="keywords" content="agent profiles, automation mission, agent knowledge, sensors, Coding Agent" />
 		<link rel="canonical" href="https://susi.ai/configuration_agents.html" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/configuration_agents.html" />
-		<meta property="og:title" content="Agent Definitions for Chat and Code Studio · SUSI Builder" />
-		<meta property="og:description" content="Edit the agent definitions that guide Chat replies, expert assessments, conversation titles, notebook summaries, and Code Studio file edits in SUSI Builder." />
+		<meta property="og:title" content="Agent Profiles · SUSI Builder" />
+		<meta property="og:description" content="Define profiles for Chat, Coding Agent, and Automation. Set initial tools and instructions, and give an Automation agent its starting mission and knowledge." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/chat-model-settings.css" />
 		<style>
-			#agent-library { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--panel-padding); }
-			#agent-library > form { display: grid; min-width: 0; margin: 0; }
-			#agent-library fieldset { min-width: 0; margin: 0; }
-			#agent-library legend { padding-inline: .4rem; font-weight: 700; }
-			#agent-library + details { margin-top: 1rem; }
-			[data-agent-list] { container-type: inline-size; }
-			[data-agent-list] h2 { font-size: 1rem; margin: .75rem 0 .4rem; }
-			[data-agent-list] .settings-card label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; margin: 0; cursor: pointer; }
-			[data-agent-list] .settings-card button { display: grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: .35rem; }
-			[data-user-agents]:not(:empty) + p { display: none; }
-			[data-agent-list] input[type="radio"] { width: 1rem; height: 1rem; margin: 0; }
-			[data-new-agent] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: .3rem .6rem; margin: 1rem 0 0; }
-			[data-new-agent] label { grid-column: 1 / -1; margin: 0; }
-			[data-new-agent] input { min-width: 0; margin: 0; }
-			@container (max-width: 17rem) { [data-new-agent] { grid-template-columns: 1fr; } }
-			[data-agent-editor] label { display: block; margin-block: 1rem; }
-			[data-agent-editor] label[hidden] { display: none; }
-			[data-agent-editor] textarea { display: block; width: 100%; margin-top: .35rem; box-sizing: border-box; }
-			[data-agent-editor] [role="status"]:empty { margin: 0; }
-			[data-error] { color: var(--color-accent-detail); }
-			@media (max-width: 42rem) { #agent-library { grid-template-columns: 1fr; } }
+			#profile-page { display: grid; grid-template-columns: minmax(17rem, 1fr) minmax(0, 1.6fr); align-items: start; gap: var(--panel-padding, 1rem); }
+			#profile-page fieldset { min-inline-size: 0; margin: 0; }
+			#profile-page legend { padding-inline: .35rem; font-weight: 700; }
+			#profile-page [hidden] { display: none; }
+			#profile-page form { margin: 0; min-width: 0; }
+			#profile-page .field { margin-block: 0 .85rem; }
+			#profile-page textarea { display: block; min-height: 3.5rem; }
+			#profile-page .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+			#profile-library { container-type: inline-size; }
+			#profile-table { table-layout: fixed; margin: 0 0 1rem; }
+			#profile-table .radio-column { width: 2rem; }
+			#profile-table td { vertical-align: top; padding: .65rem .4rem; }
+			#profile-table tbody tr:hover { background: transparent; }
+			#profile-table input[type="radio"] { display: block; margin: .25rem auto 0; }
+			.profile-row-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+			.profile-row-heading button { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; padding: .35rem; }
+			.profile-row-heading button img { width: 1rem; height: 1rem; }
+			.profile-name { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; margin: 0; cursor: pointer; }
+			.profile-type, .profile-summary { color: var(--color-muted); font-weight: normal; }
+			.profile-summary { margin: .25rem 0 0; white-space: pre-wrap; font-size: .9rem; }
+			.profile-summary:empty { margin: 0; }
+			#purpose-field { margin: 0 0 1rem; }
+			#purpose-field label { font-size: .8rem; }
+			#profile-purpose { field-sizing: content; }
+			#profile-create fieldset { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding: 0; border: 0; }
+			#profile-create fieldset legend { padding: 0; font-size: .9rem; }
+			#profile-create fieldset label { display: inline-flex; align-items: center; gap: .35rem; font-weight: normal; }
+			#profile-editor :is(textarea, select, input):disabled { opacity: .6; }
+			#profile-create { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem .5rem; align-items: stretch; }
+			#profile-create label { grid-column: 1 / -1; margin: 0; }
+			#profile-create input { min-width: 0; margin: 0; }
+			#profile-copy { grid-column: 1 / -1; }
+			#profile-sensors { display: block; min-height: 2.4rem; padding: .5rem .75rem; border: 1px solid var(--color-border); border-radius: var(--radius); }
+			#profile-tools { margin-block-end: 1rem; }
+			#profile-tools summary { cursor: pointer; margin-block-end: .6rem; }
+			#tool-table { table-layout: fixed; border-spacing: 0; border-collapse: separate; margin: .5rem 0 0; border: 1px solid var(--color-border); border-radius: var(--radius); }
+			#tool-table .tool-name-column { width: 35%; }
+			#tool-table .tool-enabled-column { width: 4.8rem; }
+			#tool-table thead th { position: sticky; top: 0; z-index: 1; }
+			#tool-table :is(th, td) { padding: .4rem .5rem; vertical-align: middle; }
+			#tool-table :is(th, td):last-child { text-align: center; }
+			#tool-table label { margin: 0; cursor: pointer; }
+			#tool-table code { color: var(--color-primary); overflow-wrap: anywhere; }
+			#tool-table input { width: 1.15rem; height: 1.15rem; vertical-align: middle; }
+			.tool-description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .82rem; color: var(--color-muted); }
+			.tool-description:focus { white-space: pre-wrap; overflow-wrap: anywhere; }
+			#profile-status { grid-column: 1 / -1; margin: 0; }
+			#profile-status[data-error] { color: var(--color-accent-detail); }
+			#profile-page + details { margin-top: 1rem; }
+			@container (max-width: 18rem) { #profile-create { grid-template-columns: 1fr; } }
+			@media (max-width: 44rem) { #profile-page { grid-template-columns: minmax(0,1fr); } }
+			@media (max-width: 30rem) { #profile-create { grid-template-columns: 1fr; } }
 		</style>
 		<script defer src="js/navigation-frame.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/workspace-config-store.js"></script>
 		<script defer src="js/agent-defaults.js"></script>
 		<script defer src="js/agent-definitions.js"></script>
-		<script defer src="js/agent-definition-form.js"></script>
+		<script defer src="js/llm-client.js"></script>
+		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/workstation-tools.js"></script>
+		<script defer src="js/agent-settings.js"></script>
+		<script defer src="js/agent-runtime.js"></script>
+		<script defer src="js/agent-profiles.js"></script>
 	</head>
 	<body>
 		<iframe id="site-menu" title="Pages" src="navigation.html#agent-definitions"></iframe>
 		<header>
-			<h1>Agent Definitions</h1>
-			<p>An agent runs a model on an inference engine with a definition that guides its replies.</p>
+			<h1>Agent Profiles</h1>
+			<p>A profile defines an agent’s initial purpose, instructions, and tools. Automation profiles also define a starting mission and knowledge for each new agent.</p>
 		</header>
 		<div id="layout">
 			<main>
-				<div id="agent-library">
-					<fieldset class="settings-panel" data-agent-list disabled>
-						<legend>Definition library</legend>
-						<h2 id="system-definitions">System definitions</h2>
-						<ol class="settings-list" aria-labelledby="system-definitions" data-system-agents></ol>
-						<h2 id="user-definitions">User definitions</h2>
-						<ol class="settings-list" aria-labelledby="user-definitions" data-user-agents></ol>
-						<p>No user definitions yet.</p>
-						<template data-delete-agent>
-							<button type="button"><img src="icons/action-edit-delete.svg" width="16" height="16" alt="" /></button>
+				<div id="profile-page">
+					<fieldset id="profile-library" class="settings-panel" disabled>
+						<legend id="library-title">Profile library</legend>
+						<table id="profile-table" aria-labelledby="library-title">
+							<colgroup><col class="radio-column" /><col /></colgroup>
+							<tbody id="profile-rows"></tbody>
+						</table>
+						<template id="profile-row">
+							<tr>
+								<td><input type="radio" name="selected-profile" /></td>
+								<td>
+									<div class="profile-row-heading"><label class="profile-name"><strong></strong> <small class="profile-type"></small></label></div>
+									<p class="profile-summary"></p>
+								</td>
+							</tr>
 						</template>
-						<form data-new-agent>
-							<label for="definition-name">Definition name</label>
-							<input id="definition-name" name="name" required pattern="[A-Za-z0-9_\-]+" title="Use letters, numbers, underscores, or hyphens." />
-							<button type="submit">Add definition</button>
+						<template id="custom-profile-delete">
+							<button type="button"><img src="icons/action-edit-delete.svg" alt="" /></button>
+						</template>
+						<details id="purpose-field">
+							<summary>Edit selected purpose</summary>
+							<label for="profile-purpose">Purpose</label>
+							<textarea id="profile-purpose" form="profile-form" rows="2"></textarea>
+						</details>
+						<form id="profile-create">
+							<fieldset>
+								<legend>New profile type</legend>
+								<label><input type="radio" name="kind" value="interactive" checked /> Coding Agent</label>
+								<label><input type="radio" name="kind" value="automation" /> Automation</label>
+							</fieldset>
+							<label for="profile-name">New profile name</label>
+							<input id="profile-name" required pattern="[A-Za-z0-9_\-]+" title="Choose a unique name using letters, numbers, underscores, or hyphens." placeholder="documentation-reviewer" />
+							<button type="submit">Create</button>
+							<button type="submit" id="profile-copy">Duplicate selected profile</button>
 						</form>
 					</fieldset>
-					<form>
-						<fieldset class="settings-panel" data-agent-editor disabled>
-							<legend>Agent Definition</legend>
-							<label>Use case<textarea name="useCase" rows="2"></textarea></label>
-							<label>System prompt<textarea name="systemPrompt" rows="6"></textarea></label>
-							<label hidden>Selected text instructions<textarea name="selectedTextInstructions" rows="5"></textarea></label>
-							<button type="submit" disabled>Save definition</button>
-							<button type="button" data-restore-definition>Restore defaults</button>
-							<p role="status"></p>
+					<form id="profile-form">
+						<fieldset id="profile-editor" class="settings-panel" disabled>
+							<legend id="profile-title">Profile settings</legend>
+							<div class="field"><label for="profile-prompt">Instructions</label><textarea id="profile-prompt" rows="5"></textarea></div>
+							<div id="automation-fields">
+								<div class="field">
+									<label for="profile-mission">Mission</label>
+									<textarea id="profile-mission" rows="3" aria-describedby="mission-help"></textarea>
+									<small id="mission-help">The initial target. Each agent can revise its own mission.</small>
+								</div>
+								<div class="field">
+									<label for="profile-sensors">Sensors</label>
+									<output id="profile-sensors"></output>
+									<small id="sensor-help">Sensor definitions will be available in a later version.</small>
+								</div>
+								<div class="field">
+									<label for="profile-knowledge">Knowledge</label>
+									<textarea id="profile-knowledge" rows="5" aria-describedby="knowledge-help"></textarea>
+									<small id="knowledge-help">Starting documentation. Each agent can extend its own copy.</small>
+								</div>
+							</div>
+							<div class="field"><label for="profile-selection">Selected text instructions</label><textarea id="profile-selection" rows="4"></textarea></div>
+							<details id="profile-tools" open>
+								<summary>Tools <span id="tool-count"></span></summary>
+								<p id="prompt-tool-help" hidden>This built-in task has a fixed tool set.</p>
+								<label for="tool-search">Find a tool</label><input id="tool-search" type="search" />
+								<table id="tool-table" aria-label="Tool selection for the selected profile">
+									<colgroup><col class="tool-name-column" /><col /><col class="tool-enabled-column" /></colgroup>
+									<thead><tr><th scope="col">Tool</th><th scope="col">Description</th><th scope="col">Enabled</th></tr></thead>
+									<tbody id="tool-choices"></tbody>
+								</table>
+								<template id="tool-row">
+									<tr>
+										<th scope="row"><label><code></code></label></th>
+										<td><span class="tool-description" tabindex="0"></span></td>
+										<td><input type="checkbox" /></td>
+									</tr>
+								</template>
+							</details>
+							<div class="actions">
+								<button id="profile-save" type="submit">Save profile</button>
+								<button id="profile-restore" type="button">Restore defaults</button>
+							</div>
 						</fieldset>
 					</form>
+					<p id="profile-status" role="status">Loading profiles…</p>
 				</div>
 				<details>
-					<summary>How do I customize an agent?</summary>
-					<p>Choose <b>chat</b> to guide replies, <b>chat-title</b> to name a conversation or notebook entry, or <b>chat-summary</b> to shape the essay in the <a href="library_notebook.html">Interaction Notebook</a>. For a decision log, try “Describe each decision, its rationale, and the remaining questions.” Save the definition and create a notebook entry.</p>
-					<p>Choose <b>expert</b> to guide worker models marked Expert in <a href="configuration_chat_models.html">Chat Models</a>. A single marked model uses this definition for its Chat replies. Mark at least two to use <b>Expert Panel</b> in Chat or Coding Agent. Each available expert assesses the question and conversation independently.</p>
-					<p>In <a href="build_codestudio.html">Code Studio</a>, <b>coding</b> inserts the open path at <code>&lt;file&gt;</code> in its system prompt. Selecting a passage adds its line range and a fenced quote at <code>&lt;marked&gt;</code> in the user message.</p>
-					<p>To create your own definition, enter a name such as <code>research-expert</code> and choose <b>Add definition</b>. Edit its use case and system prompt, then choose <b>Save definition</b>. The library also lists definition files you place in the workspace’s <code>/Agents/</code> folder. To delete a user definition, choose the trash button beside its name and confirm. System definitions are protected from deletion.</p>
+					<summary>Where does a saved profile take effect?</summary>
+					<p><b>Chat</b> uses the Chat profile. <b>Coding Agent</b> uses the Workspace or Custom profile you select for the reply. <b>Code Studio</b>, <b>Linux Terminal</b>, and <b>Table Chat</b> use Builder’s instructions and the selected tools that work on the open file, terminal session, or table.</p>
+					<p>Saving a profile updates <code>/config.json</code> and takes effect on the next reply. A new Chat app copies the Chat profile’s instructions and supported built-in tools when you create the app. Each Automation profile supplies the initial state for a future persistent agent.</p>
+				</details>
+				<details>
+					<summary>How do I create a read-only review profile?</summary>
+					<p>Choose the radio button beside <b>Planner</b> in the profile table. Each row shows the profile’s type and purpose. Choose <b>Edit selected purpose</b> below the table to change it. Custom rows also have a Delete button beside the name. To copy Planner, enter <code>documentation-reviewer</code> as the new name, and choose <b>Duplicate selected profile</b>. Give it instructions such as “Read the project documentation and list outdated examples with their file paths.” Select inspection tools such as <code>read_file</code> and <code>search_files</code>, then save. Open <a href="build_codingagent.html">Coding Agent</a> and choose your profile to try it.</p>
+					<p>Choose <b>Create</b> for a blank profile with no tools selected. Each name is unique across the library, regardless of capitalization. The table lists every built-in tool and the functions discovered by your MCP connectors. Hover over a description or focus it to read the full text, then use <b>Enabled</b> to grant the tool. Each page also limits tools to the files, connectors, and runtimes it supports. Edit shared tool descriptions and the call limit in <a href="configuration_tools.html">Tools</a>.</p>
+				</details>
+				<details>
+					<summary>How do I define an Automation agent’s starting state?</summary>
+					<p>Choose <b>Automation</b> under <b>New profile type</b>, enter a name, and choose <b>Create</b>. For a documentation review, set <b>Mission</b> to “Identify examples that need updating” and put the project’s documentation paths and review criteria in <b>Knowledge</b>. Choose <b>Save profile</b> to keep these starting values for future agents.</p>
+					<p>An agent can overwrite its mission as the target changes and add findings to its own knowledge. <b>Sensors</b> is reserved for recognition functions. Creating the profile saves a definition for future use in Automation.</p>
+				</details>
+				<details>
+					<summary>What happens to a Chat or Coding Agent after a reply?</summary>
+					<p>An agent has its own working state. A tool can change that state during a reply. When the reply ends, the agent’s lifetime ends. On the next turn, Chat or Coding Agent creates another agent from the profile and supplies the conversation history.</p>
+					<p>For example, saving new instructions for Planner affects the next reply started with Planner. Duplicating Planner creates another reusable profile.</p>
+				</details>
+				<details>
+					<summary>Which instructions do Chat and Code Studio use?</summary>
+					<p>Chat uses the instructions on the <b>Chat</b> profile. Coding Agent uses the profile selected for that reply. The Expert Panel uses <b>expert</b> for its independent assessments. <b>chat-title</b> names conversations and notebook entries. <b>chat-summary</b> writes the essay for the <a href="library_notebook.html">Interaction Notebook</a>.</p>
+					<p>The <b>coding</b> prompt in <a href="build_codestudio.html">Code Studio</a> uses <code>&lt;file&gt;</code> for the current path and <code>&lt;marked&gt;</code> for selected text. File chat uses the Builder profile’s file tools.</p>
 				</details>
 			</main>
 		</div>
-		<script>
-			document.addEventListener("DOMContentLoaded", async () => {
-				const form = document.getElementById("agent-library");
-				try {
-					const vfs = await window.vfsReady;
-					const library = await AgentDefinitions.open(new WorkspaceConfigStore(vfs));
-					await mountAgentDefinitionForm(form, library, await vfs.ls("/Agents/"));
-				} catch (error) {
-					form.querySelector('[role="status"]').textContent = error.message || String(error);
-				}
-			});
-		</script>
 	</body>
 </html>

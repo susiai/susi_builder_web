@@ -2,6 +2,8 @@
 
 [Chat](https://susi.ai/chat.html) is for questions, writing, discussion, and analysis of files you attach. It uses the **Chat** profile. To have an agent read or change the files of an app, select the app in [Coding Agent](05-build-tools/01-build_codingagent.md).
 
+Chat creates a fresh agent from the [Chat profile](07-configuration/03-configuration_agents.md) each time you send a message. The agent uses the conversation history for context. Its working state lasts for that reply.
+
 ## Send a message and manage replies
 
 1. Choose **New Chat** above the conversation to start a separate chat. The button is also visible when the Timeline is closed.
@@ -27,14 +29,14 @@ When enabled in [Voice Models](07-configuration/02-configuration_voice_models.md
 
 ## Model choice and available tools
 
-To use an external tool in Chat, open [MCP connectors](07-configuration/05-configuration_mcp.md). Find the function you want to use and check **Chat** below its description. Send a message asking a tool-capable model to use that function.
+To use an external tool in Chat, open [MCP connectors](07-configuration/05-configuration_mcp.md). Refresh the server’s tools, then open the **Chat** profile in [Agent Profiles](07-configuration/03-configuration_agents.md), enable the function, and save. Send a message asking a tool-capable model to use that function.
 
-Mark at least two worker models as **Expert** in Chat Models to show **Expert Panel** beside **Send**. Type your question and choose **Expert Panel** to ask the idle experts in parallel. The progress panel lists each expert and counts how many requests have finished. It shows which models are working, have answered, failed, or were skipped because they were busy. Browser model downloads show a percentage when their size is known. Each expert uses the [expert agent definition](07-configuration/03-configuration_agents.md) to assess your question and the conversation so far. The usual worker model then reads their answers and replies. The button works even with the Chat profile’s tool switch off. Enable `ask_experts` in [Tools](07-configuration/04-configuration_tools.md) if you also want Chat to decide when to consult the team on ordinary sends.
+Mark at least two worker models as **Expert** in Chat Models to show **Expert Panel** beside **Send**. Type your question and choose **Expert Panel** to ask the idle experts in parallel. The progress panel lists each expert and counts how many requests have finished. It shows which models are working, have answered, failed, or were skipped because they were busy. Browser model downloads show a percentage when their size is known. Each expert uses the [expert agent definition](07-configuration/03-configuration_agents.md) to assess your question and the conversation so far. The usual worker model then reads their answers and replies. The button works even with the Chat profile’s tool switch off. Enable `ask_experts` in [Agent Profiles](07-configuration/03-configuration_agents.md) if you also want Chat to decide when to consult the team on ordinary sends.
 
 The small label below each new answer identifies the model that wrote it. Chat saves this name with the message, including in JSON exports, so you can check it after changing models or reopening the conversation. Older answers without a recorded model have no label.
 
-Chat reserves the first idle model in the **Worker models** list. Set the order in [Chat Models](07-configuration/01-configuration_chat_models.md). Browser inference tries the saved WebGPU model, then WebGL2, then WASM. See [Tools](07-configuration/04-configuration_tools.md) to configure Chat’s tool availability and [Library Editor](06-library/02-library_editor.md) to choose which Library files Chat can search. See [four Library search examples](10-reference/05-library-search.md) for prompts to try.
+Chat reserves the first idle model in the **Worker models** list. Set the order in [Chat Models](07-configuration/01-configuration_chat_models.md). Browser inference tries the saved WebGPU model, then WebGL2, then WASM. See [Agent Profiles](07-configuration/03-configuration_agents.md) to configure Chat’s tool availability and [Library Editor](06-library/02-library_editor.md) to choose which Library files Chat can search. See [four Library search examples](10-reference/05-library-search.md) for prompts to try.
 
 **Browser model** also works when you open Builder from disk. The first use needs an internet connection to download the model files. If Chat cannot reach an API endpoint such as `127.0.0.1:8042`, check that its server is running on that port and allows requests from the page you opened. You can move a browser model to the top of the worker list in [Chat Models](07-configuration/01-configuration_chat_models.md). If you opened Builder from disk, an API must accept requests from the browser’s `null` origin before the browser can read its response.
 
-Chat can look up a saved procedure in Skills, a Builder instruction in the Manual, a past decision in the Notebook, or a reference in the Archive. For example, ask “What did we decide about offline storage?” to look up an enabled Notebook entry. The **Chat** column in **Configuration → Tools** controls each search.
+Chat can look up a saved procedure in Skills, a Builder instruction in the Manual, a past decision in the Notebook, or a reference in the Archive. For example, ask “What did we decide about offline storage?” to look up an enabled Notebook entry. The **Chat** profile in **Configuration → Agent Profiles** controls each search.

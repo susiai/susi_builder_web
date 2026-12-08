@@ -23,7 +23,7 @@ For **Ask the Manual**, ask Chat where to see changes Coding Agent makes to an a
 
 For **Remember Why**, use **Create Notebook Entry** in the same Chat conversation where you discussed the decision. Wait for the generated filename, save your entrance edit, then start a separate conversation in Coding Agent. Open the Notebook search result to compare the answer with the file you edited.
 
-If a source is missing, check the file’s checkbox in [Library Editor](06-library/02-library_editor.md). If you ask a model to search, also check the relevant profile in [Tools](07-configuration/04-configuration_tools.md) and choose a model that supports tool calling.
+If a source is missing, check the file’s checkbox in [Library Editor](06-library/02-library_editor.md). If you ask a model to search, also check the relevant profile in [Agent Profiles](07-configuration/03-configuration_agents.md) and choose a model that supports tool calling.
 
 ### Total Control
 

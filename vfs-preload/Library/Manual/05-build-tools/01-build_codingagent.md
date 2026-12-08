@@ -11,13 +11,13 @@
 
 ## Chat, Planner, and Builder profiles
 
-| Profile | Typical request | What it can do |
+| Profile | Typical request | Default tools and access |
 | --- | --- | --- |
 | **Chat** | “Explain what a CSS media query does.” | Answer general questions and use applicable conversation tools without project file access. |
 | **Planner** | “Read the app and explain why mobile navigation wraps.” | Read and search project files, review, and plan. Can read explicitly shared browser app content when enabled. |
 | **Builder** | “Fix that wrapping issue and check the app.” | Read and change project files, run enabled code tools, and use configured integrations subject to their permissions. |
 
-Configure tool availability and call limits in [Tools](../07-configuration/04-configuration_tools.md). Chat, Planner, and Builder can each search the four Library shelves. Use [Library Editor](../06-library/02-library_editor.md) to choose which files a search may return. Try the [Library search examples](../10-reference/05-library-search.md) in any of the three profiles. File tools operate on the selected project. A compatible model needs tool-calling support to use the tools in the interface. Each model call uses the first idle entry in the worker. Set priorities for coding requests in [Chat Models](../07-configuration/01-configuration_chat_models.md).
+Create or duplicate a profile in [Agent Profiles](../07-configuration/03-configuration_agents.md) to use your own instructions and tools. Reload Coding Agent to see a newly created profile in the picker. Each reply creates an agent from the selected profile. The conversation and project changes carry forward after that agent’s lifetime ends. Configure the call limit in [Tools](../07-configuration/04-configuration_tools.md). Chat, Planner, and Builder can each search the four Library shelves. Use [Library Editor](../06-library/02-library_editor.md) to choose which files a search may return. Try the [Library search examples](../10-reference/05-library-search.md) in any of the three profiles. File tools operate on the selected project. A compatible model needs tool-calling support to use the tools in the interface. Each model call uses the first idle entry in the worker. Set priorities for coding requests in [Chat Models](../07-configuration/01-configuration_chat_models.md).
 
 Choose **Create Notebook Entry** below the conversation to capture a project decision or implementation detail. The selected model uses the project conversation, including its tool results, to write a Markdown document in [Interaction Notebook](../06-library/05-library_notebook.md).
 
@@ -33,4 +33,4 @@ Ask Builder to identify the relevant file before a complex edit. You can ask it 
 - **Python** runs an existing project script with Pyodide and a project filesystem under `/workspace`. The runtime and supported imported packages may download on first use. Pending writes from an interrupted run are discarded.
 - **JavaScript** runs a saved module in an isolated runtime with the project mounted at `/workspace`. It supports local module imports, console output, and a subset of `node:fs/promises`. Successful runs commit their file changes together.
 
-To diagnose a missing ability, check the selected profile, the corresponding checkbox in Tools, and whether the model and runtime are ready. For an MCP function, open [MCP connectors](../07-configuration/05-configuration_mcp.md) and check your profile directly below that function’s description. For browser actions, see [Browser Connector](../07-configuration/06-configuration_browser.md).
+To diagnose a missing ability, check the selected tool in Agent Profiles and whether the model and runtime are ready. For an MCP function, open [MCP connectors](../07-configuration/05-configuration_mcp.md) and refresh the list of functions. For browser actions, see [Browser Connector](../07-configuration/06-configuration_browser.md).

@@ -1,18 +1,24 @@
 "use strict";
 
+const defaultConversationTools = ["get_datetime", "calculator", "webfetch", "read_attachments",
+	"search_skills", "search_manual", "search_notebook", "search_archive"];
+const defaultReviewTools = [...defaultConversationTools, "read_file", "list_files", "file_exists", "search_files",
+	"browser_tabs", "browser_read"];
+
 const agentProfileDefaults = [
 	{ id: "builder", name: "Builder", description: "Build and change the current web application.",
 		instructions: "You are a web application developer. Inspect the project, make focused changes, and explain how " +
 			"to check them. Use edit_file to edit existing files. Never claim that an unperformed check passed.",
-		capabilities: ["files.write", "browser.read", "browser.interact"] },
+		tools: [...defaultReviewTools, "edit_file", "write_file", "rename_file", "delete_file", "copy_file", "mkdir",
+			"run_bash", "run_python", "run_javascript", "browser_click", "browser_fill", "read_range", "propose_cells"] },
 	{ id: "planner", name: "Planner", description: "Read project files to plan changes and review code.",
 		instructions: "Inspect the project with read-only tools. For plans, give ordered steps and acceptance criteria. " +
 			"For reviews, cite relevant paths, explain each issue's impact, and suggest verification steps. " +
 			"Distinguish evidence from inference and proposed changes from completed work.",
-		capabilities: ["browser.read"] },
-	{ id: "chat", name: "Chat", description: "Ask questions without granting access to project files.",
-		instructions: "Answer the user’s questions directly. Use any provided attachments as source material.",
-		capabilities: [] }
+		tools: defaultReviewTools },
+	{ id: "chat", name: "Chat", description: WorkspaceConfigStore.defaultChatProfile.useCase,
+		instructions: WorkspaceConfigStore.defaultChatProfile.systemPrompt,
+		tools: defaultConversationTools }
 ];
 
 function normalizeAgentProfileId(id) {
@@ -26,48 +32,68 @@ const chatToolScopes = {
 	table: ["read_range", "propose_cells"]
 };
 
-function agentToolSupported(profile, tool, scope) {
-	if (scope && scope !== "coding" && !chatToolScopes[scope].includes(tool)) return false;
-	if (profile.id === "chat") {
-		return chatToolScopes.basic.includes(tool) || tool === "read_attachments" || WorkstationToolRegistry.isLibrarySearch(tool);
-	}
-	const tableTool = chatToolScopes.table.includes(tool);
-	if (tableTool) return profile.id === "builder" && scope !== "coding";
-	return WorkstationToolRegistry.isCodingTool(tool, { readOnly: profile.id === "planner" });
+function toolInScope(tool, scope) {
+	if (scope === "conversation") return chatToolScopes.basic.includes(tool) || tool === "read_attachments" || WorkstationToolRegistry.isLibrarySearch(tool);
+	if (scope === "coding") return WorkstationToolRegistry.isCodingTool(tool);
+	if (scope) return chatToolScopes[scope].includes(tool);
+	return WorkstationToolRegistry.isCodingTool(tool) || chatToolScopes.table.includes(tool);
 }
 
-function agentToolEnabled(profile, tool, settings = {}, scope) {
-	if (!agentToolSupported(profile, tool, scope)) return false;
-	return settings.toolAvailability?.[profile.id]?.[tool] ?? (chatToolScopes.table.includes(tool) ||
-		WorkstationToolRegistry.defaultToolEnabled(tool, profile));
+// These were the choices offered by the original three-column Tools page.
+function legacyProfileTool(id, tool) {
+	if (id === "chat") return toolInScope(tool, "conversation");
+	if (id === "planner") return WorkstationToolRegistry.isCodingTool(tool, { readOnly: true });
+	return toolInScope(tool);
 }
 
-function agentEnabledTools(profile, settings, scope) {
-	return new Set(WorkstationToolRegistry.configurableTools().map(tool => tool.function.name)
-		.filter(name => agentToolEnabled(profile, name, settings, scope)));
+function agentEnabledTools(profile, scope) {
+	return new Set(scope ? profile.tools.filter(name => toolInScope(name, scope)) : profile.tools);
 }
 
-function resolveAgentProfile(id = "builder", overrides = {}) {
+function resolveAgentProfile(id = "builder", overrides = {}, legacyFlags = {}, connectors = []) {
 	const base = agentProfileDefaults.find(profile => profile.id === id);
 	if (!base) throw new Error("Unknown agent profile.");
-	const saved = overrides[id] || {};
-	const capabilities = saved.capabilities ?? base.capabilities;
-	if (!Array.isArray(capabilities) || capabilities.some(value =>
-		!["files.write", "browser.read", "browser.interact", "mcp.tools"].includes(value))) throw new Error("Invalid agent capabilities.");
-	if (saved.instructions !== undefined && typeof saved.instructions !== "string") throw new Error("Invalid instructions.");
-	const instructions = (saved.instructions ?? base.instructions)
-		.replace(/\b(?:vfs_)?apply_diff\b/g, "edit_file")
-		.replace(/\bread_attachment\b/g, "read_attachments")
-		.replace(/\brun_linux\b/g, "run_bash");
-	// Older profile records included mcp.tools. Connector cards now own those grants.
-	return { ...base, instructions, capabilities: capabilities.filter(capability =>
-		capability !== "mcp.tools" && (id === "builder" || (id === "planner" && capability === "browser.read"))) };
+	const saved = overrides[id] ?? {};
+	const instructions = saved.systemPrompt ?? saved.instructions ?? base.instructions;
+	const description = saved.useCase ?? saved.description ?? base.description;
+	if (typeof instructions !== "string" || typeof description !== "string") throw new Error("Invalid profile text.");
+	let tools = saved.tools;
+	if (tools === undefined) {
+		const capabilities = saved.capabilities;
+		if (capabilities !== undefined && !Array.isArray(capabilities)) throw new Error("Invalid agent capabilities.");
+		const initial = new Set(base.tools);
+		tools = WorkstationToolRegistry.configurableTools().map(tool => tool.function.name).filter(name =>
+			legacyFlags[name] ?? (initial.has(name) && (!capabilities || chatToolScopes.table.includes(name) ||
+				WorkstationToolRegistry.defaultToolEnabled(name, { capabilities }))));
+		tools.push(...connectors.filter(tool => tool.profiles?.includes(id)).map(tool => tool.alias));
+	}
+	if (!Array.isArray(tools) || tools.some(name => typeof name !== "string")) throw new Error("Invalid profile tools.");
+	return { id, name: base.name, description, instructions: saved.systemPrompt ?? instructions
+		.replace(/\b(?:vfs_)?apply_diff\b/g, "edit_file").replace(/\bread_attachment\b/g, "read_attachments").replace(/\brun_linux\b/g, "run_bash"),
+		tools: [...new Set(tools.map(name => WorkstationToolRegistry.normalizeName(name)))] };
 }
 
 function agentProfiles(config) {
-	const saved = agentConfiguration(config).profiles ?? {};
+	const agents = agentConfiguration(config);
+	const saved = agents.profiles ?? {};
 	if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error("Invalid agent profiles.");
-	return Object.fromEntries(agentProfileDefaults.map(profile => [profile.id, resolveAgentProfile(profile.id, saved)]));
+	const flags = readToolAvailability(agents.toolAvailability, agents.toolAvailabilityVersion);
+	const connectors = (config.mcpServers ?? []).flatMap(server => server.tools);
+	return Object.fromEntries(agentProfileDefaults.map(({ id }) => [id, resolveAgentProfile(id, saved, flags[id], connectors)]));
+}
+
+// All three legacy columns and connector grants move together under the configuration store's lock.
+function storeAgentProfiles(config, profiles) {
+	const agents = config.agents ??= {};
+	const records = agents.profiles ??= {};
+	for (const { id, description, instructions, tools } of Object.values(profiles)) {
+		const record = records[id] ??= {};
+		Object.assign(record, { useCase: description, systemPrompt: instructions, tools });
+		for (const legacy of ["description", "instructions", "capabilities"]) delete record[legacy];
+	}
+	delete agents.toolAvailability;
+	delete agents.toolAvailabilityVersion;
+	for (const server of config.mcpServers ?? []) for (const tool of server.tools) delete tool.profiles;
 }
 
 async function readAgentProfiles(store) {
@@ -75,19 +101,24 @@ async function readAgentProfiles(store) {
 	return agentProfiles(await store.read());
 }
 
-async function writeAgentProfile(id, changes, expected) {
-	resolveAgentProfile(id, { [id]: changes });
-	const store = new WorkspaceConfigStore(await window.vfsReady);
-	const saved = await store.update(config => {
-		const agents = agentConfiguration(config);
-		const current = resolveAgentProfile(id, agents.profiles);
-		if (JSON.stringify(current) !== JSON.stringify(expected)) {
-			throw new Error("This profile changed in another page. Reload Agents before saving.");
-		}
-		config.agents = { ...agents, profiles: { ...agents.profiles, [id]: changes } };
-		return config;
-	});
-	return agentProfiles(saved)[id];
+// A custom profile owns an explicit tool list in configuration. Older prompt-only definitions
+// start with no tools. The prefix preserves existing selections.
+function customAgentProfile(definition) {
+	const profile = { id: "user:" + definition.name, name: definition.name,
+		description: definition.useCase, instructions: definition.systemPrompt,
+		tools: [...new Set((definition.tools ?? []).map(name => WorkstationToolRegistry.normalizeName(name)))] };
+	if (definition.kind === "automation") {
+		const name = definition.name.slice(AgentDefinition.automationFolder.length);
+		return { ...profile, id: "automation:" + name, name, kind: "automation",
+			mission: definition.mission, knowledge: definition.knowledge, sensors: structuredClone(definition.sensors) };
+	}
+	return profile;
+}
+
+async function listCustomAgentNames(vfs, config) {
+	const library = await AgentDefinitions.open(new WorkspaceConfigStore(vfs), config);
+	return [...library.names()].filter(name =>
+		!AgentDefinition.isAutomation(name) && !library.isSystem(name)).sort();
 }
 
 const DEFAULT_AGENT_MAX_TOOL_CALLS = 100;
@@ -106,8 +137,7 @@ function agentSettings(config) {
 	return {
 		maxToolCalls: agents.maxToolCalls === undefined ? DEFAULT_AGENT_MAX_TOOL_CALLS
 			: validateAgentMaxToolCalls(agents.maxToolCalls),
-		toolDescriptions: agentToolDescriptions(config),
-		toolAvailability: readToolAvailability(agents.toolAvailability)
+		toolDescriptions: agentToolDescriptions(config)
 	};
 }
 
@@ -128,21 +158,22 @@ function normalizeToolAvailability(availability = {}) {
 	}));
 }
 
-function readToolAvailability(availability) {
+function readToolAvailability(availability, version) {
 	const saved = normalizeToolAvailability(availability);
 	const flags = (source, permits) => Object.fromEntries(
 		Object.entries(saved[source] ?? {}).filter(([name]) => permits(name)));
-	const supported = (profile, scope) => name => agentToolSupported({ id: profile }, name, scope);
+	const supported = (id, scope) => name => legacyProfileTool(id, name) && toolInScope(name, scope);
+	const currentFlags = id => flags(id, version === 2 ? name => toolInScope(name) : supported(id));
 	const current = {
 		builder: {
 			...flags("terminal-chat", supported("builder", "terminal")),
 			...flags("file-chat", supported("builder", "file")),
 			...flags("table-chat", supported("builder", "table")),
-			...flags("builder", supported("builder"))
+			...currentFlags("builder")
 		},
-		planner: { ...flags("reviewer", supported("planner")), ...flags("planner", supported("planner")) },
+		planner: { ...flags("reviewer", supported("planner")), ...currentFlags("planner") },
 		// Older Basic Chat exports and workspace settings used Planner's conversational flags.
-		chat: Object.hasOwn(saved, "chat") ? flags("chat", supported("chat"))
+		chat: Object.hasOwn(saved, "chat") ? currentFlags("chat")
 			: { ...flags("conversation", supported("chat", "basic")), ...flags("planner", supported("chat", "basic")) }
 	};
 	return Object.fromEntries(Object.entries(current).filter(([id, values]) =>
@@ -170,11 +201,17 @@ async function readAgentToolDescriptions() {
 
 // App exports carry the Builder choices from the time they were created.
 async function seedChatToolSettings(store, profileId) {
-	const flags = typeof chatToolDefaults === "undefined" ? undefined : readToolAvailability(chatToolDefaults)[profileId];
-	if (!flags || !Object.keys(flags).length || (await store.read()).agents !== undefined) return;
-	await store.update(config => config.agents === undefined
-		? { ...config, agents: { toolAvailability: { [profileId]: flags } } }
-		: undefined);
+	if (typeof chatToolDefaults === "undefined" || (await store.read()).agents !== undefined) return;
+	const seed = chatToolDefaults.profile;
+	const flags = readToolAvailability(seed ? {} : chatToolDefaults, 2)[profileId];
+	if (!seed && !flags) return;
+	await store.update(config => {
+		if (config.agents !== undefined) return;
+		const profile = resolveAgentProfile(profileId, seed ? { [profileId]: seed } : {}, flags);
+		return { ...config, agents: { profiles: { [profileId]: {
+			useCase: profile.description, systemPrompt: profile.instructions, tools: profile.tools
+		} } } };
+	});
 }
 
 // Save edited settings together, checking loaded values while retaining unrelated configuration sections.
@@ -189,7 +226,8 @@ async function writeAgentSettings(changes, expected = {}, store) {
 	for (const [name, description] of edits) {
 		if (!defaults.has(name) || typeof description !== "string") throw new Error("Invalid tool description.");
 	}
-	if (!edits.length && !limitChanged && !availability.length) return readAgentSettings(store);
+	const profileEdit = changes.profile;
+	if (!profileEdit && !edits.length && !limitChanged && !availability.length) return readAgentSettings(store);
 	store ??= new WorkspaceConfigStore(await window.vfsReady);
 	const saved = await store.update(config => {
 		const settings = agentSettings(config);
@@ -206,31 +244,39 @@ async function writeAgentSettings(changes, expected = {}, store) {
 			if (description === defaults.get(name)) delete descriptions[name];
 			else descriptions[name] = description;
 		}
-		// Record Chat's independent choices even when all of its tools use defaults.
-		const toolAvailability = { chat: {}, ...settings.toolAvailability };
-		const profiles = availability.length ? agentProfiles(config) : undefined;
-		for (const [id, flags] of availability) {
-			const profile = Object.hasOwn(profiles, id) ? profiles[id] : undefined;
-			if (!profile) throw new Error("Unknown tool profile.");
-			const saved = { ...toolAvailability[id] };
-			const baseline = expected.toolAvailability?.[id];
-			for (const [name, enabled] of Object.entries(flags)) {
-				if (!agentToolSupported(profile, name)) throw new Error(`${name} is unavailable in ${profile.name}.`);
-				if (name === "ask_experts" && enabled && !llmClient.hasExpertPanel(config)) {
-					throw new Error(llmClient.expertPanelRequirement);
+		if (availability.length || profileEdit) {
+			const profiles = agentProfiles(config);
+			const connectors = new Set((config.mcpServers ?? []).flatMap(server => server.tools.map(tool => tool.alias)));
+			for (const [id, flags] of availability) {
+				if (!Object.hasOwn(profiles, id)) throw new Error("Unknown tool profile.");
+				const selected = new Set(profiles[id].tools);
+				const baseline = expected.toolAvailability?.[id] ?? {};
+				for (const [name, enabled] of Object.entries(flags)) {
+					if (!defaults.has(name) && !connectors.has(name)) throw new Error("Unknown profile tool: " + name);
+					const current = selected.has(name);
+					if (Object.hasOwn(baseline, name) && current !== baseline[name] && current !== enabled) {
+						throw new Error(name + " changed in another page. Reload the profile before saving.");
+					}
+					if (enabled) selected.add(name);
+					else selected.delete(name);
 				}
-				const current = agentToolEnabled(profile, name, settings);
-				if (baseline && Object.hasOwn(baseline, name) && current !== baseline[name] && current !== enabled) {
-					throw new Error(`${name} changed in another page. Reload Tools before saving.`);
-				}
-				if (enabled === agentToolEnabled(profile, name)) delete saved[name];
-				else saved[name] = enabled;
+				profiles[id].tools = [...selected];
 			}
-			if (id === "chat" || Object.keys(saved).length) toolAvailability[id] = saved;
-			else delete toolAvailability[id];
+			if (profileEdit) {
+				const current = profiles[profileEdit.id];
+				if (!Object.hasOwn(profiles, profileEdit.id)) throw new Error("Unknown agent profile.");
+				for (const key of ["description", "instructions"]) {
+					if (!Object.hasOwn(profileEdit, key)) continue;
+					if (typeof profileEdit[key] !== "string") throw new Error("Enter a purpose and instructions.");
+					if (current[key] !== expected.profile[key] && current[key] !== profileEdit[key]) {
+						throw new Error("This profile changed in another page. Reload before saving.");
+					}
+					current[key] = profileEdit[key];
+				}
+			}
+			storeAgentProfiles(config, profiles);
 		}
 		const agents = { ...config.agents, toolDescriptions: descriptions };
-		if (availability.length) agents.toolAvailability = toolAvailability;
 		if (limitChanged) agents.maxToolCalls = changes.maxToolCalls;
 		return { ...config, agents };
 	});

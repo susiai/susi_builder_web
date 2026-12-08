@@ -286,9 +286,9 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 			if (toolFree && attachments?.length && !expertPanel) {
 				throw new Error("Choose a model with function tools to read document attachments. GPT-6.2 Sol can read images in Chat Completions.");
 			}
-			const enabledTools = toolFree ? new Set() : agentEnabledTools(profile, settings);
+			const enabledTools = toolFree ? new Set() : agentEnabledTools(profile, "conversation");
 			const initialToolCalls = expertPanel ? [prepareExpertPanelCall(saved, enabledTools, turn.prompt)] : [];
-			if (expertPanel && toolFree && attachments?.length && agentToolEnabled(profile, "read_attachments", settings)) {
+			if (expertPanel && toolFree && attachments?.length && profile.tools.includes("read_attachments")) {
 				enabledTools.add("read_attachments");
 			}
 			const registry = await WorkstationToolRegistry.forProfile({ profile, enabledTools, attachments, libraryVfs: vfs,
@@ -296,10 +296,9 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 			await seedChatAttachments(attachments, enabledTools, registry, signal, onMessage);
 			const messages = WorkstationToolRegistry.normalizeMessages(
 				chatTurnMessages(turns, services.supportsImages(config), turn));
-			await runAgent({ client: inferenceClient, config, registry, guidance: profile.instructions,
-				readDefinition: name => AgentDefinitions.load(vfs, name, saved),
-				onDefinition(selected) {
-					turns[0].systemMessage = selected.systemMessage(profile.instructions);
+			await runAgent({ client: inferenceClient, config, registry, profile,
+				onSystemMessage(message) {
+					turns[0].systemMessage = message;
 				},
 				messages: toolFree && !expertPanel ? llmClient.withoutFunctionCalls(messages) : messages,
 				tools: registry.listTools(settings.toolDescriptions), initialToolCalls,

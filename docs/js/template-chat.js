@@ -63,7 +63,7 @@
 			store = workbench
 				? new WorkspaceConfigStore(await susiChatApp.open(appId).ready) : (await openBasicChat()).settingsStore;
 		}
-		mountToolSettings({ store, demo, profileId: document.body.dataset.toolProfile, toolScope: workbench ? undefined : 'basic' });
+		mountToolSettings({ store, demo, profileId: document.body.dataset.toolProfile, toolScope: workbench ? 'conversation' : 'basic' });
 	}
 
 	async function configure() {
@@ -71,7 +71,7 @@
 		const workspace = demo ? {} : workbench ? susiChatApp.open(appId) : await openBasicChat();
 		const promptForm = document.querySelector('[data-agent-form]');
 		let library;
-		if (demo) promptForm.elements.systemPrompt.value = defaultAgentDefinitions.chat.systemPrompt;
+		if (demo) promptForm.elements.systemPrompt.value = WorkspaceConfigStore.defaultChatProfile.systemPrompt;
 		else {
 			const store = workbench ? new WorkspaceConfigStore(await workspace.ready) : workspace.settingsStore;
 			library = await AgentDefinitions.open(store);
@@ -138,7 +138,6 @@
 					const apiKey = usesKey ? llmClient.validateApiKey(settings.apihost, key.value.trim()) : undefined;
 					if (usesKey) await workspace.apiKey(settings.apihost, apiKey);
 					const config = await workspace.settingsStore.read();
-					const library = await AgentDefinitions.open(workspace.settingsStore, config);
 					const history = [];
 					for (const item of turns) {
 						if (item === turn || item.state === 'complete') {
@@ -147,7 +146,6 @@
 					}
 					const messages = WorkstationToolRegistry.normalizeMessages(history);
 					const events = { signal, messages, onToken, onReasoning, onRestart, onPanelProgress,
-						readDefinition: name => library.read(name),
 						onStatus: stage => report(status, stage),
 						onProgress(state) {
 							updateDownloadHelp(state);
@@ -156,19 +154,12 @@
 						}
 					};
 					const toolSettings = agentSettings(config);
-					const registry = new WorkstationToolRegistry({ enabledTools: agentEnabledTools(agentProfiles(config).chat, toolSettings, 'basic') });
-					const tools = toolFree ? [] : registry.listTools(toolSettings.toolDescriptions);
-					if (tools.length) {
-						await runAgent({ ...events, registry, tools, config: settings,
-							client,
-							maxToolCalls: toolSettings.maxToolCalls, onMessage });
-						return;
-					}
-					const { message, finishReason } = await client.streamChat({ ...inference, apiKey, ...events,
-						messages: toolFree ? llmClient.withoutFunctionCalls(messages) : messages });
-					if (!message.content?.trim()) throw new Error('The model returned no text.');
-					await onMessage({ role: 'assistant', content: message.content, model: message.model,
-						...(message.reasoningText && { reasoningText: message.reasoningText }) }, [], finishReason);
+					const profile = agentProfiles(config).chat;
+					const registry = new WorkstationToolRegistry({ profile, enabledTools: agentEnabledTools(profile, 'basic') });
+					await runAgent({ ...events, profile, registry, client, config: settings,
+						messages: toolFree ? llmClient.withoutFunctionCalls(messages) : messages,
+						tools: toolFree ? [] : registry.listTools(toolSettings.toolDescriptions),
+						maxToolCalls: toolSettings.maxToolCalls, onMessage });
 				} catch (error) {
 					if (usesKey && !signal.aborted && error instanceof TypeError) throw new Error('Could not reach the model endpoint. Check the URL and its CORS settings.', { cause: error });
 					throw error;

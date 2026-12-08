@@ -884,15 +884,6 @@ globalThis.llmClient = (() => {
             }
         }
 
-        async #preparePrompt(options, model) {
-            if (!options.readDefinition) return options;
-            const definition = await options.readDefinition(model?.expert === true ? 'expert' : 'chat');
-            options.signal?.throwIfAborted();
-            const messages = definition.messages(options.messages, options.guidance);
-            options.onDefinition?.(definition, messages);
-            return { ...options, messages };
-        }
-
         async #generateChat(options, stream) {
             const worker = options[workerRoute];
             if (worker || options.reservation) {
@@ -905,8 +896,7 @@ globalThis.llmClient = (() => {
                         [saveReasoning]: lease.worker[saveReasoning] });
                     const same = selected.model === options.model && selected.baseUrl === options.baseUrl &&
                         selected.provider === options.provider;
-                    const prepared = await this.#preparePrompt(options, target);
-                    const request = { ...prepared, provider: undefined, baseUrl: undefined, apiReasoning: undefined,
+                    const request = { ...options, provider: undefined, baseUrl: undefined, apiReasoning: undefined,
                         ...selected,
                         apiKey: selected.baseUrl === options.baseUrl ? options.apiKey : undefined };
                     if (same && options.apiReasoning?.effort === selected.apiReasoning?.effort) {
@@ -921,7 +911,7 @@ globalThis.llmClient = (() => {
                     return await this.#executeChat(request, stream);
                 } finally { lease.release(); }
             }
-            return this.#executeChat(await this.#preparePrompt(options), stream);
+            return this.#executeChat(options, stream);
         }
 
         async #executeChat(options, stream) {

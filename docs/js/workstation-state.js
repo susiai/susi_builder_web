@@ -1,7 +1,8 @@
 "use strict";
 
 globalThis.WorkspaceRunStore = (() => {
-	const currentProfile = value => ["builder", "planner", "chat"].includes(value);
+	const currentProfile = value => ["builder", "planner", "chat"].includes(value) ||
+		(typeof value === "string" && /^user:[\w-]+$/.test(value));
 
 	function validateState(state) {
 		const statuses = ["queued", "running", "completed", "failed", "stopped", "interrupted"];

@@ -8,8 +8,8 @@ from pathlib import Path
 API_URL = 'http://127.0.0.1:8001'
 
 # The command-line client uses the same shipped definition as a new Builder workspace.
-definition_file = Path(__file__).resolve().parent / "vfs-preload/Agents/chat.json"
-agent_definition = json.loads(definition_file.read_text(encoding="utf-8"))
+config_file = Path(__file__).resolve().parent / "vfs-preload/config.json"
+agent_definition = json.loads(config_file.read_text(encoding="utf-8"))["agents"]["profiles"]["chat"]
 messages = [{"role": "system", "content": agent_definition["systemPrompt"]}]
 UNWANTED_WORDS = ["[INST]", "<<USER>>", "<USER>", "<<SYS>>", "<<SYS>>\n"]
 

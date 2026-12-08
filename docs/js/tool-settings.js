@@ -7,18 +7,14 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 	const status = document.getElementById("agent-tools-status");
 	const save = document.getElementById("agent-tools-save");
 	const maxToolCalls = document.getElementById("agent-max-tool-calls");
-	const profiles = agentProfileDefaults.filter(profile => !profileId || profile.id === profileId);
-	const supportsTool = (profile, name) => agentToolSupported(profile, name, toolScope) &&
-		(!profileId || name !== "run_bash") && (!window.susi?.workspace || !name.startsWith("browser_"));
+	const profiles = agentProfileDefaults.filter(profile => profile.id === profileId);
 	const fields = new Map();
 	let baseline;
 	let savedProfiles = {};
 	let saving = false;
-	let panelAvailable = false;
 	let readRequest = 0;
 
 	document.getElementById("agent-tools-actions").colSpan = profiles.length + 2;
-	list.style.setProperty("--tool-profile-count", profiles.length);
 	for (const profile of profiles) {
 		const heading = document.createElement("th");
 		heading.scope = "col";
@@ -27,7 +23,7 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 		columns.append(heading);
 	}
 	for (const { function: tool } of WorkstationToolRegistry.configurableTools()) {
-		if (!profiles.some(profile => supportsTool(profile, tool.name))) continue;
+		if (profileId && !toolInScope(tool.name, toolScope)) continue;
 		const row = document.createElement("tr");
 		row.setAttribute("role", "row");
 		const nameCell = document.createElement("th");
@@ -55,19 +51,12 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 			label.setAttribute("aria-hidden", "true");
 			label.textContent = profile.name;
 			cell.append(label);
-			if (supportsTool(profile, tool.name)) {
-				const check = document.createElement("input");
-				check.type = "checkbox";
-				check.setAttribute("aria-label", "Enable " + tool.name + " for " + profile.name);
-				check.disabled = true;
-				checks.set(profile.id, check);
-				cell.append(check);
-			} else {
-				const dash = document.createElement("span");
-				dash.setAttribute("aria-label", "Unavailable in " + profile.name);
-				dash.textContent = "—";
-				cell.append(dash);
-			}
+			const check = document.createElement("input");
+			check.type = "checkbox";
+			check.setAttribute("aria-label", "Enable " + tool.name + " for " + profile.name);
+			check.disabled = true;
+			checks.set(profile.id, check);
+			cell.append(check);
 			row.append(cell);
 		}
 		fields.set(tool.name, { field, checks });
@@ -109,18 +98,9 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 		save.disabled = locked || !Object.keys(editedSettings()).length;
 		form.setAttribute("aria-busy", String(saving));
 		maxToolCalls.readOnly = locked;
-		for (const [name, { field, checks }] of fields) {
+		for (const { field, checks } of fields.values()) {
 			field.readOnly = locked;
-			const unavailable = name === "ask_experts" && !panelAvailable;
-			for (const check of checks.values()) {
-				check.disabled = locked || unavailable;
-				if (unavailable) {
-					check.title = check.parentElement.title = llmClient.expertPanelRequirement;
-				} else {
-					check.removeAttribute("title");
-					check.parentElement.removeAttribute("title");
-				}
-			}
+			for (const check of checks.values()) check.disabled = locked;
 		}
 	}
 
@@ -129,7 +109,7 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 			field.value = settings.toolDescriptions[name] ?? field.defaultValue;
 			for (const profile of profiles) {
 				const check = checks.get(profile.id);
-				if (check) check.checked = agentToolEnabled(savedProfiles[profile.id] ?? profile, name, settings);
+				if (check) check.checked = (savedProfiles[profile.id] ?? resolveAgentProfile(profile.id)).tools.includes(name);
 			}
 		}
 		maxToolCalls.value = settings.maxToolCalls;
@@ -144,15 +124,8 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 			store ??= new WorkspaceConfigStore(await window.vfsReady);
 			const config = await store.read();
 			if (request !== readRequest || saving) return;
-			panelAvailable = llmClient.hasExpertPanel(config);
-			// A team may have shrunk while this tab had an unsaved grant.
-			if (!panelAvailable && baseline) {
-				for (const [id, check] of fields.get("ask_experts")?.checks ?? []) {
-					check.checked = baseline.toolAvailability[id].ask_experts;
-				}
-			}
 			if (Object.keys(editedSettings()).length) { updateControls(); return; }
-			savedProfiles = agentProfiles(config);
+			if (profileId) savedProfiles = agentProfiles(config);
 			showSettings(agentSettings(config));
 			setStatus(fields.size + " tool definitions.");
 		} catch (error) {
@@ -174,7 +147,7 @@ function mountToolSettings({ store, profileId, toolScope, demo = false } = {}) {
 		setStatus("Saving settings…");
 		try {
 			const settings = await writeAgentSettings(editedSettings(), baseline, store);
-			savedProfiles = await readAgentProfiles(store);
+			if (profileId) savedProfiles = await readAgentProfiles(store);
 			showSettings(settings);
 			setStatus("Settings saved. New replies will use them.");
 		} catch (error) {

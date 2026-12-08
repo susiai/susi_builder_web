@@ -1,29 +1,65 @@
-# Agent Definitions
+# Agent Profiles
 
-Open [Configuration → Agent Definitions](https://susi.ai/configuration_agents.html) to select a definition from the library. An agent is a model running on an inference engine with a particular definition. Choose the model and engine in [Chat Models](01-configuration_chat_models.md).
+Open [Configuration → Agent Profiles](https://susi.ai/configuration_agents.html) to define an agent’s initial purpose, instructions, and tools. Choose its inference engine and model in [Chat Models](01-configuration_chat_models.md).
 
-| System definition | Use case |
+## Select and edit a profile
+
+The profile library lists **Built-in** profiles first, followed by **Workspace** (Builder, Chat, and Planner), **Custom**, and **Automation**. Names are alphabetical within each type. Each row shows the type beside the name and the purpose underneath. Choose the radio button beside a name to open its settings. To change the purpose, open **Edit selected purpose** below the table, edit the text, and choose **Save profile**.
+
+The editor shows the same fields for every selection. Fields outside the profile’s scope are empty and unavailable. For example, **Mission** and **Knowledge** are editable for an Automation profile, and **Selected text instructions** applies to the **coding** built-in prompt. Switching rows keeps your unsaved edits until you leave the page.
+
+## Profiles and agent lifetimes
+
+A profile is a reusable definition. An agent is an instance created from that definition with its own mutable state. In Chat and Coding Agent, sending a message creates an agent for that reply. The same agent handles each tool call during the reply. A tool can change its working instructions or narrow its available tools. When the reply finishes, fails, or stops, the agent’s lifetime ends. A follow-up starts a fresh agent with the conversation history and the current profile.
+
+Saving a profile changes the starting state for future agents. Conversation history, project edits, and run activity remain available according to the workspace’s usual storage rules. The planned Automation feature will own stored agents, each with a defined lifetime, so an agent can retain its changed state between runs.
+
+## Define a profile for Automation
+
+Choose **Automation** under **New profile type**, enter a name such as `manual-review`, and choose **Create**. Set the purpose, instructions and tools, then fill in the Automation fields.
+
+| Field | Starting state for each agent |
 | --- | --- |
-| `chat` | Chat replies, project conversations, and workspace tools that ask a model a question. |
-| `expert` | Give an independent assessment of a task or conversation when a worker model marked **Expert** handles a Chat reply or an `ask_experts` consultation. |
-| `chat-title` | Name a new Chat conversation after the first reply and name a saved notebook entry. |
-| `chat-summary` | Turn a conversation into a Markdown essay for the [Interaction Notebook](../06-library/05-library_notebook.md). |
-| `coding` | Edit the open file in [Code Studio](../05-build-tools/03-build_codestudio.md). |
+| **Mission** | The initial target. For example, “Find manual examples that reference retired controls.” An agent may overwrite its own mission as its target changes. |
+| **Sensors** | The set of recognition functions. New profiles start with an empty set. This field is read-only while sensor definitions are pending. |
+| **Knowledge** | The starting text for the agent’s documentation area. Include relevant paths, review criteria, or earlier findings. An agent can extend its own copy as it learns. |
 
-## Edit and try a definition
+**Save profile** stores the definition. Automation owns the lifetime and storage of instances when that feature is available. To prepare another definition, enter a new name and choose **Duplicate selected profile**. An agent’s revised mission and added knowledge belong to that instance. Later agents start from the saved profile.
 
-Select a row in **Definition library**, then edit its **Use case** and **System prompt** in the **Agent Definition** panel. Choose **Save definition** to save those fields. To make a decision log, select **chat-summary** and enter “Describe the decision, the alternatives considered, and the evidence for the choice.” Choose **Create Notebook Entry** in a conversation to try it.
+## Create a profile for Coding Agent
 
-In **coding**, keep `<file>` in the system prompt for the active file’s path. **Selected text instructions** must contain `<marked>`. When you select text in Code Studio, File chat adds the selection’s range and quotes its contents in the user message. A whole-file request omits that passage.
+1. Select **Planner** in the profile library. Enter `documentation-reviewer` under **New profile name** and choose **Duplicate selected profile**.
+2. Describe the purpose and enter instructions such as “Check the project’s documentation for outdated examples. Cite each file and suggest a correction.”
+3. Use **Find a tool** to find `read_file`, `search_files`, or `search_manual`. Select the tools the reviewer needs and choose **Save profile**.
+4. Open or reload [Coding Agent](../05-build-tools/01-build_codingagent.md), choose **documentation-reviewer** in the agent picker, and ask it to review a project.
+
+**Create** starts a blank profile with no tools selected. Names may contain letters, numbers, underscores, and hyphens. Create and Duplicate require a unique name across all profile types. For example, an Automation profile named `Manual-Review` reserves `manual-review` for the whole library. **Duplicate selected profile** copies the purpose, instructions and all tool selections shown in the editor. Later edits to either profile are independent. To remove a **Custom** profile, choose the trash button beside its name and confirm. You can delete a row while editing another profile. Deleting the selected profile opens Builder.
+
+## Access and tool permissions
+
+Select any built-in tool or discovered [MCP connector function](05-configuration_mcp.md) and choose **Save profile**. Builder, Planner, and Chat start with their previous tool selections, including any workspace overrides. A blank custom or Automation profile starts with every tool unchecked.
+
+The **Tools** table expands to show every available tool on the page. Each row shows the tool’s name, a one-line description preview, and an **Enabled** checkbox. Hover over the description to see the complete text, or move keyboard focus to it to expand the text in the row. **Find a tool** searches names and full descriptions. Filtering keeps your selections, including tools in rows outside the search results.
+
+A page can run the selected tools it supports. For example, enabling `edit_file` for Planner lets it edit the selected project in Coding Agent. Code Studio file chat, Linux Terminal chat, and Table Chat use Builder’s instructions on every reply and its selected tools for the open file, terminal session, or table. A new Basic Chat or Workbench Chat app copies the Chat profile’s instructions and applicable built-in tool selections when you create it. Browser actions require a connected browser. You can select `ask_experts` before setting up the two expert workers it needs to run. Edit shared built-in tool descriptions and the call limit in [Tools](04-configuration_tools.md).
+
+## Built-in profiles
+
+Select a built-in profile to edit its purpose and instructions. For ordinary replies, edit **Chat** under **Workspace**. Coding Agent uses the instructions on the selected profile.
+
+| Profile | Used for |
+| --- | --- |
+| **expert** | Independent Expert Panel assessments. |
+| **chat-title** | Conversation and notebook titles. |
+| **chat-summary** | Essays saved to the [Interaction Notebook](../06-library/05-library_notebook.md). |
+| **coding** | File chat in [Code Studio](../05-build-tools/03-build_codestudio.md). Keep `<file>` in the instructions for the open file and `<marked>` in the selected text instructions. |
+
+For a decision log, select **chat-summary**, enter “Describe the decision, alternatives, and evidence,” save, and choose **Create Notebook Entry** in a conversation.
 
 ## Storage and recovery
 
-Workspace defaults come from `agentDefinitions` in `/config.json`. Each definition has its own JSON file in `/Agents/`, for example `/Agents/chat.json`. Existing customized prompts are imported when their files are first created. You can inspect the files in [Code Studio](../05-build-tools/03-build_codestudio.md).
+**Save profile** writes to the workspace’s `/config.json`. Builder, Planner, and Chat use `agents.profiles`. Built-in, Custom, and Automation profiles use `agentDefinitions`. Chat’s system prompt is `agents.profiles.chat.systemPrompt`. Each Automation definition includes its starting mission, sensors, and knowledge.
 
-**System definitions** are editable and protected from deletion in the library. Builder marks them with `"system": true` in the configuration. Files you create or copy under a new name appear under **User definitions** unless the configuration marks that name as a system definition.
+Builder moves existing profile files from `/Agents/` into configuration when the workspace opens. It preserves saved instructions and tool selections and removes the imported files. Older custom prompts without a tool list start with no tools selected. Unrecognized or unreadable files stay available for inspection in Code Studio. The `/Agents/` folder is reserved for future persistent agent instances. Chat and Coding Agent create their agents in memory for each reply.
 
-To create a custom definition, enter a **Definition name** such as `research-expert` and choose **Add definition**. Use letters, numbers, underscores, or hyphens. The new row is selected immediately. Describe the use case, enter the system prompt, and choose **Save definition**. You can also copy a definition JSON file into `/Agents/` under a new name and reload the page to list it. Builder’s built-in actions use the names in the table above. Worker models marked **Expert** use `expert`.
-
-**Restore defaults** fills the selected form with its configured defaults. Choose **Save definition** to apply them. If another tab changed the same field, copy your draft, reload the page, and reapply your edit. If a definition file contains invalid JSON, correct it in Code Studio.
-
-To delete a user definition, choose the trash button beside its name and confirm. This removes its file and any configured default for that name. Deleting the selected definition returns the editor to the first system definition.
+**Restore defaults** fills the editor with the configured defaults when available. Choose **Save profile** to apply them. If another tab changed a field, copy your draft, reload the page, and reapply your edit. You can repair an invalid JSON file in Code Studio.

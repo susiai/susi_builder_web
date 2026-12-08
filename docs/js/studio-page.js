@@ -199,7 +199,7 @@ async function renderStudioEditorShortcuts(table) {
 						<button type="button" id="studio-chat-close" class="prompt-chat-close" aria-label="Close file chat" title="Close (Esc)">×</button>
 						<div id="studio-chat-guide" class="info-panel" popover="hint" role="region" aria-labelledby="studio-chat-guide-title">
 							<strong id="studio-chat-guide-title">How File chat works</strong>
-							<p>File chat uses the <b>Builder</b> profile’s tools for the open file. Change their availability in <a href="configuration_tools.html">Tool Definitions</a>.</p>
+							<p>File chat uses the <b>Builder</b> profile’s tools for the open file. Change their availability in <a href="configuration_agents.html">Agent Profiles</a>.</p>
 							<p>Ask about the saved file you have open, or describe a change. To focus on one passage, select it in the editor first. Try “Explain this function” or “Shorten this paragraph.”</p>
 							<p>File chat saves edits directly to the file. Choose <b>Undo AI edit</b> to reverse its last edit.</p>
 						</div>

@@ -11,7 +11,7 @@ const tableModel = (() => {
 		if (!options.model?.trim()) throw new Error("Select a chat model in Chat Models.");
 		const messages = [{role:"user",content:prompt}];
 		report({message:canPrepareOnDemand ? "Preparing the browser model…" : "Waiting for " + options.model + " to reply…"});
-		const {message} = await client.completeChat({...options,messages,readDefinition:readBuilderAgentDefinition,signal,
+		const {message} = await client.completeChat({...options,messages,signal,
 			onProgress: state => report(state.ready ? {message:"Generating a reply with " + state.label + "…"} : state),
 			onStatus: message => report({message})
 		});

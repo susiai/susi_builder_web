@@ -56,8 +56,9 @@
   const vfsAppRoot = '/.webstation/apps/';
   const vfsChatTerminalRoot = '/Apps/chat-terminal/';
   const vfsChatTerminalSeed = 'bundled-chat-terminal';
-  const vfsChatTerminalVersion = 5;
+  const vfsChatTerminalVersion = 7;
   const skillDirectory = '/Library/Skills/';
+  const agentDefinitionMigration = 'agent-definitions-in-config-v1';
   const skillFolderMigration = 'skills-in-library';
   const editorLibrarySeed = 'library-editor-folders';
   const editorChapter = '/Library/Manual/06-library/02-library_editor.md';
@@ -67,7 +68,7 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 105; // Set by tools/sync-vfs-preload.py.
+  const bundledManualEdition = 123; // Set by tools/sync-vfs-preload.py.
   const manualRoutesMigration = 'manual-page-names-v10';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
@@ -324,6 +325,8 @@
       });
     }
     vfsSessions.set(database, { generation: state.generation, stale: false });
+    try { await migrateAgentDefinitions(database); }
+    catch (error) { console.warn('Unable to move legacy agent definitions into config.json:', error); }
     if (loadDefaults === loadVfsPreload) {
       await migrateSkillFolder(database);
       await migrateManualPaths(database);
@@ -346,6 +349,47 @@
       try { await seedVfsChatTerminal(database); }
       catch (error) { console.warn('Unable to install bundled Chat Terminal:', error); }
     }
+  }
+
+  async function migrateAgentDefinitions(database) {
+    if (await vfsTransaction(database, 'readonly', (_store, meta) => vfsRequest(meta.get(agentDefinitionMigration)))) return;
+    await vfsTransaction(database, 'readwrite', async (store, meta) => {
+      if (await vfsRequest(meta.get(agentDefinitionMigration))) return;
+      const keys = await vfsRequest(store.getAllKeys(vfsDirectoryRange('/Agents/', true)));
+      const legacy = keys.filter(path => /^\/Agents\/(?:Automation\/)?[\w-]+\.json$/.test(path));
+      if (legacy.length) {
+        const record = await vfsRequest(store.get('/config.json'));
+        const config = JSON.parse(record?.value ?? '{}');
+        if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid config.json.');
+        const previous = config.agentDefinitions ?? {};
+        if (typeof previous !== 'object' || Array.isArray(previous)) throw new Error('Invalid agentDefinitions.');
+        const definitions = Object.assign(Object.create(null), previous);
+        let imported = false;
+        for (const path of legacy) {
+          const source = await vfsRequest(store.get(path));
+          let data;
+          try { data = JSON.parse(source.value); } catch { continue; }
+          if (typeof data?.useCase !== 'string' || typeof data.systemPrompt !== 'string') continue;
+          const name = path.slice('/Agents/'.length, -'.json'.length);
+          // Files were authoritative. The system flag lived separately in the old configuration.
+          if (definitions[name]?.system === true) data.system = true;
+          else delete data.system;
+          definitions[name] = data;
+          await vfsRequest(store.delete(path));
+          imported = true;
+        }
+        if (imported) {
+          config.agentDefinitions = definitions;
+          const mtime = Math.max(Date.now(), (record?.mtime ?? 0) + 1);
+          await vfsRequest(store.put({ ...record, id: '/config.json', value: JSON.stringify(config, null, 2), mtime }));
+        }
+      }
+      const folder = '/Agents/Automation/';
+      if (keys.includes(folder) && await vfsRequest(store.count(vfsDirectoryRange(folder, true))) === 0) {
+        await vfsRequest(store.delete(folder));
+      }
+      await vfsRequest(meta.put(true, agentDefinitionMigration));
+    });
   }
 
   async function migrateManualPaths(database) {
@@ -691,7 +735,8 @@
       const install = !seeded && !(await targetOccupied(store));
       const source = install ? undefined : (await vfsRequest(store.get(scriptPath)))?.value;
       const runtime = !install && source && await Promise.all(runtimePaths.map(async path => (await vfsRequest(store.get(path)))?.value));
-      return { install, source, runtime, addArtwork: !install && await canAddArtwork(store) };
+      const definition = !install && (await vfsRequest(store.get(definitionScript)))?.value;
+      return { install, source, runtime, definition, addArtwork: !install && await canAddArtwork(store) };
     });
     if (!pending) return;
 
@@ -709,7 +754,26 @@
       upgradeRuntime = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('') ===
         '2223cbcf0f0441c61ee971622960bc93b45f59575b3b055a4a232f9e2b44c356';
     }
-    const entries = pending.install || upgrade || upgradeRuntime
+    // Existing terminals with the shipped prompt editor need its settings and storage changes together.
+    const profileScripts = [definitionScript, runtimePaths[1], scriptPath, runtimePaths[2]];
+    const previousScripts = [pending.definition, pending.runtime?.[1], pending.source, pending.runtime?.[2]];
+    let upgradeProfiles = false;
+    if (crypto.subtle && previousScripts.every(source => typeof source === 'string')) {
+      const hashes = await Promise.all(previousScripts.map(async source => {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+        return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+      }));
+      const earlierRuntime = ['feb68e026cda7b1b9d5fc395410f50f76e8e6fc4e087eac3ad7473c3f92d6798',
+        'b1754c771971c5eb90ee6c5728dbaa37c1ea12bbc1f79cb8ec0c957decf2094d'].includes(hashes[0]) &&
+        hashes[1] === 'e6b4c4ce8acad31b0ed54d411df96d189e025685c67ae88630feab321f7f4696' &&
+        hashes[2] === 'd0da442c3b9ee8d3f1dd6321a49993138b142608b9f88f2978e0e68a97da012e';
+      const configRuntime = hashes[0] === 'c767f900f112cfa7113bed4d432fe4a8091022b641839b0cc6d7ae630ed93de4' &&
+        hashes[1] === '554b1a7f41468def12a1acc74ea9fa616ded1ed5dc51c06a5d208a3139c21b45' &&
+        hashes[2] === 'd1387b4c5ea9500b2606204ad6a577bee138c9c92a3272bcd32ee27ae157552e';
+      upgradeProfiles = (earlierRuntime || configRuntime) &&
+        hashes[3] === 'deacc5788ff3e52d98e5dadd067f62c036afe23191278e725272527d0551a48c';
+    }
+    const entries = pending.install || upgrade || upgradeRuntime || upgradeProfiles
       ? (await loadVfsPreload()).filter(entry => entry.path.startsWith(vfsChatTerminalRoot))
       : [];
     if (pending.install && !entries.some(entry => entry.path === indexPath)) return;
@@ -746,6 +810,13 @@
               for (const path of runtimePaths) await updateScript(path, () => bundle.get(path));
               await vfsRequest(store.add({ id: definitionScript, value: bundle.get(definitionScript) }));
             }
+          }
+        }
+        if (upgradeProfiles) {
+          const latest = await Promise.all(profileScripts.map(path => vfsRequest(store.get(path))));
+          const bundle = new Map(entries.map(({ path, value }) => [path, value]));
+          if (latest.every((record, i) => record?.value === previousScripts[i]) && profileScripts.every(path => bundle.has(path))) {
+            for (const path of profileScripts) await updateScript(path, () => bundle.get(path));
           }
         }
         if (script) await updateScript(scriptPath, value => value === pending.source ? script.value : value);
@@ -1249,7 +1320,7 @@
       async function encodeBackup(snapshot, { local = vfs.databaseName === vfsDatabaseName ? collectVfsBackupLocal() : [] } = {}) {
         validateVfsBackupLocal(local);
         const manifest = { format: "webstation-backup", version: 2, createdAt: new Date().toISOString(),
-          manualEdition: snapshot.manualEdition, entries: [], local };
+          manualEdition: snapshot.manualEdition, agentDefinitionsMigrated: snapshot.agentDefinitionsMigrated, entries: [], local };
         if (snapshot.entries.length > maxEntries) throw new Error("Backup exceeds 20,000 file entries.");
         const zip = await loadVfsZipLibrary();
         const writer = new zip.ZipWriter(new zip.BlobWriter("application/zip"), { useWebWorkers: false });
@@ -1340,7 +1411,8 @@
           if (files.size) throw new Error("Unreferenced backup data.");
           // Validation is deliberately completed before touching either storage system.
           validateVfsPreload(entries.map(item => ({ ...item, path: "/" + item.path })));
-          return { version: 1, project: "/", entries, local: manifest.local, manualEdition: manifest.manualEdition };
+          return { version: 1, project: "/", entries, local: manifest.local, manualEdition: manifest.manualEdition,
+            agentDefinitionsMigrated: manifest.agentDefinitionsMigrated };
         } finally { await reader.close(); }
       }
 
@@ -1353,8 +1425,9 @@
         return vfsTransaction(database, 'readonly', async (store, metadata) => {
           const rows = await vfsRequest(store.getAll(vfsDirectoryRange('/', true)));
           const state = await vfsRequest(metadata.get('state'));
+          const agentDefinitionsMigrated = await vfsRequest(metadata.get(agentDefinitionMigration));
           const manualEdition = (await vfsRequest(metadata.get(manualEditionKey))) ?? 0;
-          return { version: 1, project: '/', generation: state.generation, revision: state.revision || 0, manualEdition,
+          return { version: 1, project: '/', generation: state.generation, revision: state.revision || 0, manualEdition, agentDefinitionsMigrated,
             entries: rows.map(({ id, value }) => ({ path: id.slice(1), value })) };
         });
       }
@@ -1395,6 +1468,8 @@
           for (const { path, value } of entries) await vfsRequest(store.put({ id: path, value, mtime: Date.now() }));
           const legacySkills = entries.some(({ path }) => path.startsWith('/Skills/'));
           if (legacySkills) await vfsRequest(metadata.delete(skillFolderMigration));
+          if (snapshot.agentDefinitionsMigrated === true) await vfsRequest(metadata.put(true, agentDefinitionMigration));
+          else await vfsRequest(metadata.delete(agentDefinitionMigration));
           await vfsRequest(metadata.delete(manualRoutesMigration));
           // Legacy backups predate edition tracking. New backups retain intentional chapter deletions.
           const edition = snapshot.manualEdition ?? 0;

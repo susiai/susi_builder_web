@@ -20,4 +20,4 @@ Create a topic named `Hardware` in [Document Archive](../06-library/03-library_a
 
 ## If the expected document is missing
 
-Check that the tool is enabled for your current profile in [Configuration → Tools](../07-configuration/04-configuration_tools.md) and that the file is checked in Library Editor. Each lookup returns up to three matches. Try a distinctive phrase from the document or narrow an Archive search to its topic folder. Changing a checkbox affects the next lookup. Earlier tool results remain in their conversations.
+Check that the tool is enabled for your current profile in [Configuration → Agent Profiles](../07-configuration/03-configuration_agents.md) and that the file is checked in Library Editor. Each lookup returns up to three matches. Try a distinctive phrase from the document or narrow an Archive search to its topic folder. Changing a checkbox affects the next lookup. Earlier tool results remain in their conversations.

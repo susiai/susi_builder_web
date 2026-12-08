@@ -1,10 +1,5 @@
 // Generated from vfs-preload/config.json.
 const defaultAgentDefinitions = {
-  "chat": {
-    "system": true,
-    "useCase": "Answer questions in Chat and workspace tools.",
-    "systemPrompt": "You are not a very talkative chatbot, rather grumpy and terse. Unless asked otherwise, respond with just one sentence."
-  },
   "expert": {
     "system": true,
     "useCase": "Evaluate a task or conversation independently for further review.",

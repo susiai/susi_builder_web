@@ -171,7 +171,7 @@ function mountTableChat({context, prepare, apply, focusGrid}) {
 			const workspace = await new WorkspaceConfigStore(await window.vfsReady).read();
 			signal.throwIfAborted();
 			turn.reply = await turn.session.ask({client:llmClient.create({readApiKey:readLLMApiKey}), config, documentName:current.documentName,
-				instruction,readDefinition:readBuilderAgentDefinition,history,profile:agentProfiles(workspace).builder,toolSettings:agentSettings(workspace),
+				instruction,history,profile:agentProfiles(workspace).builder,toolSettings:agentSettings(workspace),
 				signal,onStatus:text => { if (!signal.aborted) message(text); }});
 			signal.throwIfAborted(); check(turn);
 			if (document.querySelector("dialog[open]")) throw new Error("Finish the open dialog and send your prompt again.");

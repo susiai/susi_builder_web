@@ -1,7 +1,7 @@
 "use strict";
 
 function mountChatWorkbench({ workspace, conversationStore, timeline = false, notebook = false, fixedProfile, projectsRoot, showProjectPreview,
-	modelHref = "configuration_chat_models.html", toolsHref = "configuration_tools.html", demo = false, container = document.body }) {
+	modelHref = "configuration_chat_models.html", toolsHref = "configuration_agents.html", demo = false, container = document.body }) {
 	const sidebarTitle = timeline ? "Timeline" : "Projects";
 	const modelPickerLabel = timeline ? "Model for this chat" : "Model for this project";
 	const chooseItem = timeline ? "Choose a chat" : "Choose a project";
@@ -12,7 +12,9 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	if (document.getElementById("chat")) throw new Error("Chat is already mounted.");
 	const footer = container.querySelector(":scope > footer");
 	(footer || container).insertAdjacentHTML(footer ? "beforebegin" : "beforeend", chatMarkup(container !== document.body));
-	document.getElementById("chat-tool-settings").href = toolsHref;
+	const toolSettingsLink = document.getElementById("chat-tool-settings");
+	toolSettingsLink.href = toolsHref;
+	if (toolsHref !== "configuration_agents.html") toolSettingsLink.textContent = "Tools";
 	const chatAttach = document.getElementById("chat-attach");
 	const attachmentInfo = document.getElementById("chat-attachment-info");
 	if (attachmentInfo) {
@@ -2030,20 +2032,27 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 
 	(async () => {
 		try {
-			const profiles = Array.from(agentChoice.options, option => option.value);
 			chatPreferences = { ...await workspace.readPreferences(!conversationStore), ...chatPreferences };
 			const { profile: requestedProfile, project: requestedProject, task: requestedTask } = workspace.launch || {};
-			const profile = normalizeAgentProfileId(requestedProfile);
-			agentChoice.value = profiles.includes(profile) ? profile : initialProfile;
 			restoreProjectSidebar();
 			await workspace.initialize({ createInitialChat: chatPreferences.project !== null });
+			if (!fixedProfile && workspace.listCustomProfiles) {
+				for (const name of await workspace.listCustomProfiles()) agentChoice.add(new Option(name, "user:" + name));
+			}
+			const profile = normalizeAgentProfileId(requestedProfile);
+			if ([...agentChoice.options].some(option => option.value === profile)) agentChoice.value = profile;
 			await refreshChat();
 			if (projectPaths.includes(requestedProject)) await selectProject(requestedProject);
 			if (requestedTask != null) {
 				const task = await workspace.findTask(requestedTask);
 				if (!task || !projectPaths.includes(task.project)) throw new Error("This task or its project is unavailable.");
-				await selectProject(task.project); activeTask = task;
-				if (!fixedProfile) agentChoice.value = normalizeAgentProfileId(task.profile);
+				await selectProject(task.project);
+				if (!fixedProfile) {
+					const id = normalizeAgentProfileId(task.profile);
+					if (![...agentChoice.options].some(option => option.value === id)) throw new Error("This task’s agent profile is unavailable.");
+					agentChoice.value = id;
+				}
+				activeTask = task;
 				chatInput.value = task.prompt; resizeComposer();
 				document.getElementById("chat-task").textContent = `Task: ${task.title} · Review the instructions and send to start.`;
 				document.getElementById("chat-task").hidden = false;
@@ -2103,8 +2112,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			</div>
 			<div class="info-panel" id="agent-guide" popover="hint" role="region" aria-label="Agent profiles">
 				${fixedProfile ? `<p>This chat uses the fixed <b>${fixedName}</b> profile.</p>` :
-					'<p><b>Builder</b> can edit project files and run code. <b>Planner</b> can read project files to plan and review changes. <b>Chat</b> answers questions without access to project files.</p>'}
-				<p>Change which tools the profile can use in <a id="chat-tool-settings" href="configuration_tools.html">Tool Definitions</a>.</p>
+					'<p>Each reply starts with the selected profile’s instructions and tools. The Workspace profiles are <b>Builder</b> for editing, <b>Planner</b> for review, and <b>Chat</b> for general questions.</p>'}
+				<p>Choose tools in <a id="chat-tool-settings" href="configuration_agents.html">Agent Profiles</a>.</p>
 			</div>
 			<p id="chat-status" data-vfs-open-status role="status">Loading configuration…</p>
 			<button id="chat-new" type="button"${timeline ? " hidden" : ""} disabled>New chat</button>

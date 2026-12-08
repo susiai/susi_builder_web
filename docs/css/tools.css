@@ -117,7 +117,7 @@
 
 	.agent-tool-table tbody tr {
 		display: grid;
-		grid-template-columns: repeat(var(--tool-profile-count, 1), minmax(0, 1fr));
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.5rem;
 		padding: 0.75rem;
 		border-bottom: 1px solid var(--color-line);

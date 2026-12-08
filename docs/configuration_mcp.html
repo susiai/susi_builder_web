@@ -5,13 +5,13 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
 		<title>Model Context Protocol (MCP) Connectors · SUSI Builder</title>
-		<meta name="description" content="Connect Model Context Protocol servers to SUSI Builder and choose which MCP tools Builder, Planner, and Chat can call." />
+		<meta name="description" content="Connect Model Context Protocol servers to SUSI Builder and discover external tools for your agent profiles." />
 		<meta name="keywords" content="Model Context Protocol, MCP server, tool discovery, bearer token, coding agent integration" />
 		<link rel="canonical" href="https://susi.ai/configuration_mcp.html" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/configuration_mcp.html" />
 		<meta property="og:title" content="Model Context Protocol (MCP) Connectors · SUSI Builder" />
-		<meta property="og:description" content="Connect Model Context Protocol servers to SUSI Builder and choose which MCP tools Builder, Planner, and Chat can call." />
+		<meta property="og:description" content="Connect Model Context Protocol servers to SUSI Builder and discover external tools for your agent profiles." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -20,6 +20,9 @@
 		<script defer src="js/quest-journal.js"></script>
 		<script defer src="js/vfs.js" data-vfs-workspace></script>
 		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/workstation-tools.js"></script>
+		<script defer src="js/agent-settings.js"></script>
 		<script defer src="js/mcp.js"></script>
 		<script defer src="js/mcp-settings.js"></script>
 		<script defer src="js/navigation-frame.js"></script>
@@ -28,7 +31,7 @@
 		<iframe id="site-menu" title="Pages" src="navigation.html#mcp"></iframe>
 		<header>
 			<h1>MCP connectors</h1>
-			<p>Connect a Model Context Protocol server and choose which of its functions your agents can use.</p>
+			<p>Connect a Model Context Protocol server to discover functions for your agents.</p>
 		</header>
 		<div id="layout">
 			<main>
@@ -194,7 +197,7 @@
 				</section>
 				<section aria-labelledby="mcp-connectors-title">
 					<h2 id="mcp-connectors-title">Connectors</h2>
-					<p>Choose which profiles can use each tool. New tools start with Builder, Planner, and Chat checked. Use <strong>All</strong> to switch all three together. A dash means some profiles are selected. For example, you can give <a href="chat.html">Chat</a> access to a connector’s search tool and reserve its publishing tool for Builder. Refreshing the list keeps your selections.</p>
+					<p>Refresh a connector to discover its tools. Choose the tools for each agent in <a href="configuration_agents.html">Agent Profiles</a>. New functions start selected for Builder, Planner, and Chat. Refreshing keeps existing selections.</p>
 					<div id="mcp-connectors"></div>
 				</section>
 			</main>
@@ -221,7 +224,6 @@
 				</div>
 				<fieldset>
 					<legend class="mcp-tool-count"></legend>
-					<label><input type="checkbox" data-action="all" /> Enable all tools for all profiles</label>
 					<div class="mcp-tools"></div>
 				</fieldset>
 				<p class="mcp-notice" role="status"></p>
@@ -231,15 +233,6 @@
 			<fieldset class="mcp-tool">
 				<legend><code></code></legend>
 				<small></small>
-				<div class="mcp-tool-profiles">
-					<label>
-						<input type="checkbox" data-all-profiles />
-						<span>All<span aria-hidden="true">&nbsp;:</span></span>
-					</label>
-					<label><input type="checkbox" data-profile="builder" /> Builder</label>
-					<label><input type="checkbox" data-profile="planner" /> Planner</label>
-					<label><input type="checkbox" data-profile="chat" /> Chat</label>
-				</div>
 			</fieldset>
 		</template>
 	</body>

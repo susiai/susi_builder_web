@@ -715,7 +715,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			const { model, message, finishReason } = await client.streamChat({
 				...inference, apiKey,
 				maxTokens: 512,
-				readDefinition, messages: [{ role: "user", content: text }],
+				messages: (await readDefinition("chat")).messages([{ role: "user", content: text }]),
 				signal: controller.signal,
 				onStatus: stage => notice(testStatus, stage),
 				onProgress(state) {

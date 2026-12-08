@@ -4,13 +4,13 @@ globalThis.StudioFileChat = class StudioFileChat {
 	static messages(definition, path, selection, instruction) {
 		const { systemPrompt: template, selectedTextInstructions: markedTemplate } = definition;
 		if (typeof template !== "string" || !template.includes("<file>")) {
-			throw new Error("Include <file> in the file chat prompt in Agent Definitions.");
+			throw new Error("Include <file> in the file chat prompt in Agent Profiles.");
 		}
 		const base = template.replaceAll("<file>", () => path);
 		const messages = [{ role: "system", content: base }, { role: "user", content: instruction }];
 		if (!selection?.text) return messages;
 		if (typeof markedTemplate !== "string" || !markedTemplate.includes("<marked>")) {
-			throw new Error("Include <marked> in the selected text prompt in Agent Definitions.");
+			throw new Error("Include <marked> in the selected text prompt in Agent Profiles.");
 		}
 		const { text, start, end } = selection;
 		let fenceLength = 3;
@@ -32,7 +32,7 @@ globalThis.StudioFileChat = class StudioFileChat {
 		profile = resolveAgentProfile(), toolSettings, signal, onStatus }) {
 		// All rounds see their own writes. The editor alone commits the final text against the saved version.
 		let text = source;
-		const enabledTools = agentEnabledTools(profile, toolSettings, "file");
+		const enabledTools = agentEnabledTools(profile, "file");
 		const registry = WorkstationToolRegistry.forFile(path, {
 			getasync: () => text,
 			put: (_, content) => { text = content; },
@@ -40,7 +40,7 @@ globalThis.StudioFileChat = class StudioFileChat {
 		}, enabledTools);
 		const output = [];
 		await runAgent({
-			client, registry, config, maxToolCalls: toolSettings.maxToolCalls, signal, allowEmptyReply: true, onStatus,
+			client, registry, config, profile, maxToolCalls: toolSettings.maxToolCalls, signal, allowEmptyReply: true, onStatus,
 			tools: registry.listTools(toolSettings.toolDescriptions),
 			messages: this.messages(definition, path, selection, instruction),
 			onMessage(message) {

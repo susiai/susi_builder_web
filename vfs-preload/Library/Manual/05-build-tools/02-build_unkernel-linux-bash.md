@@ -36,7 +36,7 @@ Recent terminal text is saved in `/.webstation/linux-terminal.txt`, including co
 
 ## Console chat and Coding Agent Bash
 
-Console Chat uses the Builder profile and its Bash tool. To let it execute in the live Debian session, enable the tool in [Tools](../07-configuration/04-configuration_tools.md) and check **Allow chat to run commands in this Debian session**. It can also suggest commands for you to review and run.
+Console Chat uses the Builder profile and its Bash tool. To let it execute in the live Debian session, enable the tool in [Agent Profiles](../07-configuration/03-configuration_agents.md) and check **Allow chat to run commands in this Debian session**. It can also suggest commands for you to review and run.
 
 Coding Agent’s `run_bash` mounts only its selected project at `~/susi`. The terminal and agent share the Debian disk and may wait for active shells or commands to finish before switching modes. Exit any unused shells if a run is waiting.
 

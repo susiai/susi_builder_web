@@ -1,6 +1,6 @@
 "use strict";
 
-async function mountAgentDefinitionForm(root, library, files = []) {
+async function mountAgentDefinitionForm(root, library) {
 	const list = root.querySelector("[data-agent-list]");
 	const editor = root.querySelector("[data-agent-editor]");
 	const form = editor.form;
@@ -48,7 +48,7 @@ async function mountAgentDefinitionForm(root, library, files = []) {
 				input.value = values[input.name] ?? "";
 			}
 			editor.disabled = false;
-			reset.disabled = !Object.hasOwn(library.defaults, name);
+			reset.disabled = name !== "chat" && !Object.hasOwn(library.defaults, name);
 			edited();
 		} catch (error) {
 			if (selection === name) notice(error.message || String(error), true);
@@ -59,7 +59,7 @@ async function mountAgentDefinitionForm(root, library, files = []) {
 		const userRows = list.querySelector("[data-user-agents]");
 		const deleteButton = list.querySelector("[data-delete-agent]").content.firstElementChild;
 		async function removeRow(name, row) {
-			if (list.disabled || !confirm(`Delete the user definition ${name} from /Agents/?`)) return;
+			if (list.disabled || !confirm(`Delete the user definition ${name} from configuration?`)) return;
 			list.disabled = true;
 			try {
 				await library.remove(name);
@@ -71,7 +71,7 @@ async function mountAgentDefinitionForm(root, library, files = []) {
 					first.checked = true;
 					await select(first.value);
 				}
-				if (current) notice(`Deleted Agents/${name}.json.`);
+				if (current) notice(`Deleted definition ${name}.`);
 			} catch (error) {
 				notice(error.message || String(error), true);
 			} finally {
@@ -89,20 +89,19 @@ async function mountAgentDefinitionForm(root, library, files = []) {
 			label.append(name, radio);
 			card.append(label);
 			row.append(card);
-			if (library.isSystem(name)) {
-				systemRows.append(row);
-			} else {
+			const system = library.isSystem(name);
+			(system ? systemRows : userRows).append(row);
+			if (!system && !AgentDefinition.isAutomation(name)) {
 				const button = deleteButton.cloneNode(true);
 				button.title = `Delete ${name}`;
 				button.setAttribute("aria-label", button.title);
 				button.addEventListener("click", () => removeRow(name, row));
 				card.append(button);
-				userRows.append(row);
 			}
 			radio.addEventListener("change", () => select(name));
 			return radio;
 		}
-		for (const name of library.names(files)) addRow(name);
+		for (const name of library.names()) addRow(name);
 		const first = systemRows.querySelector("input");
 		first.checked = true;
 		const create = list.querySelector("[data-new-agent]");
@@ -119,7 +118,7 @@ async function mountAgentDefinitionForm(root, library, files = []) {
 				create.reset();
 				await select(name);
 				fields[0].focus();
-				notice(`Created Agents/${name}.json.`);
+				notice(`Created definition ${name}.`);
 			} catch (error) {
 				notice(error.message || String(error), true);
 			} finally {
@@ -135,7 +134,8 @@ async function mountAgentDefinitionForm(root, library, files = []) {
 		if (current && fields.includes(event.target)) edited();
 	});
 	reset.addEventListener("click", () => {
-		for (const input of active()) input.value = library.defaults[current.name][input.name];
+		const defaults = current.name === "chat" ? WorkspaceConfigStore.defaultChatProfile : library.defaults[current.name];
+		for (const input of active()) input.value = defaults[input.name];
 		edited();
 		fields[0].focus();
 	});
@@ -150,7 +150,7 @@ async function mountAgentDefinitionForm(root, library, files = []) {
 			drafts.delete(current.name);
 			for (const input of active()) input.value = current[input.name];
 			edited();
-			notice(`Saved Agents/${current.name}.json.`);
+			notice(`Saved profile ${current.name}.`);
 		} catch (error) {
 			notice(error.message || String(error), true);
 		} finally {

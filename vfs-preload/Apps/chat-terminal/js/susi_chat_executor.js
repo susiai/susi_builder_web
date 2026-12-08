@@ -622,7 +622,7 @@ function createChatExecutor(deps) {
                     const model = config.model || defaultConfig.model;
                     const apikey = config.apikey || defaultConfig.apikey;
                     const companion = config.companion || defaultConfig.companion;
-                    await saveDefinition(defaultConfig.agentDefinitions.chat);
+                    await saveDefinition(defaultConfig.agents.profiles.chat);
                     setApihost(apihost);
                     setModel(model);
                     setApikey(apikey);

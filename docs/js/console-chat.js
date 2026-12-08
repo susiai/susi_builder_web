@@ -9,31 +9,22 @@ class ConsoleChat {
     this.#markdown = markdown;
   }
 
-  async suggest(config, instruction, { readDefinition, signal, onStatus, runBash }) {
+  async suggest(config, instruction, { signal, onStatus, runBash }) {
     const directory = "The user is in an interactive Debian Bash session. The SUSI workspace is mounted at /home/user/susi and SUSI /bin at /home/user/.local/bin.";
     const formatting = "Always put code and shell commands in Markdown code blocks fenced with triple backticks, " +
       "including single-line commands. Put the opening and closing fences on their own lines. " +
       "For Bash commands omit the shell prompt.";
-    let settings, registry, tools;
-    if (runBash) {
-      await loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js");
-      const workspace = await new WorkspaceConfigStore(await window.vfsReady).read();
-      settings = agentSettings(workspace);
-      const { builder } = agentProfiles(workspace);
-      registry = new WorkstationToolRegistry({ runBash, enabledTools: agentEnabledTools(builder, settings, "terminal") });
-      tools = registry.listTools(settings.toolDescriptions);
-    }
-    const execution = tools?.length && "Use run_bash when the user asks you to execute a task.";
-    const request = { readDefinition, guidance: [directory, execution, formatting].filter(Boolean).join("\n\n"),
-      messages: [{ role: "user", content: instruction }] };
-    let message;
-    if (tools?.length) {
-      message = await runAgent({ client: this.#client, registry, config, ...request, tools, signal,
-        maxToolCalls: settings.maxToolCalls, onStatus, onToolStart: () => onStatus?.("Running Bash command…") });
-    } else {
-      const { options } = this.#client.selectModel(config);
-      ({ message } = await this.#client.completeChat({ ...options, signal, onStatus, ...request }));
-    }
+    await loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js");
+    const workspace = await new WorkspaceConfigStore(await window.vfsReady).read();
+    const settings = agentSettings(workspace);
+    const profile = agentProfiles(workspace).builder;
+    const registry = new WorkstationToolRegistry({ runBash, profile, enabledTools: agentEnabledTools(profile, "terminal") });
+    const tools = registry.listTools(settings.toolDescriptions);
+    const execution = tools.length && "Use run_bash when the user asks you to execute a task.";
+    const message = await runAgent({ client: this.#client, registry, config, profile, tools, signal,
+      guidance: [directory, execution, formatting].filter(Boolean).join("\n\n"),
+      messages: [{ role: "user", content: instruction }],
+      maxToolCalls: settings.maxToolCalls, onStatus, onToolStart: () => onStatus?.("Running Bash command…") });
     const text = message.content;
     if (!text?.trim()) return;
     const env = {};
@@ -153,7 +144,7 @@ function mountConsoleChat({ terminal, output, runBash }) {
       markdown ??= window.markdownit({ html: false }).disable("image");
       const chat = new ConsoleChat(llmClient.create({ readApiKey: readLLMApiKey }), markdown);
       const reply = await chat.suggest(config, instruction, {
-        signal, readDefinition: readBuilderAgentDefinition, runBash: runner,
+        signal, runBash: runner,
         onStatus: text => { if (!signal.aborted) setStatus(text); }
       });
       signal.throwIfAborted();

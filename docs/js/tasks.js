@@ -9,7 +9,7 @@
 	let state;
 	let projects = [];
 	let selectedRun;
-	let rememberedProject;
+	let rememberedProject, rememberedProfile;
 	const page = new URL(location.href);
 	const requestedProject = page.searchParams.get("project");
 	const filter = $("tasks-filter-project");
@@ -53,7 +53,8 @@
 		follow.onclick = () => {
 			$("tasks-project").value = run.project;
 			render();
-			$("tasks-profile").value = normalizeAgentProfileId(run.profile) === "planner" ? "builder" : "planner";
+			const previous = normalizeAgentProfileId(run.profile);
+			$("tasks-profile").value = previous === "planner" ? "builder" : previous === "builder" ? "planner" : previous;
 			$("tasks-task-name").value = "Follow up: " + run.prompt.slice(0, 100);
 			$("tasks-prompt").value = ("Continue this task in the current project:\n" + run.prompt + "\n\nPrevious agent result:\n" +
 				(run.result || "No final answer.")).slice(0, 30000);
@@ -138,7 +139,7 @@
 					catch (error) { notice(error.message, true); } };
 				actions.append(edit, archive);
 			}
-			item.append(element("strong", task.title), element("p", `${task.project} · ${profiles[normalizeAgentProfileId(task.profile)].name}`),
+			item.append(element("strong", task.title), element("p", `${task.project} · ${profiles[normalizeAgentProfileId(task.profile)]?.name ?? task.profile.replace(/^user:/, "")}`),
 				element("p", task.prompt.slice(0, 240)), actions);
 			return item;
 		}));
@@ -162,11 +163,21 @@
 		refreshing = true;
 		try {
 			await store.recover();
-			[state, profiles] = await Promise.all([store.read({ events: false }), readAgentProfiles()]);
+			const config = await new WorkspaceConfigStore(vfs).read();
+			const library = await AgentDefinitions.open(new WorkspaceConfigStore(vfs), config);
+			const names = await listCustomAgentNames(vfs, config);
+			const custom = await Promise.all(names.map(name => library.readProfile("user:" + name)));
+			profiles = { ...agentProfiles(config), ...Object.fromEntries(custom.map(profile => [profile.id, profile])) };
+			state = await store.read({ events: false });
 			projects = await catalog.listPaths();
-			const signature = JSON.stringify([projects, state.tasks, state.runs.map(({ leaseUntil, ...run }) => run)]);
+			const signature = JSON.stringify([projects, Object.values(profiles).map(({ id, description }) => [id, description]), state.tasks, state.runs.map(({ leaseUntil, ...run }) => run)]);
 			if (signature === rendered) return;
 			rendered = signature;
+			const picker = $("tasks-profile");
+			const selected = rememberedProfile || picker.value;
+			picker.replaceChildren(...Object.values(profiles).map(profile => new Option(profile.name, profile.id)));
+			if (Object.hasOwn(profiles, selected)) picker.value = selected;
+			rememberedProfile = undefined;
 			render();
 		} catch (error) { notice(error.message || String(error), true); }
 		finally { refreshing = false; }
@@ -198,7 +209,7 @@
 		} finally { if (!disposed && request === modelRequest) renderModelProgress(loading); }
 	}
 	for (const profile of agentProfileDefaults) $("tasks-profile").add(new Option(profile.name, profile.id));
-	function describeProfile() { $("tasks-profile-help").textContent = profiles[$("tasks-profile").value].description; }
+	function describeProfile() { $("tasks-profile-help").textContent = profiles[$("tasks-profile").value]?.description ?? ""; }
 	$("tasks-profile").addEventListener("change", () => {
 		describeProfile(); pageSettings.save("tasks", { profile: $("tasks-profile").value });
 	}); describeProfile();
@@ -270,8 +281,7 @@
 		filterProject = requestedProject ?? settings.filterProject ?? "";
 		rememberedProject = requestedProject || settings.project;
 		selectedRun = settings.selectedRun;
-		const profile = normalizeAgentProfileId(settings.profile);
-		if (Object.hasOwn(profiles, profile)) $("tasks-profile").value = profile;
+		rememberedProfile = normalizeAgentProfileId(settings.profile);
 		$("tasks-show-archived").checked = settings.showArchived === true;
 		describeProfile();
 		vfs = await window.vfsReady;

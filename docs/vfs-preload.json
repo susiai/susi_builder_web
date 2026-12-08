@@ -1,10 +1,5 @@
 [
   "Agents/",
-  "Agents/chat-summary.json",
-  "Agents/chat-title.json",
-  "Agents/chat.json",
-  "Agents/coding.json",
-  "Agents/expert.json",
   "Apps/",
   "Apps/chat-terminal/",
   "Apps/chat-terminal/README.md",

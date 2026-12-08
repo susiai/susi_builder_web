@@ -776,15 +776,17 @@ globalThis.WorkstationToolRegistry = (() => {
         constructor(options = {}) {
             super();
             this.#hasBrowser = Boolean(options.browser);
-            const permits = capability => !options.profile || options.profile.capabilities.includes(capability);
-            const enabled = (name, fallback) => options.enabledTools?.has(name) ?? fallback;
-            for (const { definition, handler, capability, available = true } of builtinTools(options)) {
+            const selected = options.enabledTools ?? (options.profile?.tools && new Set(options.profile.tools));
+            // Older callers supplied only capabilities. Workspace profiles always carry an explicit tool list.
+            const enabled = name => selected?.has(name) ?? (options.profile
+                ? WorkstationToolRegistry.defaultToolEnabled(name, options.profile) : !optInTools.has(name));
+            for (const { definition, handler, available = true } of builtinTools(options)) {
                 const name = definition.function.name;
-                if (available && enabled(name, !optInTools.has(name) && (!capability || permits(capability)))) this.register(definition, handler);
+                if (available && enabled(name)) this.register(definition, handler);
             }
             if (!options.profile || this.#hasBrowser) {
                 for (const schema of BROWSER_TOOL_SCHEMAS) {
-                    if (!enabled(schema.name, permits("browser.read") && (!schema.interactive || permits("browser.interact")))) continue;
+                    if (!enabled(schema.name)) continue;
                     this.register(browserToolDefinition(schema),
                         (args, context) => {
                             if (!options.browser) throw new Error("Open Browser and connect a shared tab first.");
@@ -799,7 +801,7 @@ globalThis.WorkstationToolRegistry = (() => {
             if (workspaceConfig?.mcpServers?.length) {
                 if (typeof susiMcp === "undefined") await loadBuilderScript("mcp.js");
                 signal.throwIfAborted();
-                const mcp = susiMcp.forAgent(options.libraryVfs, options.profile.id, workspaceConfig);
+                const mcp = susiMcp.forAgent(options.libraryVfs, options.profile.id, workspaceConfig, options.profile.tools);
                 for (const definition of mcp.tools) {
                     const name = definition.function.name;
                     registry.register(definition, (args, context) => mcp.call(name, args, context));
@@ -831,6 +833,10 @@ globalThis.WorkstationToolRegistry = (() => {
         // Tool settings also describe optional tools before a project or browser is connected.
         static configurableTools() {
             return structuredClone([...codingTools.map(tool => tool.definition), ...tableTools]);
+        }
+
+        static isProjectTool(name) {
+            return FILE_TOOL_NAMES.has(name) || ["run_bash", "run_python", "run_javascript"].includes(name);
         }
 
         static isLibrarySearch(name) { return librarySearchTools.has(name); }
