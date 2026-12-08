@@ -6,7 +6,7 @@ class AsyncifyStacks {
         this.getExports = getExports;
     }
 
-    suspending(call, placeholder = 0) {
+    suspending(placeholder, call) {
         return (...args) => {
             const ex = this.getExports();
             if (ex.asyncify_get_state() === 2) {
@@ -53,7 +53,7 @@ export function kernelStacks(module, getExports) {
         throw new Error("This kernel requires JSPI. Load the Asyncify kernel for this browser.");
     }
     return {
-        suspending: fn => new WebAssembly.Suspending(fn),
+        suspending: (_placeholder, fn) => new WebAssembly.Suspending(fn),
         promising: fn => WebAssembly.promising(fn)
     };
 }

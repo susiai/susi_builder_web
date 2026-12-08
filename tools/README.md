@@ -37,9 +37,12 @@ A push to `master` or a manual run builds the latest stable [Unkernel release](h
 
 The first shell or `run_bash` request starts Debian. At each kernel boot, Builder checks `https://susi.ai/linux-runtime/release.json`, reads the SDK and images for that version, verifies their sizes and SHA-256 digests, and caches the complete release. Further shells on that kernel skip the release lookup. A previously downloaded release can boot offline. The persistent Debian data disk and the SUSI workspace have their own storage.
 
-| SDK patch | Purpose |
+[adapt-unkernel-sdk.cjs](adapt-unkernel-sdk.cjs) parses the tagged SDK with the TypeScript compiler and locates the code Builder needs to change. Comments, formatting and surrounding lines can change between releases. Each edit must match one code location. A missing or ambiguous match stops the build and identifies the file and expected code. For a local build, install the workflow’s pinned TypeScript version alongside esbuild and Binaryen and set `NODE_PATH` to that installation’s `node_modules` directory.
+
+| SDK integration | Purpose |
 | --- | --- |
-| [unkernel-asyncify.patch](unkernel-asyncify.patch) | Connects Linux task switching to the stack implementation for the selected kernel. Asyncify unwinds each task into a separate WebAssembly memory and keeps its saved frames in JavaScript until the task resumes. |
-| [unkernel-create-append.patch](unkernel-create-append.patch) | Passes Linux’s `O_APPEND` flag through the 9P server when it creates a shared file. For example, if Bash creates a log with `>>` and Builder appends to it before Bash writes, the VFS places Bash’s write at the new end of the file. This preserves both writes. |
-| [unkernel-blob-disk.patch](unkernel-blob-disk.patch) | Adds a read-only disk backed by a browser `Blob`. The kernel worker reads byte ranges directly from the Debian image that Builder has already verified. This avoids the second fetch through a temporary URL that could fail with `distro: Failed to fetch`. |
-| [unkernel-apt-fetch.patch](unkernel-apt-fetch.patch) | Adds a worker-compatible route for complete HTTP responses. Builder uses it for the Shandong University Debian mirror, which permits cross-origin reads from local files and hosted pages. The browser can fetch package indexes without forwarding APT’s conditional headers, which would require an OPTIONS request the mirror rejects. APT still verifies Debian’s signed indexes and package hashes. |
+| Stack switching | Selects the native JSPI or Asyncify implementation for the loaded kernel. Each suspended Linux task keeps its own saved frames. |
+| Shared file creation | Passes Linux’s `O_APPEND` flag through the 9P server so writes from Bash and Builder both append at the current end of a shared file. |
+| Debian image | Exposes a verified browser `Blob` as a read-only disk. The worker reads byte ranges directly from the image. |
+| APT mirror | Fetches complete responses from the configured Debian mirror without forwarding conditional headers that would trigger a rejected CORS preflight. APT verifies signed indexes and package hashes. |
+| Workers | Inlines the CPU and kernel worker scripts so generated apps can launch them from disk. |

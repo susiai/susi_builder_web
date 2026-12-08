@@ -83,7 +83,9 @@ jobs:
           mkdir -p "$out"
           gh api "repos/pithings/unkernel/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
           gh release download "$TAG" --repo pithings/unkernel --pattern unkernel.wasm --pattern debian.erofs --dir "$out"
-          npm install --prefix "$RUNNER_TEMP/sdk-build" --no-audit --no-fund esbuild@0.21.5 binaryen@125.0.0
+          npm install --prefix "$RUNNER_TEMP/sdk-build" --no-audit --no-fund esbuild@0.21.5 binaryen@125.0.0 typescript@6.0.3
+          export NODE_PATH="$RUNNER_TEMP/sdk-build/node_modules"
+          node --test tools/test-unkernel-sdk-adaptation.cjs
           python3 tools/build-unkernel-sdk.py upstream "$RUNNER_TEMP/release.json" "$runtime" --esbuild "$RUNNER_TEMP/sdk-build/node_modules/.bin/esbuild" --binaryen "$RUNNER_TEMP/sdk-build/node_modules/binaryen/index.js"
       - name: Boot the release in Chromium
         run: |

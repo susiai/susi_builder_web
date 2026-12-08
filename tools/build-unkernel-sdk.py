@@ -45,21 +45,19 @@ with tempfile.TemporaryDirectory() as temp:
     js = Path(temp) / "js"
     shutil.copytree(args.checkout / "js", js, symlinks=True)
     shutil.copyfile(Path(__file__).with_name("unkernel-stacks.js"), js / "core" / "susi-stacks.js")
-    for name in ["unkernel-create-append.patch", "unkernel-blob-disk.patch", "unkernel-apt-fetch.patch", "unkernel-asyncify.patch"]:
-        patch = Path(__file__).with_name(name).resolve()
-        subprocess.run(["patch", "-s", "-p1", "-i", str(patch)], cwd=js, check=True)
+    subprocess.run(["node", Path(__file__).with_name("adapt-unkernel-sdk.cjs"), js], check=True)
     build = [args.esbuild, "--bundle", "--platform=browser", "--format=iife", "--minify",
              "--target=es2022", "--define:import.meta.url=globalThis.location.href"]
     # Like upstream's npm build, inline the nested workers. Classic scripts also work from disk.
-    for name, factory in [("cpu", "inlineCpuUrl"), ("worker", "inlineWorkerUrl")]:
+    for name in ("cpu", "worker"):
         entry = f"web-{name}-entry.ts"
         code = subprocess.check_output([*build, js / "web" / entry], text=True)
         starter = js / "web" / f"{name}.ts"
         source = starter.read_text()
-        marker = f'new Worker(new URL("./{entry}", import.meta.url), {{ type: "module",'
+        marker = "SUSI_WORKER_SOURCE"
         if source.count(marker) != 1:
             raise ValueError(f"Unexpected worker entry in {starter.name}")
-        starter.write_text(source.replace(marker, f'new Worker({factory}({json.dumps(code)}), {{'))
+        starter.write_text(source.replace(marker, json.dumps(code)))
     entry = js / "terminal-sdk.ts"
     entry.write_text('export { createKernel, checkSupport } from "./web.ts";')
     subprocess.run([*build, entry, "--global-name=SusiUnkernelSDK", f"--banner:js={banner}",
