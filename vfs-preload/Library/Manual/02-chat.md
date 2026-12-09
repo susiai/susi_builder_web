@@ -1,8 +1,8 @@
 # Chat and conversation timeline
 
-[Chat](https://susi.ai/chat.html) is for questions, writing, discussion, and analysis of files you attach. It uses the **Chat** profile. To have an agent read or change the files of an app, select the app in [Coding Agent](05-build-tools/01-build_codingagent.md).
+[Chat](https://susi.ai/chat.html) is for questions, writing, discussion, and analysis of files you attach. It uses the **chat** profile. To have an agent read or change the files of an app, select the app in [Coding Agent](05-build-tools/01-build_codingagent.md).
 
-Chat creates a fresh agent from the [Chat profile](07-configuration/03-configuration_agents.md) each time you send a message. The agent uses the conversation history for context. Its working state lasts for that reply.
+Chat creates a fresh agent from the [chat profile](07-configuration/03-configuration_agents.md) each time you send a message. The agent uses the conversation history for context. Its working state lasts for that reply.
 
 ## Send a message and manage replies
 
@@ -11,7 +11,13 @@ Chat creates a fresh agent from the [Chat profile](07-configuration/03-configura
 3. The first browser model request may wait for a model download. The header shows the selected model and the backend that actually runs. Choose **Stop** to interrupt a reply. Prompts sent during a reply can wait in **Queued prompts**. Use **Resume queue** if the queue pauses.
 4. Use **Edit and retry prompt** beside a message to rework an earlier turn. Retrying replaces that turn’s reply and removes the later turns in the same chat. Export a copy first if you want to keep those messages.
 
-When an API model returns reasoning text, such as a thinking-capable model in Ollama, expand **Model reasoning** above the reply to read it as it arrives. Completed reasoning is saved with the reply in the chat history and JSON export. Follow-up prompts, copied replies, and Markdown exports use the answer text separately.
+Open **Thinking…** above a reply to watch reasoning text arrive from a browser model or API that shares it. You can expand it before the first chunk, collapse it while the answer continues, or reopen **Model reasoning** afterward. Completed reasoning is saved with the reply in the chat history and JSON export. Follow-up prompts, copied replies, and Markdown exports use the answer text separately.
+
+## Receive a sensor reading
+
+Turn on a source in [Sensors](07-configuration/10-configuration_sensors.md) and choose it under **Sensor input** in the receiving conversation. An idle Chat takes one eligible reading at a time, oldest first. Readings arriving while that conversation is generating a reply are skipped for that conversation, including across reloads. New readings can start turns again after the reply finishes. Subscribed Automation instances can independently collect the same retained reading. Each turn starts with the source’s saved **Sensor prompt**. Text readings arrive as the result of an already completed sensor tool call. For example, set Terminal’s prompt to “Translate this line into German” and submit a line. The model receives both in its first request and can translate it immediately.
+
+New camera, screen, and window readings include the previous sample and the threshold-crossing sample as attachments to the sensor prompt. Vision models receive both images in that order. Text-only browser models receive the measured change. An API model receives the reading at its selected endpoint. Choose an image-capable API model for snapshots. **Off**, switching conversations, or leaving Chat disconnects the source. When all subscribed agents have collected an image reading, a connected Chat holds it until Chat collects it, disconnects, dismisses it, or the reading expires. Saved images remain in the conversation after removal from the sensor stack. If a reply fails, **Edit and retry prompt** reuses the saved reading.
 
 ## Search, rename, and export a chat
 
@@ -23,15 +29,15 @@ Choose **Create Notebook Entry** after a reply to turn the full conversation int
 
 ## Attach a document, image, or audio file
 
-Choose **Attach files** to include source text or Markdown, CSV, PDF, XLSX, DOCX, PPTX, or another supported text file. For example, attach a sales workbook and ask which month had the most sales. PDF extraction needs readable text. Run optical character recognition (OCR) on a scanned PDF first or use a supported image with a vision model. Attaching or pasting an image requires a model that supports vision.
+Drag one or more files onto the chat or choose **Attach files**. The files appear above the message box in the current draft. Remove any you do not need before sending. You can include source text or Markdown, CSV, PDF, XLSX, DOCX, PPTX, or another supported text file. For example, attach a sales workbook and ask which month had the most sales. PDF extraction needs readable text. Run optical character recognition (OCR) on a scanned PDF first or use a supported image with a vision model. Attaching or pasting an image requires a model that supports vision.
 
 When enabled in [Voice Models](07-configuration/02-configuration_voice_models.md), microphone dictation and audio attachments use the configured speech-to-text method. A transcription API can receive audio as soon as the file is chosen or the recording stops. The transcript goes into the draft. The speaker button uses the configured speech output for completed replies. On a browser model, inference uses the attached material on your device. With an API model, the selected endpoint receives the prompt and content needed for the request.
 
 ## Model choice and available tools
 
-To use an external tool in Chat, open [MCP connectors](07-configuration/05-configuration_mcp.md). Refresh the server’s tools, then open the **Chat** profile in [Agent Profiles](07-configuration/03-configuration_agents.md), enable the function, and save. Send a message asking a tool-capable model to use that function.
+To use an external tool in Chat, open [MCP connectors](07-configuration/05-configuration_mcp.md). Refresh the server’s tools, then open the **chat** profile in [Agent Profiles](07-configuration/03-configuration_agents.md), enable the function, and save. Send a message asking a tool-capable model to use that function.
 
-Mark at least two worker models as **Expert** in Chat Models to show **Expert Panel** beside **Send**. Type your question and choose **Expert Panel** to ask the idle experts in parallel. The progress panel lists each expert and counts how many requests have finished. It shows which models are working, have answered, failed, or were skipped because they were busy. Browser model downloads show a percentage when their size is known. Each expert uses the [expert agent definition](07-configuration/03-configuration_agents.md) to assess your question and the conversation so far. The usual worker model then reads their answers and replies. The button works even with the Chat profile’s tool switch off. Enable `ask_experts` in [Agent Profiles](07-configuration/03-configuration_agents.md) if you also want Chat to decide when to consult the team on ordinary sends.
+Mark at least two worker models as **Expert** in Chat Models to show **Expert Panel** beside **Send**. Type your question and choose **Expert Panel** to ask the idle experts in parallel. The progress panel lists each expert and counts how many requests have finished. It shows which models are working, have answered, failed, or were skipped because they were busy. Browser model downloads show a percentage when their size is known. Each expert uses the [expert agent definition](07-configuration/03-configuration_agents.md) to assess your question and the conversation so far. The usual worker model then reads their answers and replies. The button works even with the chat profile’s tool switch off. Enable `ask_experts` in [Agent Profiles](07-configuration/03-configuration_agents.md) if you also want Chat to decide when to consult the team on ordinary sends.
 
 The small label below each new answer identifies the model that wrote it. Chat saves this name with the message, including in JSON exports, so you can check it after changing models or reopening the conversation. Older answers without a recorded model have no label.
 
@@ -39,4 +45,4 @@ Chat reserves the first idle model in the **Worker models** list. Set the order 
 
 **Browser model** also works when you open Builder from disk. The first use needs an internet connection to download the model files. If Chat cannot reach an API endpoint such as `127.0.0.1:8042`, check that its server is running on that port and allows requests from the page you opened. You can move a browser model to the top of the worker list in [Chat Models](07-configuration/01-configuration_chat_models.md). If you opened Builder from disk, an API must accept requests from the browser’s `null` origin before the browser can read its response.
 
-Chat can look up a saved procedure in Skills, a Builder instruction in the Manual, a past decision in the Notebook, or a reference in the Archive. For example, ask “What did we decide about offline storage?” to look up an enabled Notebook entry. The **Chat** profile in **Configuration → Agent Profiles** controls each search.
+Chat can look up a saved procedure in Skills, a Builder instruction in the Manual, a past decision in the Notebook, or a reference in the Archive. For example, ask “What did we decide about offline storage?” to look up an enabled Notebook entry. The **chat** profile in **Configuration → Agent Profiles** controls each search.

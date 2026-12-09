@@ -29,7 +29,7 @@ globalThis.StudioFileChat = class StudioFileChat {
 	}
 
 	static async run({ client, config, path, source, instruction, definition, selection,
-		profile = resolveAgentProfile(), toolSettings, signal, onStatus }) {
+		profile = resolveAgentProfile(), toolSettings, signal, onStatus, onReasoning, onToken, onRestart, onRound }) {
 		// All rounds see their own writes. The editor alone commits the final text against the saved version.
 		let text = source;
 		const enabledTools = agentEnabledTools(profile, "file");
@@ -40,7 +40,7 @@ globalThis.StudioFileChat = class StudioFileChat {
 		}, enabledTools);
 		const output = [];
 		await runAgent({
-			client, registry, config, profile, maxToolCalls: toolSettings.maxToolCalls, signal, allowEmptyReply: true, onStatus,
+			client, registry, config, profile, maxToolCalls: toolSettings.maxToolCalls, signal, allowEmptyReply: true, onStatus, onReasoning, onToken, onRestart, onRound,
 			tools: registry.listTools(toolSettings.toolDescriptions),
 			messages: this.messages(definition, path, selection, instruction),
 			onMessage(message) {

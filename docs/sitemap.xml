@@ -7,6 +7,9 @@
     <loc>https://susi.ai/chat.html</loc>
   </url>
   <url>
+    <loc>https://susi.ai/build_automation.html</loc>
+  </url>
+  <url>
     <loc>https://susi.ai/build_codingagent.html</loc>
   </url>
   <url>
@@ -65,6 +68,9 @@
   </url>
   <url>
     <loc>https://susi.ai/configuration_workspace.html</loc>
+  </url>
+  <url>
+    <loc>https://susi.ai/configuration_sensors.html</loc>
   </url>
   <url>
     <loc>https://susi.ai/library_about.html</loc>

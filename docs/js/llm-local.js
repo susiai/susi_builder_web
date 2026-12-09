@@ -676,7 +676,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 	}
 
 	// Tool calls and reasoning are interleaved with visible text in the model's token stream.
-	function createReply(publish, allowTools, stopTokens, toolFormat, tools = [], thinking = false) {
+	function createReply(publish, allowTools, stopTokens, toolFormat, tools = [], thinking = false, publishReasoning) {
 		const endMarkers = ["<|im_end|>", "<|endoftext|>", "<|im_start|>", ...(toolFormat?.endMarkers ?? []), ...stopTokens];
 		const openTool = toolFormat?.open ?? "<tool_call>";
 		const closeTool = toolFormat?.close ?? "</tool_call>";
@@ -688,6 +688,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 		let buffer = "";
 		let content = "";
 		let leading = "";
+		let reasoningText = "";
 		let mode = toolFormat?.prefillsThinking && thinking ? "thinking" : "text";
 		let stopped = false;
 		const calls = [];
@@ -702,6 +703,14 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 			if (!text) return;
 			content += text;
 			publish(text);
+		}
+
+		function emitSegment(text) {
+			if (mode === "text") emit(text);
+			else if (mode === "thinking" && text) {
+				reasoningText += text;
+				publishReasoning?.(text);
+			}
 		}
 
 		function push(text) {
@@ -746,12 +755,12 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 							if (buffer.endsWith(tag.slice(0, size))) { end = buffer.length - size; break; }
 						}
 					}
-					if (mode === "text") emit(buffer.slice(0, end));
+					emitSegment(buffer.slice(0, end));
 					buffer = buffer.slice(end);
 					return;
 				}
 
-				if (mode === "text") emit(buffer.slice(0, next));
+				emitSegment(buffer.slice(0, next));
 				buffer = buffer.slice(next + marker.length);
 				if (marker === openTool) { mode = "tool"; leading = ""; }
 				else if (marker === openThinking) { mode = "thinking"; leading = ""; }
@@ -762,8 +771,9 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 
 		function finish() {
 			if (mode === "tool") throw new Error("The browser model returned an incomplete or invalid tool call.");
-			if (mode === "text") emit(buffer);
+			emitSegment(buffer);
 			const message = { role: "assistant", content };
+			if (reasoningText.trim()) message.reasoningText = reasoningText;
 			if (calls.length) message.tool_calls = calls;
 			return message;
 		}
@@ -1008,12 +1018,13 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 				let lastActivity = performance.now();
 				let completionTokens = 0;
 				const stopping = new InterruptableStoppingCriteria();
-				const reply = createReply(text => {
-					if (stream) {
-						publishedText = true;
-						self.postMessage({ text });
-					}
-				}, supportsTools && tools.length > 0, [...modelStopTokens, ...stopTokens], toolFormat, tools, thinking);
+				function publish(chunk) {
+					if (!stream) return;
+					publishedText = true;
+					self.postMessage(chunk);
+				}
+				const reply = createReply(text => publish({ text }), supportsTools && tools.length > 0,
+					[...modelStopTokens, ...stopTokens], toolFormat, tools, thinking, reasoning => publish({ reasoning }));
 				const streamer = new TextStreamer(tokenizer, {
 					skip_prompt: true, skip_special_tokens: false, clean_up_tokenization_spaces: false,
 					callback_function(text) {
@@ -1161,7 +1172,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 		} finally { clearTimeout(timer); }
 	}
 
-	async function exchange(worker, payload, { signal, onStatus, onToken, onActivity }) {
+	async function exchange(worker, payload, { signal, onStatus, onToken, onReasoning, onActivity }) {
 		let abort;
 		try {
 			return await new Promise((resolve, reject) => {
@@ -1181,6 +1192,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 						else if (data.result) resolve(data.result);
 						else if (data.status) onStatus?.(data.status);
 						else if (data.text) onToken?.(data.text);
+						else if (data.reasoning) onReasoning?.(data.reasoning);
 					} catch (error) { reject(error); }
 				};
 				worker.postMessage(payload);
@@ -1351,7 +1363,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 	}
 
 	async function generateReply({ model, webgl2Model, fallbackModel, device, messages, tools, thinking, maxTokens, temperature, stopTokens,
-		toolChoice, stream, signal, timeoutMs, onToken, onStatus, onProgress, onRestart, cacheConversation }) {
+		toolChoice, stream, signal, timeoutMs, onToken, onReasoning, onStatus, onProgress, onRestart, cacheConversation }) {
 		const pair = requestSelection(model, fallbackModel, device, webgl2Model);
 		if (toolChoice && !["auto", "none"].includes(toolChoice)) {
 			throw new Error("Browser chat models support automatic tool selection.");
@@ -1374,11 +1386,12 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 		};
 		// Streaming clients that can replace a draft get live tokens during both attempts.
 		// Other streaming callers receive the completed text.
-		const publishToken = !pair.fallback || onRestart ? onToken : undefined;
+		const live = !pair.fallback || Boolean(onRestart);
 		const attempt = session => withIdleDeadline(request, timeoutMs, async (attemptSignal, touch) => {
 			try {
 				return await exchange(session.worker, payload, { signal: attemptSignal, onActivity: touch, onStatus,
-					onToken: publishToken && (text => publishToken(text, session.model.id)) });
+					onReasoning: live ? onReasoning : undefined,
+					onToken: live && onToken ? text => onToken(text, session.model.id) : undefined });
 			} catch (error) {
 				if (engine === session && error.code !== "context-limit") release();
 				throw error;
@@ -1400,7 +1413,10 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 					session = await preparePair(pair, { ...options, failedSession: session, failureMessage });
 				}
 			}
-			if (pair.fallback && !onRestart && stream && reply.message.content) onToken?.(reply.message.content, session.model.id);
+			if (!live && stream) {
+				if (reply.message.reasoningText) onReasoning?.(reply.message.reasoningText);
+				if (reply.message.content) onToken?.(reply.message.content, session.model.id);
+			}
 			// Legacy callers with an explicit device receive their requested ID at the top level.
 			return { ...reply, message: { ...reply.message, model: session.model.id },
 				model: device !== undefined && fallbackModel === undefined ? model : session.model.id };
@@ -1419,10 +1435,10 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 			status: (options, { signal, onProgress, prepare = true } = {}) => prepare
 				? preview("status", [options], signal, (name, value) => { if (name === "progress") onProgress?.(value); })
 				: status(options, { signal, prepare }),
-			generate: ({ signal, onToken, onStatus, onProgress, onRestart, ...options }) => {
+			generate: ({ signal, onToken, onReasoning, onStatus, onProgress, onRestart, ...options }) => {
 				let model;
 				const handlers = { model: id => { model = id; }, token: text => onToken?.(text, model),
-					status: onStatus, progress: onProgress, restart: onRestart };
+					reasoning: onReasoning, status: onStatus, progress: onProgress, restart: onRestart };
 				return preview("generate", [options, Boolean(onRestart)], signal, (name, value) => handlers[name]?.(value));
 			},
 			close: closePreview,
@@ -1455,6 +1471,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 						if (model !== lastModel) { lastModel = model; emit("model", model); }
 						emit("token", text);
 					},
+					onReasoning: text => emit("reasoning", text),
 					onStatus: text => emit("status", text),
 					onProgress: state => emit("progress", state),
 					onRestart: args[1] ? () => emit("restart") : undefined

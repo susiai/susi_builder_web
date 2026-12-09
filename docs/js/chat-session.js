@@ -11,6 +11,7 @@ class ChatSession {
 	#turns = [];
 	#drafts = new Map();
 	#reply;
+	#accepting = false;
 	#history = {};
 	#saveTimer;
 	#unwatch;
@@ -32,8 +33,8 @@ class ChatSession {
 	get turns() { return this.#turns; }
 	get history() { return { ...this.#history }; }
 	get pendingSave() { return Boolean(this.#store?.pending); }
-	get running() { return Boolean(this.#reply); }
-	get canStop() { return this.running && !this.#reply.signal.aborted; }
+	get running() { return this.#accepting || Boolean(this.#reply); }
+	get canStop() { return Boolean(this.#reply && !this.#reply.signal.aborted); }
 
 	getDraft(key) { return this.#drafts.get(key); }
 	setDraft(key, draft) { if (key) this.#drafts.set(key, draft); }
@@ -49,6 +50,21 @@ class ChatSession {
 		const turn = { ...entry, messages: [], draft: "", state: "streaming", note: "" };
 		this.#turns.push(turn);
 		return turn;
+	}
+
+	// Accept a queued input only if its source and this exact conversation revision can both commit.
+	async acceptTurn(entry, commit) {
+		const history = this.#history;
+		if (this.running || this.#disposed || !history.key || history.loading || history.conflict ||
+			history.unsaved || history.readError || !this.#canPersist()) return;
+		const turn = { ...entry, draft: "", state: "streaming", note: "" };
+		this.#accepting = true;
+		try {
+			await this.#store.save(history.key, [...this.#turns, turn], { commit });
+			if (this.#disposed || history !== this.#history) return;
+			this.#turns.push(turn);
+			return turn;
+		} finally { this.#accepting = false; }
 	}
 
 	retryTurn(turn, updates) {
@@ -81,7 +97,7 @@ class ChatSession {
 				await this.#runReply({
 					turn, turns: this.#turns, signal,
 					stop: message => controller.abort(new DOMException(message, "AbortError")),
-					onRound: () => { if (acceptsUpdates()) return events.onRound?.(); },
+					onRound: state => { if (acceptsUpdates()) return events.onRound?.(state); },
 					onReasoning: token => { if (acceptsUpdates()) events.onReasoning?.(token); },
 					onToken: (token, model) => {
 						if (!acceptsUpdates()) return;
@@ -165,7 +181,7 @@ class ChatSession {
 	async persist() {
 		this.#cancelSave();
 		const history = this.#history;
-		if (!history.key || this.#disposed || !this.#store || !this.#canPersist() ||
+		if (!history.key || this.#accepting || this.#disposed || !this.#store || !this.#canPersist() ||
 			history.loading || history.readError || history.conflict) return;
 		try {
 			await this.#store.save(history.key, this.#turns, { ifChanged: true });

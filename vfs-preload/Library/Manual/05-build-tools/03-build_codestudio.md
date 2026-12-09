@@ -2,6 +2,8 @@
 
 [Code Studio](https://susi.ai/build_codestudio.html) is a tabbed editor for workspace files. Use the Explorer sidebar to open source code, Markdown, settings, or images. You can also launch it directly from an app card. To work within the Library shelves, open [Library Editor](../06-library/02-library_editor.md). Each editor remembers its own tabs and drafts.
 
+Open **Thinking…** during a chat reply to watch reasoning text from a model that shares it. The disclosure can stay closed while you work.
+
 ## Edit, save, and preview
 
 The Explorer sorts files and folders together by name at each level.
@@ -24,6 +26,6 @@ Open the **Keyboard shortcuts** info button (ⓘ) at the right end of the editor
 
 Open a saved file and click **Chat**, or press Ctrl+I or Command+I. Select a passage first to focus the request. For example, select a JavaScript function and ask “Explain how this function handles empty input,” or highlight a paragraph and ask “Shorten this without changing its meaning.”
 
-File chat uses the **Builder** profile’s permitted file tools for the open file and can save an edit directly. Review the result. **Undo AI edit** restores the file to its state before the last AI edit when the saved file still matches the expected version. Use [Coding Agent](01-build_codingagent.md) when a request spans several project files.
+File chat uses the **builder** profile’s permitted file tools for the open file and can save an edit directly. Review the result. **Undo AI edit** restores the file to its state before the last AI edit when the saved file still matches the expected version. Use [Coding Agent](01-build_codingagent.md) when a request spans several project files.
 
-Use [Agent Profiles](../07-configuration/03-configuration_agents.md) to edit the **coding** definition’s system prompt and selected-text instructions. In the same library, select **Builder** to change its file tools. If speech input is configured in [Voice Models](../07-configuration/02-configuration_voice_models.md), the microphone can transcribe a recording into the active editor.
+Use [Agent Profiles](../07-configuration/03-configuration_agents.md) to edit the **coding** definition’s system prompt and selected-text instructions. In the same library, select **builder** to change its file tools. If speech input is configured in [Voice Models](../07-configuration/02-configuration_voice_models.md), the microphone can transcribe a recording into the active editor.

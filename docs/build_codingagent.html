@@ -5,14 +5,14 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
 		<meta name="color-scheme" content="dark" />
 		<title>AI Coding Agent for Browser Projects · SUSI Builder</title>
-		<meta name="description" content="Select a web app, ask Planner to explain its files, then use Builder to edit HTML, CSS, or JavaScript. Open the saved app to try the change." />
+		<meta name="description" content="Select a web app, ask planner to explain its files, then use builder to edit HTML, CSS, or JavaScript. Open the saved app to try the change." />
 		<meta name="keywords" content="AI coding agent, browser IDE, project files, code review, agent tools" />
 		<link rel="canonical" href="https://susi.ai/build_codingagent.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/build_codingagent.html" />
 		<meta property="og:title" content="AI Coding Agent for Browser Projects · SUSI Builder" />
-		<meta property="og:description" content="Select a web app, ask Planner to explain its files, then use Builder to edit HTML, CSS, or JavaScript. Open the saved app to try the change." />
+		<meta property="og:description" content="Select a web app, ask planner to explain its files, then use builder to edit HTML, CSS, or JavaScript. Open the saved app to try the change." />
 		<meta property="og:image" content="https://susi.ai/assets/share/chat.jpg" />
 		<meta property="og:image:type" content="image/jpeg" />
 		<meta property="og:image:width" content="1200" />
@@ -20,6 +20,7 @@
 		<meta property="og:image:alt" content="Chat workbench showing a project and a sample conversation about planning a weather dashboard." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/chat-thinking.css" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/context-help.css" />
@@ -39,7 +40,7 @@
 			<button class="info-button" type="button" interestfor="project-profile-guide" aria-label="How to edit a project with Coding Agent"><span aria-hidden="true">ⓘ</span> Project help</button>
 			<div class="info-panel" id="project-profile-guide" popover="hint" role="region" aria-label="Edit a web app with AI">
 				<strong>How do I edit an app with the coding agent?</strong>
-				<p>Select your project and choose <b>Planner</b> to ask “Which file defines the navigation?” Switch to <b>Builder</b> to request a change, such as adding a Home link. Choose <b>View</b> in <a href="apps.html">Apps</a> to try the saved result. Define the initial instructions and tools for each reply in <a href="configuration_agents.html">Agent Profiles</a>.</p>
+				<p>Select your project and choose <b>planner</b> to ask “Which file defines the navigation?” Switch to <b>builder</b> to request a change, such as adding a Home link. Choose <b>View</b> in <a href="apps.html">Apps</a> to try the saved result. Define the initial instructions and tools for each reply in <a href="configuration_agents.html">Agent Profiles</a>.</p>
 				<p>For a second opinion, mark at least two models as <b>Expert</b> in <a href="configuration_chat_models.html">Chat Models</a>. Then choose <b>Expert Panel</b> beside Send. The available experts use the expert agent definition to assess the project conversation independently before the selected agent evaluates their answers.</p>
 			</div>
 			<!-- shared chat intro -->
@@ -49,6 +50,7 @@
 			</div>
 			<div class="info-panel" id="chat-guide" popover="hint" role="region" aria-label="Getting started">
 				<strong>Getting started</strong>
+				<p>Open <b>Thinking…</b> above a reply to watch reasoning text arrive from a model that shares it. You can close the box while the answer continues.</p>
 				<p>Write a question and choose <b>Send</b>. The browser downloads the local language model on first use. To use Ollama on your computer or connect to a hosted API such as OpenAI or OpenRouter, open <a href="configuration_chat_models.html">Chat Models</a>.</p>
 				<p>When you open Builder from disk, <b>Browser model</b> runs inference on your device. If you choose <b>API endpoint</b>, its server must be running and allow requests from the page you opened.</p>
 			</div>
@@ -61,9 +63,9 @@
 			<button id="chat-attachment-info" class="info-button" type="button" interestfor="chat-attachment-guide" aria-label="Use a file in your conversation" hidden><span aria-hidden="true">ⓘ</span></button>
 			<div class="info-panel" id="chat-attachment-guide" popover="hint" role="region" aria-labelledby="chat-attachment-guide-title">
 				<strong id="chat-attachment-guide-title">Use a file in your conversation</strong>
-				<p>Choose <b>Attach files</b>, pick a spreadsheet, and ask “Which month had the most sales?” You can also attach an image if your chat model supports vision.</p>
+				<p>Drag a spreadsheet onto the chat or choose it with <b>Attach files</b>. Once it appears above the message box, ask “Which month had the most sales?” You can also attach an image if your chat model supports vision.</p>
 				<p id="chat-attachment-model-help">When you send a message, the browser model reads its attachments on your device. If you use an API model, the selected endpoint receives their content.</p>
-				<p id="chat-attachment-transcription-help" hidden>Choosing an audio file sends it to your configured transcription service immediately. Its transcript is added to your draft.</p>
+				<p id="chat-attachment-transcription-help" hidden>Attaching an audio file sends it to your configured transcription service immediately. Its transcript is added to your draft.</p>
 			</div>
 			<!-- shared chat intro -->
 		</header>
@@ -91,6 +93,7 @@
 		<script defer src="js/stt.js"></script>
 		<script defer src="js/tts.js"></script>
 		<script defer src="js/chat-file-review.js"></script>
+		<script defer src="js/chat-thinking.js"></script>
 		<script defer src="js/chat-renderer.js"></script>
 		<script defer src="js/chat-session.js"></script>
 		<script defer src="js/notebook-entry.js"></script>

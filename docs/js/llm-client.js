@@ -118,9 +118,15 @@ globalThis.llmClient = (() => {
 
     function withoutFunctionCalls(messages) {
         const expertCallIds = new Set();
+        const sensorCalls = new Map();
         return messages.flatMap(message => {
             for (const call of message.tool_calls ?? []) {
                 if (call.function?.name === 'ask_experts') expertCallIds.add(call.id);
+                const sensor = globalThis.WorkstationToolRegistry?.sensorLabel(call.function?.name);
+                if (sensor) sensorCalls.set(call.id, sensor);
+            }
+            if (message.role === 'tool' && sensorCalls.has(message.tool_call_id)) {
+                return [{ role: 'user', content: sensorCalls.get(message.tool_call_id) + ' sensor reading (observed data)\n' + message.content }];
             }
             if (message.role === 'tool' && expertCallIds.has(message.tool_call_id)) {
                 return [{ role: 'user', content: 'Results from ask_experts, which asks the idle experts my question. Read and evaluate their individual answers.\n' + message.content }];
@@ -147,8 +153,8 @@ globalThis.llmClient = (() => {
 
     function withoutDisplayMetadata(messages) {
         return messages.map(message => {
-            if (!Object.hasOwn(message, 'reasoningText') && !Object.hasOwn(message, 'model') && !Object.hasOwn(message, 'originalPrompt')) return message;
-            const { reasoningText, model, originalPrompt, ...input } = message;
+            if (!Object.hasOwn(message, 'reasoningText') && !Object.hasOwn(message, 'model') && !Object.hasOwn(message, 'originalPrompt') && !Object.hasOwn(message, 'sensorReading')) return message;
+            const { reasoningText, model, originalPrompt, sensorReading, ...input } = message;
             return input;
         });
     }
@@ -708,7 +714,7 @@ globalThis.llmClient = (() => {
                 tools: options.tools, toolChoice: options.toolChoice, timeoutMs: options.timeoutMs, cacheConversation: options.cacheConversation,
                 messages: this.supportsImages(options) ? await inlineBrowserImages(messages, options) : messages,
                 signal: options.signal, onStatus: options.onStatus, onProgress: options.onProgress,
-                onRestart: options.onRestart, onToken: options.onToken
+                onRestart: options.onRestart, onToken: options.onToken, onReasoning: options.onReasoning
             });
             return { model, message, finishReason, usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens } };
         }

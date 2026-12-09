@@ -25,6 +25,35 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		link.href = modelHref;
 		if (link.closest("#chat-model-warning") && modelHref !== "configuration_chat_models.html") link.textContent = "Choose a model in Configuration";
 	}
+	const chat = document.getElementById("chat");
+	const dropHint = document.getElementById("chat-file-drop");
+	let fileDragTarget;
+	function clearFileDrag() {
+		fileDragTarget = null;
+		dropHint.hidden = true;
+	}
+	function overFiles(event) {
+		if (!event.dataTransfer?.types.includes("Files")) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = chatAttach.disabled ? "none" : "copy";
+		fileDragTarget = event.target;
+		dropHint.hidden = chatAttach.disabled;
+	}
+	chat.addEventListener("dragenter", overFiles);
+	chat.addEventListener("dragover", overFiles);
+	chat.addEventListener("dragleave", event => {
+		// Moving between descendants enters the next target before leaving the previous one.
+		if (event.target === fileDragTarget && !chat.contains(event.relatedTarget)) clearFileDrag();
+	});
+	chat.addEventListener("drop", event => {
+		clearFileDrag();
+		const transfer = event.dataTransfer;
+		if (!transfer?.types.includes("Files")) return;
+		event.preventDefault();
+		if (!chatAttach.disabled) void addAttachments(Array.from(transfer.files));
+	});
+	chat.addEventListener("dragend", clearFileDrag);
+	window.addEventListener("blur", clearFileDrag);
 	if (demo) {
 		document.getElementById("chat-status").textContent = "Create the app to configure a model and start chatting.";
 		document.getElementById("chat-projects-empty").textContent = timeline ? "Your saved conversations will appear here." : projectsRoot
@@ -69,6 +98,76 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	const queueList = queuePanel.querySelector("ol");
 	const queueCount = document.getElementById("chat-queue-count");
 	const queueResume = document.getElementById("chat-queue-resume");
+	const sensorSelect = document.getElementById("chat-sensor");
+	let receiver, checkingSensor = false;
+	if (workspace.openSensor) {
+		for (const [source, label] of workspace.sensorSources) sensorSelect.add(new Option(label, source));
+		sensorSelect.parentElement.hidden = false;
+		sensorSelect.addEventListener("change", () => {
+			const source = sensorSelect.value;
+			disconnectSensor();
+			if (!source) return;
+			sensorSelect.value = source;
+			const controller = new AbortController();
+			const changed = () => {
+				if (controller.signal.aborted) return;
+				receiver.pending = true;
+				void checkSensor();
+			};
+			receiver = { controller, key: historyKey(), input: workspace.openSensor(source, changed, controller.signal, historyKey()) };
+			changed();
+		});
+	}
+
+	function disconnectSensor() {
+		receiver?.controller.abort();
+		receiver = undefined;
+		sensorSelect.value = "";
+	}
+
+	function canReceiveSensor(key) {
+		return key === historyKey() && canSendPrompt() && !replyBusy() && !session.history.unsaved &&
+			!session.pendingSave && !promptQueues.has(key) && !dictation.busy && !loadingAttachments &&
+			!chatNewDialog.open && !retryDialog.open && !chatDeleteDialog?.open;
+	}
+
+	async function checkSensor() {
+		const current = receiver;
+		if (!current?.pending || checkingSensor || !canReceiveSensor(current.key)) return;
+		checkingSensor = true;
+		current.pending = false;
+		try {
+			const delivery = await current.input.next();
+			if (!delivery || receiver !== current) return;
+			if (!canReceiveSensor(current.key)) {
+				current.pending = true;
+				return;
+			}
+			if (!await refreshBeforeSend() || receiver !== current || !canReceiveSensor(current.key)) {
+				current.pending = true;
+				return;
+			}
+			const accepted = session.acceptTurn(delivery.entry, delivery.commit);
+			updateControls();
+			const turn = await accepted;
+			if (!turn) return;
+			// Start the reply before yielding control to another send. The exchange is already durable.
+			const reply = pageActive && !workspace.wasReset && startReply(turn, appendTurn(turn));
+			await Promise.all([delivery.acknowledge(), reply]);
+			if (turn.state !== "complete" && receiver === current) disconnectSensor();
+			current.pending = true;
+		} catch (error) {
+			if (receiver !== current) return;
+			if (error.code === "ESTALE") current.pending = true;
+			else {
+				disconnectSensor();
+				setStatus("Sensor delivery stopped. " + (error.message || error), true);
+			}
+		} finally {
+			checkingSensor = false;
+			updateControls();
+		}
+	}
 	const queuePreview = document.getElementById("chat-queue-preview");
 	const chatNew = document.getElementById("chat-new");
 	const chatNewDialog = document.getElementById("chat-new-dialog");
@@ -148,7 +247,6 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	const projectCancel = document.getElementById("chat-project-cancel");
 	const chatDeleteDialog = document.getElementById("chat-delete-dialog");
 	const importPrevious = document.getElementById("chat-import");
-	const chat = document.getElementById("chat");
 	const panelIsNarrow = () => chat.getBoundingClientRect().width <=
 		42 * parseFloat(getComputedStyle(document.documentElement).fontSize);
 	let narrow = panelIsNarrow();
@@ -326,6 +424,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		const composerBusy = Boolean(loadingAttachments) || dictation.busy || history.loading;
 		const replying = replyBusy();
 		const queued = Boolean(promptQueues.get(historyKey())?.length);
+		sensorSelect.disabled = !activeProject || history.loading || workspace.wasReset;
+		if (receiver?.pending && !checkingSensor) queueMicrotask(checkSensor);
 		chatExport.disabled = chatExportMarkdown.disabled = searchToggle.disabled = !turns.length;
 		if (notebookButton) notebookButton.disabled = openingNotebook || !turns.length || !canSendPrompt() || replying || composerBusy || queued;
 		if (!turns.length && !searchForm.hidden) closeSearch(false);
@@ -345,6 +445,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		panelSend.hidden = !llmClient.hasExpertPanel(currentConfig);
 		panelSend.disabled = panelSend.hidden || chatSend.disabled;
 		chatAttach.disabled = !canSendPrompt() || composerBusy;
+		if (chatAttach.disabled) clearFileDrag();
 		dictation.render(Boolean(speechSettings), chatAttach.disabled);
 		const label = replying || queued ? "Queue" : "Send";
 		if (sendLabel.textContent !== label) {
@@ -832,13 +933,34 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			showStorageNote("");
 			if (change === "saved") {
 				if (historyQuery?.value.trim()) filterChatHistory();
+				if (receiver?.pending) void checkSensor();
 				return;
 			}
 		}
 		updateControls();
 	}
 
-	function appendToolResult(replies, call, message) {
+	function sensorExchange(turn) {
+		const [message, result] = turn.messages;
+		const call = message?.tool_calls?.[0];
+		return WorkstationToolRegistry.sensorLabel(call?.function?.name) &&
+			result?.role === "tool" && result.tool_call_id === call.id ? [message, result] : [];
+	}
+
+	function appendSensorSnapshots(container, sensor, attachments, phases) {
+		for (const [index, snapshot] of attachments.entries()) {
+			if (!snapshot.imageUrl) continue;
+			const phase = phases?.[index];
+			const image = document.createElement("img");
+			image.className = "chat-sensor-image";
+			image.alt = sensor + " snapshot" + (phase ? " · " + phase : "");
+			image.src = snapshot.imageUrl;
+			if (phase) container.append(document.createTextNode(index === 0 ? "Before" : "After"));
+			container.append(image);
+		}
+	}
+
+	function appendToolResult(replies, call, message, attachments = []) {
 		const details = document.createElement("details");
 		details.className = "chat-tool";
 		const summary = document.createElement("summary");
@@ -846,6 +968,29 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		summary.textContent = name === "webfetch" ? "Web fetch" :
 			name === "read_attachments" ? "Read attachments" : name?.replaceAll("_", " ") || "Tool result";
 		details.append(summary);
+		const sensor = WorkstationToolRegistry.sensorLabel(name);
+		if (sensor) {
+			let reading;
+			try { reading = JSON.parse(message.content); } catch { /* Display malformed historical results below. */ }
+			if (typeof reading?.text === "string") {
+				summary.textContent = sensor + " sensor";
+				details.open = true;
+				const stamp = document.createElement("time");
+				stamp.dateTime = reading.capturedAt;
+				stamp.textContent = new Date(reading.capturedAt).toLocaleString();
+				const body = document.createElement("pre");
+				body.textContent = reading.text;
+				details.append(stamp, body);
+				if (reading.url && !reading.text.includes(reading.url)) {
+					const url = document.createElement("p");
+					url.textContent = reading.url;
+					details.append(url);
+				}
+				appendSensorSnapshots(details, sensor, attachments, reading.imageOrder);
+				replies.append(details);
+				return;
+			}
+		}
 		if (call) {
 			const argumentsLabel = document.createElement("div");
 			argumentsLabel.textContent = "Arguments";
@@ -974,7 +1119,15 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		icon.append(arrows);
 		retry.append(icon);
 		user.append(prompt, retry);
-		if (turn.attachments?.length) {
+		const [, sensorResult] = sensorExchange(turn);
+		if (turn.sensorReading) {
+			const caption = document.createElement("p");
+			caption.textContent = visualReadingCaption(turn.sensorReading);
+			user.append(caption);
+			const snapshots = turn.attachments ?? [];
+			const label = WorkstationToolRegistry.sensorSources().get(turn.sensorReading.sensor);
+			appendSensorSnapshots(user, label, snapshots, snapshots.length === 2 ? ["before", "after"] : undefined);
+		} else if (turn.attachments?.length && !sensorResult) {
 			const files = document.createElement("ul");
 			files.className = "chat-attachments";
 			files.setAttribute("aria-label", "Attachments");
@@ -1007,7 +1160,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 				}
 				for (const call of message.tool_calls || []) toolCalls.set(call.id, call);
 			} else if (message.role === "tool") {
-				appendToolResult(replies, toolCalls.get(message.tool_call_id), message);
+				appendToolResult(replies, toolCalls.get(message.tool_call_id), message, message === sensorResult ? turn.attachments : undefined);
 			}
 		}
 
@@ -1084,6 +1237,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	async function selectProject(path, remember = true) {
 		if (session.running || dictation.busy) return;
 		if (path === activeProject) { if (remember && path) rememberProject(path); return; }
+		disconnectSensor();
 		const request = ++selectionRequest;
 		rememberDraft();
 		await session.persist();
@@ -1584,15 +1738,14 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					updateControls();
 					jumpToLatest();
 				},
-				onRound() {
-					const effort = selectedModel.options.apiReasoning?.effort;
-					const thinking = effort === undefined ? config.thinking !== false : effort !== "none";
-					view.note.textContent = selectedModel.canPrepareOnDemand ? "Loading reply…" :
-						thinking ? "Thinking…" : "Waiting for reply…";
+				onRound({ thinking }) {
+					view.reasoning.begin(thinking);
+					view.note.textContent = selectedModel.canPrepareOnDemand ? "Loading reply…" : thinking ? "" : "Waiting for reply…";
 					setStatus("Generating…"); followLatest();
 					if (timeline) return session.persist();
 				},
 				onToken(draft) {
+					view.reasoning.finish();
 					view.note.textContent = "";
 					reply.update(draft);
 				},
@@ -1601,14 +1754,14 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 					followLatest();
 				},
 				onRestart() {
-					view.reasoning.replace(ConversationStore.reasoningText(turn));
+					view.reasoning.restart();
 					reply.restart();
 				},
 				async onMessage(message, results) {
 					panelProgress(null);
 					reply.finish(message.content || "", message.model);
 					const reasoning = ConversationStore.reasoningText(turn);
-					view.reasoning.replace(reasoning && results.length ? reasoning + "\n\n" : reasoning);
+					view.reasoning.replace(reasoning);
 					for (const [index, result] of results.entries()) {
 						const call = message.tool_calls[index];
 						if (["search_manual", "search_notebook"].includes(call.function.name)) {
@@ -1619,6 +1772,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 				},
 				onInterrupted: reply.finish,
 				onSettled() {
+					view.reasoning.finish();
 					view.note.textContent = turn.note;
 					view.note.toggleAttribute("data-error", turn.state === "error");
 					renderFileReview(view.review, turn.fileReview);
@@ -1664,7 +1818,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	}
 
 	retryDialog.querySelector('button[value="cancel"]').addEventListener("click", () => retryDialog.close());
-	retryDialog.addEventListener("close", () => { if (!retryDialog.open) retryTarget = undefined; });
+	retryDialog.addEventListener("close", () => { if (!retryDialog.open) retryTarget = undefined; updateControls(); });
 	copyDialog.addEventListener("close", () => { if (!copyDialog.open) copyInput.value = ""; });
 	retryDialog.querySelector("form").addEventListener("submit", async event => {
 		event.preventDefault();
@@ -1680,7 +1834,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			retryError.hidden = false;
 			return;
 		}
-		if (hasImageAttachments(turn.attachments) && !supportsImages(currentConfig)) {
+		if (hasImageAttachments(turn.attachments) && !turn.sensorReading && !sensorExchange(turn).length && !supportsImages(currentConfig)) {
 			retryError.textContent = "Select a vision-capable model in Chat Models to send images.";
 			retryError.hidden = false;
 			return;
@@ -1690,13 +1844,16 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	});
 
 	function repeatPrompt(turn, view, text) {
+		const seed = sensorExchange(turn);
 		if (!session.retryTurn(turn, { prompt: text, profile: agentChoice.value })) return;
+		turn.messages.push(...seed);
 		replySpeech.stop();
 		while (view.article.nextElementSibling) view.article.nextElementSibling.remove();
 		view.prompt.textContent = text;
 		delete turn.fileReview;
 		view.copyReply.hidden = true;
 		view.replies.replaceChildren();
+	if (seed.length) appendToolResult(view.replies, seed[0].tool_calls[0], seed[1], turn.attachments);
 		renderFileReview(view.review);
 		updateFollowUpImages();
 		view.note.textContent = "";
@@ -1912,6 +2069,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	});
 
 	document.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && fileDragTarget) clearFileDrag();
 		if (timeline && !event.defaultPrevented && !event.altKey && !event.shiftKey &&
 			(event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
 			event.preventDefault();
@@ -1962,6 +2120,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	});
 	window.addEventListener("pagehide", event => {
 		pageActive = false;
+		disconnectSensor();
 		modelCatalog?.controller.abort();
 		modelCatalog = undefined;
 		hideQueuePreview();
@@ -1993,6 +2152,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	});
 	const stopWatchingWorkspace = workspace.watchWorkspace({ onReset: resetWorkspace, onRecovery: stopForRecovery });
 	function resetWorkspace(cleared) {
+		disconnectSensor();
 		speechOutputRequest += 1;
 		configRequest += 1;
 		showModelPreparation();
@@ -2025,6 +2185,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		} else renderPromptQueue();
 	}
 	function stopForRecovery() {
+		disconnectSensor();
 		replySpeech.stop();
 		dictation.close();
 		session.stop("Workspace recovery started in another page.");
@@ -2071,6 +2232,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		const heading = embedded ? "h3" : "h2";
 		return `
 <${tag} id="chat" data-projects-open="true">
+	<div id="chat-file-drop" aria-hidden="true" hidden><span>Drop files to attach to the current draft</span></div>
 	<aside id="chat-projects" aria-labelledby="chat-projects-title">
 		<header>
 			<div class="with-info">
@@ -2112,7 +2274,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			</div>
 			<div class="info-panel" id="agent-guide" popover="hint" role="region" aria-label="Agent profiles">
 				${fixedProfile ? `<p>This chat uses the fixed <b>${fixedName}</b> profile.</p>` :
-					'<p>Each reply starts with the selected profile’s instructions and tools. The Workspace profiles are <b>Builder</b> for editing, <b>Planner</b> for review, and <b>Chat</b> for general questions.</p>'}
+					'<p>Each reply starts with the selected profile’s instructions and tools. The Workspace profiles are <b>builder</b> for editing, <b>planner</b> for review, and <b>chat</b> for general questions.</p>'}
 				<p>Choose tools in <a id="chat-tool-settings" href="configuration_agents.html">Agent Profiles</a>.</p>
 			</div>
 			<p id="chat-status" data-vfs-open-status role="status">Loading configuration…</p>
@@ -2150,7 +2312,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 						<button class="info-button" type="button" interestfor="first-change-guide"><span aria-hidden="true">ⓘ</span> Try an example</button>
 						<div class="info-panel" id="first-change-guide" popover="hint" role="region" aria-label="Try a first request">
 							<strong>Try a first request</strong>
-							<p>${timeline ? example : "Choose a project and the Builder profile. Ask for one change, such as a camping checklist with a reset button."}</p>
+							<p>${timeline ? example : "Choose a project and the builder profile. Ask for one change, such as a camping checklist with a reset button."}</p>
 							<button type="button" id="chat-use-example" disabled>Use example prompt</button>
 							${showProjectPreview ? "<p>After Chat makes the edit, choose <b>View</b> beside your project to try it.</p>" : ""}
 						</div>
@@ -2212,6 +2374,10 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			</div>
 			<div class="chat-shortcut"><span id="chat-prompt-shortcut">Enter to send · Shift + Enter for a new line</span>
 				<div class="chat-conversation-tools">
+					<div class="chat-sensor-source" hidden>
+						<label for="chat-sensor">Sensor input</label>
+						<select id="chat-sensor"><option value="">Off</option></select>
+					</div>
 					<button id="chat-search-toggle" type="button" aria-expanded="false" aria-controls="chat-search" disabled>Find in chat</button>
 					${notebook ? '<button id="chat-create-notebook" type="button" disabled>Create Notebook Entry</button>' : ""}
 					<button id="chat-export-markdown" type="button" aria-label="Export conversation as Markdown" disabled>Export Markdown</button>

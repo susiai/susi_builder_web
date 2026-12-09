@@ -24,6 +24,7 @@ const chatTimelineMessages = {
 					const [text, ...images] = prompt;
 					if (text?.type !== "text") throw new TypeError("Invalid chat prompt.");
 					prompt = text.text;
+					if (message.sensorReading && images[0]?.type === "text") images.shift();
 					for (const part of images) {
 						const url = part.image_url?.url;
 						const match = part.type === "image_url" && /^data:(image\/(png|jpeg));base64,/.exec(url);
@@ -32,6 +33,7 @@ const chatTimelineMessages = {
 					}
 				}
 				turn = { prompt, attachments, messages: [], state: "stopped", draft: "", note: "" };
+				if (message.sensorReading) turn.sensorReading = message.sensorReading;
 				if (typeof message.originalPrompt === "string") {
 					turn.requestPrompt = prompt;
 					turn.prompt = message.originalPrompt;
@@ -131,8 +133,8 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 			indexHistory(key, record.messages);
 			return record.content;
 		},
-		async replace(key, expected, next) {
-			const saved = await vfs.update(path(key), source => {
+		async replace(key, expected, next, commit = (file, edit) => vfs.update(file, edit)) {
+			const saved = await commit(path(key), source => {
 				const record = source && readRecord(source);
 				if (record?.content !== expected) throw Object.assign(new Error("The conversation changed."), { code: "EEXIST" });
 				return record.title ? JSON.stringify(addTitle(JSON.parse(next), record.title)) : next;
@@ -308,10 +310,19 @@ function createChatTimeline(vfs, { readApiKey = readLLMApiKey, libraryLinks = tr
 }
 
 async function mountTimelineChat({ storage = window.vfsReady, readApiKey, libraryLinks = true, notebook = false, demo = false,
-	container, modelHref, toolsHref, conversation, status } = {}) {
+	container, modelHref, toolsHref, conversation, status, sensorInput } = {}) {
 	try {
 		const workspace = demo ? undefined : createChatTimeline(await storage, { readApiKey, libraryLinks });
-		if (workspace) workspace.launch = { project: conversation };
+		if (workspace) {
+			workspace.launch = { project: conversation };
+			if (sensorInput) {
+				const vfs = await storage;
+				workspace.sensorSources = sensorInput.sources;
+				workspace.openSensor = (source, changed, signal, key) => sensorInput.open(vfs, source, changed, signal, key);
+				const runReply = workspace.runReply;
+				workspace.runReply = (turn, context) => sensorProcessing.run(vfs, "chat/" + context.project, () => runReply(turn, context));
+			}
+		}
 		mountChatWorkbench({ timeline: true, fixedProfile: "chat", workspace, conversationStore: workspace?.store,
 			notebook, demo, container, modelHref, toolsHref });
 		status?.remove();

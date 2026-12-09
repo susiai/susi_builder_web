@@ -45,7 +45,7 @@
 		say: { title: "Say It, Build It", medal: "Wordsmith", steps: [
 			chooseApp,
 			step("configuration_chat_models", "browser-model", "#chat-provider-options", "Choose Browser model and Add to worker. The first chat may need time to download the model."),
-			step("build_codingagent", "headline", "#chat-input", run => 'In Coding Agent, choose Builder and use the workspace default browser model. Ask it to set the main heading in index.html to “' + run.headline + '”. Send the request and wait for the edit.', { profile: "builder", prompt: run => 'Set the main heading (h1) in index.html to “' + run.headline + '”. Add the heading if needed.' }),
+			step("build_codingagent", "headline", "#chat-input", run => 'In Coding Agent, choose builder and use the workspace default browser model. Ask it to set the main heading in index.html to “' + run.headline + '”. Send the request and wait for the edit.', { profile: "builder", prompt: run => 'Set the main heading (h1) in index.html to “' + run.headline + '”. Add the heading if needed.' }),
 			step("view", "headline-view", "#preview-frame", "Open View to reveal the new headline. If View was already open, reload it.")
 		]},
 		power: { title: "Power Up with Ollama", medal: "Local Legend", steps: [
@@ -57,7 +57,7 @@
 		operator: { title: "Give the Agent the Controls", medal: "Mission Control", steps: [
 			step("configuration_browser", "practice", "#browser-practice-start", "Choose Open practice tab. Keep Browser Connector open for approvals."),
 			step("browser-lab", "shared", "#lab-permission", "In the practice tab, choose Read and request actions, then Share with SUSI Builder."),
-			step("build_codingagent", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask Builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
+			step("build_codingagent", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
 			step("configuration_browser", "approved", "#browser-pending", "Return to the original Browser Connector tab. Review the Mark complete request and choose Approve once. The practice tab will mark the item complete. If the request expires or you deny it, ask Coding Agent to try again.")
 		]},
 		control: { title: "Total Control", medal: "Source Builder", steps: [
@@ -89,8 +89,8 @@
 		]},
 		crew: { title: "Teach the Crew", medal: "Guild Mentor", steps: [
 			step("library_editor", "skill-preview", "#studio-explorer", "Open accessibility-review.md under Skills. If it is missing, choose Add default skills in Skill Creator."),
-			step("library_editor", "skill-enabled", skillSwitch, "Open Explorer if needed, then check the box beside accessibility-review.md so Planner can find this skill."),
-			step("build_codingagent", "reviewed", "#chat-input", "Select a project and the Planner profile. Ask Planner to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "planner", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
+			step("library_editor", "skill-enabled", skillSwitch, "Open Explorer if needed, then check the box beside accessibility-review.md so planner can find this skill."),
+			step("build_codingagent", "reviewed", "#chat-input", "Select a project and the planner profile. Ask planner to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "planner", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
 		]},
 		undo: { title: "The Undo Button", medal: "Time Tinkerer", steps: [
 			chooseApp, step("build_codestudio", "selected", "#studio-editor", "Select a passage of text in the saved index.html, then open File chat. Look for Selection included."),
@@ -130,7 +130,7 @@
 		operator: "Your agent checked off mobile navigation with your approval.",
 		ship: "Your exported app runs on its own. That ZIP is yours to keep or share.",
 		arcade: "First crystal collected! Keep playing to find the rest and open the exit.",
-		crew: "Planner found your skill and used its instructions for a review.",
+		crew: "planner found your skill and used its instructions for a review.",
 		undo: "The original passage is back. You can try another edit with confidence.",
 		data: "Case solved. Community brought in 2,410 visitors.",
 		worlds: "Bash printed the line you saved in Code Studio. Both tools used the same workspace file.",
@@ -362,7 +362,7 @@
 			break;
 		case "headline":
 			if (data.project !== run.project) return;
-			if (data.provider !== "browser" || data.profile !== "builder") return hint("In Coding Agent, select Builder and the workspace default browser model, then send the quest prompt again.");
+			if (data.provider !== "browser" || data.profile !== "builder") return hint("In Coding Agent, select builder and the workspace default browser model, then send the quest prompt again.");
 			try {
 				const source = await (await window.vfsReady).getasync(run.project + "index.html");
 				const title = new DOMParser().parseFromString(source, "text/html").querySelector("h1")?.textContent.trim();
@@ -371,7 +371,7 @@
 			} catch { return; }
 			break;
 		case "reviewed":
-			if (data.profile !== "planner" || !data.usedSkill) return hint("Choose Planner, then ask it to find the accessibility-review skill and use it to review your project.");
+			if (data.profile !== "planner" || !data.usedSkill) return hint("Choose planner, then ask it to find the accessibility-review skill and use it to review your project.");
 			break;
 		case "edited": case "undone": if (data.file !== run.project + "index.html" || (event === "edited" && !data.selected)) return; break;
 		case "exported": if (data.project !== run.project) return; break;

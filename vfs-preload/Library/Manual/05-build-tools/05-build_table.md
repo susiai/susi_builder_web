@@ -2,6 +2,8 @@
 
 [Table editor](https://susi.ai/build_table.html) opens and edits data in grids. Use **New table** for a CSV-style table or **New workbook** for an Excel-style workbook with worksheets and formulas. Use **Open…** to select a workspace file or a file from your computer. The supported data formats include CSV, XLSX, JSON Lines (JSONL), and Apache Parquet.
 
+Open **Thinking…** during a chat reply to watch reasoning text from a model that shares it. The disclosure can stay closed while you work.
+
 ## Import, clean, and save data
 
 1. Open a CSV file. In **Import CSV**, check the preview and choose **Auto-detect**, **Comma**, **Semicolon**, or **Tab** as the delimiter.
@@ -19,4 +21,4 @@ Use **Home** for number formats, alignment, wrapping, fill, conditional highligh
 
 `=CHAT(A1)` and `=LLM(A1)` ask the configured chat model using the cell’s content as the prompt. The two functions share a saved answer for the same question. Use **Calculate unanswered** to work through cells without cached responses. XLSX can preserve the formula and its answer.
 
-For a one-off question, select a range and open **Chat** or press Ctrl+I or Command+I. Ask “Which values in this range look inconsistent?” or “Propose formulas for the totals.” Table Chat uses the Builder profile’s table tools to read selected cells or propose edits. Review the **Before** and **After** values and choose **Apply** if you want to make the changes. Save afterward. The configured API model receives the cell data included in its request. See [Agent Profiles](../07-configuration/03-configuration_agents.md) and [Chat Models](../07-configuration/01-configuration_chat_models.md).
+For a one-off question, select a range and open **Chat** or press Ctrl+I or Command+I. Ask “Which values in this range look inconsistent?” or “Propose formulas for the totals.” Table Chat uses the builder profile’s table tools to read selected cells or propose edits. Review the **Before** and **After** values and choose **Apply** if you want to make the changes. Save afterward. The configured API model receives the cell data included in its request. See [Agent Profiles](../07-configuration/03-configuration_agents.md) and [Chat Models](../07-configuration/01-configuration_chat_models.md).

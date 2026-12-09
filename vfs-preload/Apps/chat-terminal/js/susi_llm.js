@@ -168,10 +168,11 @@ function createSusiLLM(options = {}) {
         let tokenCount = 0;
         let startedAt = performance.now();
         let firstTokenAt = 0;
+        let pending = '';
         while (true) {
             const result = await reader.read();
-            if (result.done) break;
-            const lines = decoder.decode(result.value).split('\n');
+            const lines = (pending + decoder.decode(result.value, { stream: !result.done })).split('\n');
+            pending = result.done ? '' : lines.pop();
             for (let line of lines) {
                 line = line.replace(/^data: /, '').trim();
                 if (!line) continue;
@@ -183,6 +184,8 @@ function createSusiLLM(options = {}) {
                 try {
                     const json = JSON.parse(line);
                     const delta = json.choices && json.choices[0] && json.choices[0].delta;
+                    const reasoning = delta?.reasoning || delta?.reasoning_content || delta?.thinking;
+                    if (typeof reasoning === "string" && reasoning) options.onReasoning?.(reasoning);
                     if (delta && delta.content) {
                         if (firstTokenAt === 0) firstTokenAt = performance.now();
                         tokenCount += 1;
@@ -194,6 +197,7 @@ function createSusiLLM(options = {}) {
                     }
                 }
             }
+            if (result.done) break;
         }
         if (typeof options.onDone === 'function') {
             options.onDone({ tokenCount, startedAt, firstTokenAt, endedAt: performance.now() });

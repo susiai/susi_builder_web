@@ -8,6 +8,6 @@ Open **Configuration → Browser Connector → Open practice tab**. In the check
 
 ## Practice an approved action
 
-Share the checklist with **Read and request actions**. In the linked Coding Agent choose **Builder** and ask “Mark the mobile navigation check complete.” In Browser Connector, review and approve the requested action once. Return to the checklist and check the open-item count. You can do this as part of the **Give the Agent the Controls** quest.
+Share the checklist with **Read and request actions**. In the linked Coding Agent choose **builder** and ask “Mark the mobile navigation check complete.” In Browser Connector, review and approve the requested action once. Return to the checklist and check the open-item count. You can do this as part of the **Give the Agent the Controls** quest.
 
 If no action appears, check the sharing mode, selected profile, browser tool availability, and model tool-calling support. Keep the Connector and practice tab open. If the practice app has been reloaded, share it again and have the agent read a fresh snapshot.

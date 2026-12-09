@@ -43,6 +43,8 @@ globalThis.templateCatalog = {
       { "source": "docs/js/transformer-model-assets.js", "path": "js/transformer-model-assets.js", "rawScript": true },
       { "source": "docs/js/lfm3-webgl2.js", "path": "js/lfm3-webgl2.js", "rawScript": true },
       { "source": "docs/js/llm-local.js", "path": "js/llm-local.js", "rawScript": true },
+      { "source": "docs/js/chat-thinking.js", "path": "js/chat-thinking.js", "rawScript": true },
+      { "source": "docs/css/chat-thinking.css", "path": "css/chat-thinking.css" },
       { "source": "docs/js/chat-model-settings.js", "path": "js/chat-model-settings.js", "rawScript": true },
       { "source": "docs/css/context-help.css", "path": "css/context-help.css" },
       { "source": "docs/js/context-help.js", "path": "js/context-help.js", "rawScript": true },
@@ -58,7 +60,7 @@ globalThis.templateCatalog = {
       { "source": "docs/js/vendor/onnxruntime-LICENSE.txt", "path": "js/vendor/onnxruntime-LICENSE.txt" },
       { "source": "docs/js/vendor/onnxruntime-ThirdPartyNotices.txt", "path": "js/vendor/onnxruntime-ThirdPartyNotices.txt" }
     ],
-    "scripts": ["js/context-help.js", "js/workspace-config-store.js", "js/agent-defaults.js", "js/agent-definitions.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/lfm3-webgl2.js", "js/llm-local.js"],
+    "scripts": ["js/chat-thinking.js", "js/context-help.js", "js/workspace-config-store.js", "js/agent-defaults.js", "js/agent-definitions.js", "js/llm-client.js", "js/model-progress.js", "js/transformer-model-assets.js", "js/lfm3-webgl2.js", "js/llm-local.js"],
     "bytes": 1241500
   },
   "chatCoreAssets": {
@@ -76,7 +78,7 @@ globalThis.templateCatalog = {
     ],
     "scripts": ["js/vendor/markdown-it-15.0.3.min.js", "js/vendor/highlight-11.9.0.min.js",
       "js/conversation-store.js", "js/chat-session.js", "js/chat-renderer.js"],
-    "styles": ["css/chat-renderer.css"],
+    "styles": ["css/chat-thinking.css", "css/chat-renderer.css"],
     "bytes": 6028465
   },
   "chatToolAssets": {

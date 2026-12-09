@@ -114,17 +114,27 @@ class AgentDefinition {
 		if (!/^[\w-]+$/.test(this.localName(name))) throw new Error("Unknown agent definition: " + name);
 	}
 
+	static profileKind(name, data) {
+		if (name === "chat" || data.system === true || defaultAgentDefinitions[name]?.system) return undefined;
+		const kind = this.isAutomation(name) ? "automation" : "coding";
+		if (data.kind !== undefined && data.kind !== kind) {
+			throw new Error(`The definition ${name} must declare kind "${kind}".`);
+		}
+		return kind;
+	}
+
 	constructor(name, data) {
 		this.name = name;
-		const automation = AgentDefinition.isAutomation(name);
+		const kind = AgentDefinition.profileKind(name, data);
+		if (kind) this.kind = kind;
+		const automation = kind === "automation";
 		for (const field of ["useCase", "systemPrompt", ...(automation ? ["mission", "knowledge"] : []),
 			...(name === "coding" ? ["selectedTextInstructions"] : [])]) {
 			if (typeof data[field] !== "string") throw new Error(`Invalid ${field} in the ${name} definition in configuration.`);
 			this[field] = data[field];
 		}
-		if (automation) {
-			this.kind = "automation";
-			if (!Array.isArray(data.sensors)) throw new Error("Automation profile sensors must be a list.");
+		if (automation || data.sensors !== undefined) {
+			if (!Array.isArray(data.sensors)) throw new Error("Profile sensors must be a list.");
 			this.sensors = structuredClone(data.sensors);
 		}
 		if (data.access !== undefined) {
@@ -154,7 +164,18 @@ class AgentDefinitions {
 	}
 
 	static async open(store, config) {
-		return new AgentDefinitions(store, config ?? await store.read());
+		const library = new AgentDefinitions(store, config ?? await store.read());
+		if (config === undefined) {
+			const missingKinds = current => Object.entries(library.records(current)).filter(([name, data]) =>
+				data && typeof data === "object" && !Array.isArray(data) && data.kind === undefined && !library.isSystem(name, current));
+			if (missingKinds(library.config).length) {
+				library.config = await store.update(current => {
+					for (const [name, data] of missingKinds(current)) data.kind = AgentDefinition.profileKind(name, data);
+					return current;
+				});
+			}
+		}
+		return library;
 	}
 
 	static async load(vfs, name, config) {
@@ -209,7 +230,8 @@ class AgentDefinitions {
 			if (reserved.some(key => AgentDefinition.localName(key).toLowerCase() === leaf.toLowerCase())) {
 				throw new Error(`A profile named “${leaf}” already exists. Choose a different name.`);
 			}
-			new AgentDefinition(name, data);
+			const definition = new AgentDefinition(name, data);
+			data = { ...data, kind: definition.kind };
 			config.agentDefinitions = { ...config.agentDefinitions, [name]: data };
 			return config;
 		});
@@ -259,7 +281,8 @@ class AgentDefinitions {
 				}
 			}
 			const next = { ...data, ...changes };
-			new AgentDefinition(name, next);
+			const definition = new AgentDefinition(name, next);
+			if (definition.kind) next.kind = definition.kind;
 			if (name === "chat") ((config.agents ??= {}).profiles ??= {}).chat = next;
 			else config.agentDefinitions = { ...config.agentDefinitions, [name]: next };
 			return config;

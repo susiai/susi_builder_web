@@ -35,6 +35,7 @@ test("legacy configuration retains the effective choices from the original Tools
 		chat: { capabilities: ["files.write", "mcp.tools", "browser.read"] }
 	} } });
 	assert.deepEqual(Object.keys(profiles), ["builder", "planner", "chat"]);
+	assert.deepEqual(Object.values(profiles).map(profile => profile.name), ["builder", "planner", "chat"]);
 	const { builder, planner, chat } = profiles;
 	const builderTools = agentEnabledTools(builder, "coding");
 	const plannerTools = agentEnabledTools(planner, "coding");

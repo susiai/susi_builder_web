@@ -88,6 +88,8 @@ def main():
     for script in ("workspace-config-store.js", "agent-definitions.js"):
         terminal += (ROOT / "docs/js" / script).read_text(encoding="utf-8")
     seeds["vfs-preload/Apps/chat-terminal/js/agent-definitions.js"] = terminal
+    for asset in ("js/chat-thinking.js", "css/chat-thinking.css"):
+        seeds["vfs-preload/Apps/chat-terminal/" + asset] = (ROOT / "docs" / asset).read_text(encoding="utf-8")
     stale = sync_files(seeds, args.check)
 
     entries = sorted(workspace_entries(), key=lambda entry: entry[0])

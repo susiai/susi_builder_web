@@ -568,12 +568,12 @@ async function mountStudio(workspace) {
 			}
 			signal.throwIfAborted();
 			chatStatus.textContent = "Editing " + file.name + "…";
-			const { text, reply } = await StudioFileChat.run({
+			const { text, reply } = await ChatThinking.during(chatForm, thinking => StudioFileChat.run({ ...thinking,
 				client: llmClient.create({ readApiKey: readLLMApiKey }), config, path: file.path, source: before, instruction,
 				definition, selection,
 				profile: agentProfiles(configFile).builder, toolSettings: agentSettings(configFile), signal,
 				onStatus: status => { chatStatus.textContent = status; }
-			});
+			}));
 			if (before !== text) await loadBuilderScript("vendor/diff-8.0.4.min.js");
 			signal.throwIfAborted();
 			chatClose.disabled = true;

@@ -6,9 +6,9 @@
 
 Open [Agent Profiles](03-configuration_agents.md), select the profile, check the tools it should receive, and choose **Save profile**. The Workspace profiles start with these defaults.
 
-- **Chat** serves general conversations and both chat starters. Its supported tools can include a calculator, a date and time lookup, web fetching, and, in Chat and Workbench Chat, attachments and Library searches. A generated app searches its own workspace.
-- **Planner** can read and search a selected project and review it. When configured, it can read a shared browser app. Use it for inspection and planning.
-- **Builder** can change project files and run enabled tools such as Bash, Python, and JavaScript. Code Studio File chat, Linux Terminal Console Chat, and Table Chat use a subset of the Builder tools appropriate to their screen.
+- **chat** serves general conversations and both chat starters. Its supported tools can include a calculator, a date and time lookup, web fetching, and, in Chat and Workbench Chat, attachments and Library searches. A generated app searches its own workspace.
+- **planner** can read and search a selected project and review it. When configured, it can read a shared browser app. Use it for inspection and planning.
+- **builder** can change project files and run enabled tools such as Bash, Python, and JavaScript. Code Studio File chat, Linux Terminal Console Chat, and Table Chat use a subset of the builder tools appropriate to their screen.
 
 A tool may also need a ready runtime, a selected project, an active connector, or approval. **Browser Connector** controls permission for interactive browser actions. **MCP connectors** discovers external tools for selection in Agent Profiles. The file and folder checkboxes in [Library Editor](../06-library/02-library_editor.md) control which documents each Library search can return.
 
@@ -20,9 +20,13 @@ For example, ask “Consult the experts about the two storage designs we discuss
 
 The experts answer independently and concurrently. The live progress panel shows each expert’s status. Busy entries are marked as skipped and excluded from the progress total. The calling model receives a list in worker priority order after every participating expert finishes. Each entry identifies the model and contains its answer or an error if that expert failed. An empty list means no expert was available. The calling model must compare the answers and draw its own conclusion.
 
+## Sensor input tools
+
+Choosing **Sensor input** in [Chat](../02-chat.md) lets a queued [sensor reading](10-configuration_sensors.md) start a turn with the prompt saved for that sensor. For a text reading, the first model request includes the completed sensor tool call and its result. For example, `sensor_microphone` supplies a transcript. Camera, Screen, and Window attach their captures and change measurements directly to the user message. The **Sensors** checkboxes on an Automation profile select which events can wake the instance.
+
 ## Search the Library in Chat and Coding Agent
 
-All four Library searches are on by default for Chat, Planner, and Builder. The **Chat** profile supplies the selections for Chat and for Chat in Coding Agent. Each profile saves its own selections. The tool description helps the model choose a shelf.
+All four Library searches are on by default for chat, planner, and builder. The **chat** profile supplies the selections for Chat and for the chat profile in Coding Agent. Each profile saves its own selections. The tool description helps the model choose a shelf.
 
 | Tool | When to use it | Example query |
 | --- | --- | --- |

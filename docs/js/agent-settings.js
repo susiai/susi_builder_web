@@ -6,17 +6,17 @@ const defaultReviewTools = [...defaultConversationTools, "read_file", "list_file
 	"browser_tabs", "browser_read"];
 
 const agentProfileDefaults = [
-	{ id: "builder", name: "Builder", description: "Build and change the current web application.",
+	{ id: "builder", name: "builder", description: "Build and change the current web application.",
 		instructions: "You are a web application developer. Inspect the project, make focused changes, and explain how " +
 			"to check them. Use edit_file to edit existing files. Never claim that an unperformed check passed.",
 		tools: [...defaultReviewTools, "edit_file", "write_file", "rename_file", "delete_file", "copy_file", "mkdir",
 			"run_bash", "run_python", "run_javascript", "browser_click", "browser_fill", "read_range", "propose_cells"] },
-	{ id: "planner", name: "Planner", description: "Read project files to plan changes and review code.",
+	{ id: "planner", name: "planner", description: "Read project files to plan changes and review code.",
 		instructions: "Inspect the project with read-only tools. For plans, give ordered steps and acceptance criteria. " +
 			"For reviews, cite relevant paths, explain each issue's impact, and suggest verification steps. " +
 			"Distinguish evidence from inference and proposed changes from completed work.",
 		tools: defaultReviewTools },
-	{ id: "chat", name: "Chat", description: WorkspaceConfigStore.defaultChatProfile.useCase,
+	{ id: "chat", name: "chat", description: WorkspaceConfigStore.defaultChatProfile.useCase,
 		instructions: WorkspaceConfigStore.defaultChatProfile.systemPrompt,
 		tools: defaultConversationTools }
 ];
@@ -50,6 +50,11 @@ function agentEnabledTools(profile, scope) {
 	return new Set(scope ? profile.tools.filter(name => toolInScope(name, scope)) : profile.tools);
 }
 
+function profileToolNames(names) {
+	const current = names.map(name => WorkstationToolRegistry.normalizeName(name));
+	return [...new Set(current.filter(name => !WorkstationToolRegistry.sensorLabel(name)))];
+}
+
 function resolveAgentProfile(id = "builder", overrides = {}, legacyFlags = {}, connectors = []) {
 	const base = agentProfileDefaults.find(profile => profile.id === id);
 	if (!base) throw new Error("Unknown agent profile.");
@@ -68,9 +73,11 @@ function resolveAgentProfile(id = "builder", overrides = {}, legacyFlags = {}, c
 		tools.push(...connectors.filter(tool => tool.profiles?.includes(id)).map(tool => tool.alias));
 	}
 	if (!Array.isArray(tools) || tools.some(name => typeof name !== "string")) throw new Error("Invalid profile tools.");
+	if (saved.sensors !== undefined && !Array.isArray(saved.sensors)) throw new Error("Profile sensors must be a list.");
 	return { id, name: base.name, description, instructions: saved.systemPrompt ?? instructions
 		.replace(/\b(?:vfs_)?apply_diff\b/g, "edit_file").replace(/\bread_attachment\b/g, "read_attachments").replace(/\brun_linux\b/g, "run_bash"),
-		tools: [...new Set(tools.map(name => WorkstationToolRegistry.normalizeName(name)))] };
+		...(saved.sensors !== undefined && { sensors: structuredClone(saved.sensors) }),
+		tools: profileToolNames(tools) };
 }
 
 function agentProfiles(config) {
@@ -86,9 +93,10 @@ function agentProfiles(config) {
 function storeAgentProfiles(config, profiles) {
 	const agents = config.agents ??= {};
 	const records = agents.profiles ??= {};
-	for (const { id, description, instructions, tools } of Object.values(profiles)) {
+	for (const { id, description, instructions, tools, sensors } of Object.values(profiles)) {
 		const record = records[id] ??= {};
 		Object.assign(record, { useCase: description, systemPrompt: instructions, tools });
+		if (sensors !== undefined) record.sensors = sensors;
 		for (const legacy of ["description", "instructions", "capabilities"]) delete record[legacy];
 	}
 	delete agents.toolAvailability;
@@ -104,13 +112,14 @@ async function readAgentProfiles(store) {
 // A custom profile owns an explicit tool list in configuration. Older prompt-only definitions
 // start with no tools. The prefix preserves existing selections.
 function customAgentProfile(definition) {
-	const profile = { id: "user:" + definition.name, name: definition.name,
+	const profile = { id: "user:" + definition.name, name: definition.name, kind: definition.kind,
 		description: definition.useCase, instructions: definition.systemPrompt,
-		tools: [...new Set((definition.tools ?? []).map(name => WorkstationToolRegistry.normalizeName(name)))] };
+		...(definition.sensors !== undefined && { sensors: structuredClone(definition.sensors) }),
+		tools: profileToolNames(definition.tools ?? []) };
 	if (definition.kind === "automation") {
 		const name = definition.name.slice(AgentDefinition.automationFolder.length);
-		return { ...profile, id: "automation:" + name, name, kind: "automation",
-			mission: definition.mission, knowledge: definition.knowledge, sensors: structuredClone(definition.sensors) };
+		return { ...profile, id: "automation:" + name, name,
+			mission: definition.mission, knowledge: definition.knowledge };
 	}
 	return profile;
 }
@@ -265,6 +274,14 @@ async function writeAgentSettings(changes, expected = {}, store) {
 			if (profileEdit) {
 				const current = profiles[profileEdit.id];
 				if (!Object.hasOwn(profiles, profileEdit.id)) throw new Error("Unknown agent profile.");
+				if (Object.hasOwn(profileEdit, "sensors")) {
+					if (!Array.isArray(profileEdit.sensors)) throw new Error("Profile sensors must be a list.");
+					const saved = JSON.stringify(current.sensors ?? []);
+					if (saved !== JSON.stringify(expected.profile.sensors ?? []) && saved !== JSON.stringify(profileEdit.sensors)) {
+						throw new Error("Sensor assignments changed in another page. Reload before saving.");
+					}
+					current.sensors = profileEdit.sensors;
+				}
 				for (const key of ["description", "instructions"]) {
 					if (!Object.hasOwn(profileEdit, key)) continue;
 					if (typeof profileEdit[key] !== "string") throw new Error("Enter a purpose and instructions.");

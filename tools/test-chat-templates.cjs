@@ -61,12 +61,13 @@ test("exported Chat apps seed the saved profile once with the tools their worksp
 function assertChatPage(files, page, entry) {
 	const html = files.get(page);
 	const scripts = [...html.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
-	for (const script of ["js/chat-session.js", "js/chat-renderer.js", "js/conversation-store.js",
+	for (const script of ["js/chat-session.js", "js/chat-thinking.js", "js/chat-renderer.js", "js/conversation-store.js",
 		"js/vendor/markdown-it-15.0.3.min.js", "js/vendor/highlight-11.9.0.min.js"]) {
 		assert.ok(files.has(script), script);
 		assert.equal(scripts.filter(value => value === script).length, 1, page + " " + script);
 		assert.ok(scripts.includes(entry) && scripts.indexOf(script) < scripts.indexOf(entry), page + " script order");
 	}
+	assert.match(html, /href="css\/chat-thinking.css"/);
 	assert.match(html, /href="css\/chat-renderer.css"/);
 	assert.ok(files.has("js/vendor/mermaid-12.4.0.min.js"));
 	assert.ok(files.has("js/vendor/mermaid-LICENSE.txt"));
@@ -89,7 +90,7 @@ test("Basic and Workbench Chat share one copy of the renderer and session in an 
 		assert.equal(local.get(file), fs.readFileSync(path.join(docs, file), "utf8"));
 	}
 	assert.ok(!local.has("Projects/") && !local.has("js/coding-agent-chat.js"));
-	assert.match(local.get("index.html"), /Profile · Chat/);
+	assert.match(local.get("index.html"), /Profile · chat/);
 	assert.match(local.get("tools.html"), /data-tool-profile="chat"/);
 	assert.match(local.get("agent-tools.html"), /data-tool-profile="chat"/);
 	for (const page of ["tools.html", "agent-tools.html"]) {
@@ -213,7 +214,7 @@ for (const purpose of ["chat", "chat-workbench"]) {
 			calls.push([prompt, body.model]);
 			if (prompt === "Hold the preferred model") await release.promise;
 			return route.fulfill({ json: { model: body.model, choices: [{ finish_reason: "stop",
-				message: { role: "assistant", content: "Reply from " + body.model } }] } });
+				message: { role: "assistant", reasoning_content: "Test trace.", content: "Reply from " + body.model } }] } });
 		});
 		const localFile = file => pathToFileURL(path.join(directory, file)).href;
 		await config.goto(localFile(purpose === "chat" ? "config.html" : "agent-chat-config.html"));
@@ -241,6 +242,9 @@ for (const purpose of ["chat", "chat-workbench"]) {
 			assert.ok(calls.some(([text, used]) => text === prompt && used === model));
 		}
 		await send("First message", "preferred");
+		const reasoning = chat.locator(".chat-reasoning");
+		await reasoning.locator("summary").click();
+		assert.equal(await reasoning.locator("pre").innerText(), "Test trace.");
 		await config.locator("#model-test-prompt").fill("Hold the preferred model");
 		await Promise.all([config.waitForRequest(request => request.url().endsWith("/chat/completions")),
 			config.locator("#model-test-run").click()]);

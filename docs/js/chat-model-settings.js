@@ -65,6 +65,8 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	const testForm = get("model-test-form"), testPrompt = get("model-test-prompt");
 	const testRun = get("model-test-run"), testCancel = get("model-test-cancel");
 	const testStatus = get("model-test-status"), testReply = get("model-test-reply");
+	const testThinking = new ChatThinking(testReply.parentNode);
+	testReply.before(testThinking.details);
 	const replyText = testReply.appendChild(document.createTextNode(""));
 
 	const client = llmClient.create();
@@ -555,6 +557,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 	});
 
 	function clearTest() {
+		testThinking.replace("");
 		notice(testStatus, "");
 		replyText.data = "";
 		testReply.hidden = true;
@@ -712,6 +715,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			const { chatLocalPrimary, chatLocalWebGL2, chatLocalFallback } = settings;
 			if (local) llmLocal.requestPrimaryRetry(chatLocalPrimary, chatLocalFallback, { webgl2Model: chatLocalWebGL2 });
 			const inference = llmClient.requestOptions({ ...config, ...settings }, { pin: true });
+			if (thinking.checked) testThinking.begin();
 			const { model, message, finishReason } = await client.streamChat({
 				...inference, apiKey,
 				maxTokens: 512,
@@ -723,8 +727,10 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 					renderModelProgress(modelLoading, state);
 					if (state.ready) render();
 				},
-				onRestart: clearTest,
+				onRestart() { clearTest(); if (thinking.checked) testThinking.begin(); },
+				onReasoning: chunk => testThinking.append(chunk),
 				onToken(token) {
+					testThinking.finish();
 					if (testReply.hidden) notice(testStatus, "Receiving reply…");
 					testReply.hidden = false;
 					replyText.appendData(token);
@@ -752,6 +758,7 @@ async function mountChatModelSettings(container, { readConfig, writeConfig, read
 			const stopped = controller.signal.aborted;
 			notice(testStatus, stopped ? "Test stopped." : error.message || String(error), !stopped);
 		} finally {
+			testThinking.finish();
 			operation = undefined;
 			if (local && controller.signal.aborted) stopLocalModel();
 			renderModelProgress(modelLoading);

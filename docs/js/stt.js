@@ -298,7 +298,7 @@ const stt = (() => {
 		return details.join(" ");
 	}
 
-	async function transcribeApi({ endpoint, model, keyRequired, apiKey }, file, report, signal) {
+	async function transcribeApi({ endpoint, model, keyRequired, apiKey }, file, report, signal, allowEmpty) {
 		const key = apiKey ?? readApiKey(endpoint);
 		if (keyRequired && !key) throw new Error("Enter the transcription API key in Voice Models.");
 		let name = file.name;
@@ -330,7 +330,7 @@ const stt = (() => {
 			}
 			const result = await response.json();
 			if (typeof result?.text !== "string") throw new Error("The transcription API did not return a JSON transcript.");
-			if (!result.text.trim()) throw new Error("No speech was recognized.");
+			if (!allowEmpty && !result.text.trim()) throw new Error("No speech was recognized.");
 			return result.text.trim();
 		} catch (error) {
 			request.throwIfAborted();
@@ -344,9 +344,9 @@ const stt = (() => {
 		}
 	}
 
-	async function transcribe(vfs, settings, file, report = () => {}, signal = new AbortController().signal) {
+	async function transcribe(vfs, settings, file, report = () => {}, signal = new AbortController().signal, { allowEmpty = false } = {}) {
 		signal.throwIfAborted();
-		if (settings.provider === "api") return transcribeApi(settings, file, report, signal);
+		if (settings.provider === "api") return transcribeApi(settings, file, report, signal, allowEmpty);
 		const { model, device, language } = settings;
 		if (model.webgpuOnly && device !== "webgpu") throw new Error(`${model.label} requires WebGPU.`);
 		const samples = await decodeAudio(file, report, signal);
@@ -377,7 +377,7 @@ const stt = (() => {
 			}
 			const { text } = await transformerModelAssets.speechWorkerRequest(session.worker, { sampleRate, audio: samples,
 				language: !model.englishOnly && languages.has(language) ? language : undefined }, request, reportProgress, [samples.buffer]);
-			if (!text) throw new Error("No speech was recognized.");
+			if (!allowEmpty && !text) throw new Error("No speech was recognized.");
 			return text;
 		} catch (error) {
 			if (engine === session) close();
@@ -423,6 +423,12 @@ const stt = (() => {
 		registerProcessor("susi-microphone", MicrophoneProcessor);
 	}
 
+	function loadMicrophoneWorklet(context) {
+		// A data URL also works when the page is opened directly from disk.
+		const url = "data:text/javascript," + encodeURIComponent(`(${microphoneWorklet.toString()})();`);
+		return context.audioWorklet.addModule(url);
+	}
+
 	function microphoneWave(chunks, size, sampleRate) {
 		const header = new ArrayBuffer(44);
 		const view = new DataView(header);
@@ -440,6 +446,10 @@ const stt = (() => {
 		view.setUint32(36, 0x64617461); // data
 		view.setUint32(40, size, true);
 		return new Blob([header, ...chunks], { type: "audio/wav" });
+	}
+
+	function maxRecordingBytes(settings) {
+		return settings?.provider === "api" ? apiMaxBytes : 64 * 1024 * 1024;
 	}
 
 	function createSpeechDictation({ recordButton, stopButton, microphonePanel, update, report }) {
@@ -509,7 +519,7 @@ const stt = (() => {
 			if (session) throw new Error("A recording is already in progress.");
 			const controller = new AbortController();
 			const { signal } = controller;
-			const limit = settings?.provider === "api" ? apiMaxBytes : 64 * 1024 * 1024;
+			const limit = maxRecordingBytes(settings);
 			session = { controller };
 			update();
 			report(microphone ? "Starting microphone…" : "Waiting for microphone access…");
@@ -522,10 +532,8 @@ const stt = (() => {
 				try {
 					if (!context.audioWorklet) throw new Error("This browser context does not support microphone audio processing.");
 					const canceled = new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
-					// A data URL also works when the page is opened directly from disk, where module loads are cross-origin.
-					const module = "data:text/javascript," + encodeURIComponent(`(${microphoneWorklet.toString()})();`);
 					[stream] = await Promise.race([canceled,
-						Promise.all([requestMicrophone(signal), context.resume(), context.audioWorklet.addModule(module)])]);
+						Promise.all([requestMicrophone(signal), context.resume(), loadMicrophoneWorklet(context)])]);
 					signal.throwIfAborted();
 					source = context.createMediaStreamSource(stream);
 					recorder = new AudioWorkletNode(context, "susi-microphone", { channelCount: 1, channelCountMode: "explicit" });
@@ -621,6 +629,6 @@ const stt = (() => {
 		.map(asset => asset.path.slice(1)));
 	return { models, modelPaths, languages, missingAssets, activeSettings, download, transcribe, close, audioMimeType,
 		apiDefaults, apiFormSettings, readApiKey, saveApiSettings, clearApiKey,
-		createDictation: createSpeechDictation, transcribeWithProgress,
+		createDictation: createSpeechDictation, transcribeWithProgress, loadMicrophoneWorklet, microphoneWave, maxRecordingBytes,
 		audioAccept: ["audio/*", ...Object.keys(audioTypes).map(extension => "." + extension)].join(",") };
 })();

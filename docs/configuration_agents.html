@@ -36,6 +36,8 @@
 			.profile-row-heading button img { width: 1rem; height: 1rem; }
 			.profile-name { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; margin: 0; cursor: pointer; }
 			.profile-type, .profile-summary { color: var(--color-muted); font-weight: normal; }
+			.profile-type { display: inline-block; padding: .08em .55em; border: 1px solid currentColor; border-radius: 1em; font-size: .78rem; white-space: nowrap; vertical-align: middle; }
+			.profile-type:empty { display: none; }
 			.profile-summary { margin: .25rem 0 0; white-space: pre-wrap; font-size: .9rem; }
 			.profile-summary:empty { margin: 0; }
 			#purpose-field { margin: 0 0 1rem; }
@@ -49,7 +51,15 @@
 			#profile-create label { grid-column: 1 / -1; margin: 0; }
 			#profile-create input { min-width: 0; margin: 0; }
 			#profile-copy { grid-column: 1 / -1; }
-			#profile-sensors { display: block; min-height: 2.4rem; padding: .5rem .75rem; border: 1px solid var(--color-border); border-radius: var(--radius); }
+			#profile-sensor-field { padding: 0; border: 0; }
+			#profile-page #profile-sensor-field legend { padding: 0; margin-bottom: .3rem; font-size: .9rem; font-weight: 600; }
+			#profile-sensors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .25rem .75rem;
+				padding: .55rem .75rem; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface-inset); }
+			#profile-sensor-field:disabled #profile-sensors { border-color: color-mix(in srgb, var(--color-border) 60%, transparent); }
+			#profile-sensors label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .45rem; margin: 0; padding-block: .35rem; cursor: pointer; }
+			#profile-sensors label:has(input:disabled) { color: var(--color-muted); cursor: default; }
+			#profile-sensors input { margin: 0; }
+			#profile-sensors code { color: var(--color-muted); font-weight: normal; overflow-wrap: anywhere; min-width: 0; }
 			#profile-tools { margin-block-end: 1rem; }
 			#profile-tools summary { cursor: pointer; margin-block-end: .6rem; }
 			#tool-table { table-layout: fixed; border-spacing: 0; border-collapse: separate; margin: .5rem 0 0; border: 1px solid var(--color-border); border-radius: var(--radius); }
@@ -128,23 +138,26 @@
 					</fieldset>
 					<form id="profile-form">
 						<fieldset id="profile-editor" class="settings-panel" disabled>
-							<legend id="profile-title">Profile settings</legend>
+							<legend><span id="profile-title">Profile settings</span> <small id="selected-profile-type" class="profile-type"></small></legend>
 							<div class="field"><label for="profile-prompt">Instructions</label><textarea id="profile-prompt" rows="5"></textarea></div>
-							<div id="automation-fields">
+							<div id="automation-fields" role="group" aria-labelledby="automation-fields-note">
+								<p id="automation-fields-note">Mission, Knowledge, and Sensors are available only for <strong>Automation</strong> profiles.</p>
 								<div class="field">
 									<label for="profile-mission">Mission</label>
 									<textarea id="profile-mission" rows="3" aria-describedby="mission-help"></textarea>
 									<small id="mission-help">The initial target. Each agent can revise its own mission.</small>
 								</div>
 								<div class="field">
-									<label for="profile-sensors">Sensors</label>
-									<output id="profile-sensors"></output>
-									<small id="sensor-help">Sensor definitions will be available in a later version.</small>
-								</div>
-								<div class="field">
 									<label for="profile-knowledge">Knowledge</label>
 									<textarea id="profile-knowledge" rows="5" aria-describedby="knowledge-help"></textarea>
 									<small id="knowledge-help">Starting documentation. Each agent can extend its own copy.</small>
+								</div>
+								<div class="field">
+									<fieldset id="profile-sensor-field" aria-describedby="sensor-help" disabled>
+										<legend>Sensors</legend>
+										<div id="profile-sensors"></div>
+									</fieldset>
+									<small id="sensor-help">Manage the sources in <a href="configuration_sensors.html">Sensors</a>.</small>
 								</div>
 							</div>
 							<div class="field"><label for="profile-selection">Selected text instructions</label><textarea id="profile-selection" rows="4"></textarea></div>
@@ -175,28 +188,28 @@
 				</div>
 				<details>
 					<summary>Where does a saved profile take effect?</summary>
-					<p><b>Chat</b> uses the Chat profile. <b>Coding Agent</b> uses the Workspace or Custom profile you select for the reply. <b>Code Studio</b>, <b>Linux Terminal</b>, and <b>Table Chat</b> use Builder’s instructions and the selected tools that work on the open file, terminal session, or table.</p>
-					<p>Saving a profile updates <code>/config.json</code> and takes effect on the next reply. A new Chat app copies the Chat profile’s instructions and supported built-in tools when you create the app. Each Automation profile supplies the initial state for a future persistent agent.</p>
+					<p><b>Chat</b> uses the chat profile. <b>Coding Agent</b> uses the Workspace or Coding Agent profile you select for the reply. <b>Code Studio</b>, <b>Linux Terminal</b>, and <b>Table Chat</b> use the builder profile’s instructions and the selected tools that work on the open file, terminal session, or table.</p>
+					<p>Saving a profile updates <code>/config.json</code> and takes effect on the next reply. A new Chat app copies the chat profile’s instructions and supported built-in tools when you create the app. In <a href="build_automation.html">Automation</a>, <b>New Agent</b> copies the selected definition into an independent instance.</p>
 				</details>
 				<details>
 					<summary>How do I create a read-only review profile?</summary>
-					<p>Choose the radio button beside <b>Planner</b> in the profile table. Each row shows the profile’s type and purpose. Choose <b>Edit selected purpose</b> below the table to change it. Custom rows also have a Delete button beside the name. To copy Planner, enter <code>documentation-reviewer</code> as the new name, and choose <b>Duplicate selected profile</b>. Give it instructions such as “Read the project documentation and list outdated examples with their file paths.” Select inspection tools such as <code>read_file</code> and <code>search_files</code>, then save. Open <a href="build_codingagent.html">Coding Agent</a> and choose your profile to try it.</p>
+					<p>Choose the radio button beside <b>planner</b> in the profile table. The badge beside the name shows the profile type in the list and in the editor. Each user-created definition in <code>/config.json</code> declares its type as <code>"kind": "coding"</code> or <code>"kind": "automation"</code>. Choose <b>Edit selected purpose</b> below the table to change it. Coding Agent and Automation profiles have a Delete button beside the name. After you confirm, existing Automation instances continue using their own copies. To copy planner, enter <code>documentation-reviewer</code> as the new name, and choose <b>Duplicate selected profile</b>. Give it instructions such as “Read the project documentation and list outdated examples with their file paths.” Select inspection tools such as <code>read_file</code> and <code>search_files</code>, then save. Open <a href="build_codingagent.html">Coding Agent</a> and choose your profile to try it.</p>
 					<p>Choose <b>Create</b> for a blank profile with no tools selected. Each name is unique across the library, regardless of capitalization. The table lists every built-in tool and the functions discovered by your MCP connectors. Hover over a description or focus it to read the full text, then use <b>Enabled</b> to grant the tool. Each page also limits tools to the files, connectors, and runtimes it supports. Edit shared tool descriptions and the call limit in <a href="configuration_tools.html">Tools</a>.</p>
 				</details>
 				<details>
 					<summary>How do I define an Automation agent’s starting state?</summary>
 					<p>Choose <b>Automation</b> under <b>New profile type</b>, enter a name, and choose <b>Create</b>. For a documentation review, set <b>Mission</b> to “Identify examples that need updating” and put the project’s documentation paths and review criteria in <b>Knowledge</b>. Choose <b>Save profile</b> to keep these starting values for future agents.</p>
-					<p>An agent can overwrite its mission as the target changes and add findings to its own knowledge. <b>Sensors</b> is reserved for recognition functions. Creating the profile saves a definition for future use in Automation.</p>
+					<p>Under <b>Sensors</b>, select sources such as <b>Terminal</b> and <b>Web page text</b>. <b>Save profile</b> stores their unique tags, <code>terminal</code> and <code>web-text</code>. Create an instance in <a href="build_automation.html">Automation</a>, choose <b>Start agent</b>, and enable the source in <a href="configuration_sensors.html">Sensors</a>. The instance groups nearby events in a sensor log and learns from completed sessions using its own history limits.</p>
 				</details>
 				<details>
 					<summary>What happens to a Chat or Coding Agent after a reply?</summary>
 					<p>An agent has its own working state. A tool can change that state during a reply. When the reply ends, the agent’s lifetime ends. On the next turn, Chat or Coding Agent creates another agent from the profile and supplies the conversation history.</p>
-					<p>For example, saving new instructions for Planner affects the next reply started with Planner. Duplicating Planner creates another reusable profile.</p>
+					<p>For example, saving new instructions for planner affects the next reply started with planner. Duplicating planner creates another reusable profile.</p>
 				</details>
 				<details>
 					<summary>Which instructions do Chat and Code Studio use?</summary>
-					<p>Chat uses the instructions on the <b>Chat</b> profile. Coding Agent uses the profile selected for that reply. The Expert Panel uses <b>expert</b> for its independent assessments. <b>chat-title</b> names conversations and notebook entries. <b>chat-summary</b> writes the essay for the <a href="library_notebook.html">Interaction Notebook</a>.</p>
-					<p>The <b>coding</b> prompt in <a href="build_codestudio.html">Code Studio</a> uses <code>&lt;file&gt;</code> for the current path and <code>&lt;marked&gt;</code> for selected text. File chat uses the Builder profile’s file tools.</p>
+					<p>Chat uses the instructions on the <b>chat</b> profile. Coding Agent uses the profile selected for that reply. The Expert Panel uses <b>expert</b> for its independent assessments. <b>chat-title</b> names conversations and notebook entries. <b>chat-summary</b> writes the essay for the <a href="library_notebook.html">Interaction Notebook</a>.</p>
+					<p>The <b>coding</b> prompt in <a href="build_codestudio.html">Code Studio</a> uses <code>&lt;file&gt;</code> for the current path and <code>&lt;marked&gt;</code> for selected text. File chat uses the builder profile’s file tools.</p>
 				</details>
 			</main>
 		</div>

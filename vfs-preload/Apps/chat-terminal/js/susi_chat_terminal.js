@@ -306,6 +306,9 @@ async function llm(prompt, targethost = apihost, max_tokens = 400, temperature =
     terminalLine.classList.add('output');
     terminalLine.innerHTML = `${marked.parse("[preparing answer...]")}`
     terminal.appendChild(terminalLine);
+    const thinking = new ChatThinking(terminal);
+    terminalLine.before(thinking.details);
+    thinking.begin();
     console.log('messages', chatHistory.getMessages());
     let fullOutputText = "";
     const removeStringsFromEnd = (text, strings) => {
@@ -325,7 +328,9 @@ async function llm(prompt, targethost = apihost, max_tokens = 400, temperature =
             maxTokens: max_tokens,
             temperature,
             stopTokens: stoptokens,
+            onReasoning: chunk => thinking.append(chunk),
             onToken: (token) => {
+                thinking.finish();
                 fullOutputText = removeStringsFromEnd(fullOutputText + token, stringsToRemove);
                 terminalLine.innerHTML = `${marked.parse(fullOutputText, { sanitize: true })}`;
                 terminalLine.querySelectorAll('pre code').forEach((block) => {
@@ -344,7 +349,7 @@ async function llm(prompt, targethost = apihost, max_tokens = 400, temperature =
         chatHistory.addAssistant(fullOutputText);
     } catch (error) {
         console.error(error.message);
-    }
+    } finally { thinking.finish(); }
 }
 
 async function llm_warmup(targethost = apihost, temperature = 0.1, max_tokens = 400) {
@@ -414,6 +419,7 @@ async function log(terminalText) {
 
 function initializeTerminal() {
     terminal.addEventListener('keydown', async function (event) {
+        if (event.target.closest('.chat-reasoning')) return;
         // read the text entered in the terminal when the user hits the enter key, but distinguish enter with and without shift or ctrl:
         if (event.key === 'Enter') {
             event.preventDefault(); // Prevent default Enter behavior

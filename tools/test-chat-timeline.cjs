@@ -254,7 +254,9 @@ test("the definition library lists configured and user definitions and creates c
 	assert.deepEqual(files, previous);
 	const created = await library.create("research-expert");
 	assert.equal(created.name, "research-expert");
-	assert.deepEqual(definitions(files)["research-expert"], { useCase: "", systemPrompt: "" });
+	assert.deepEqual(definitions(files)["research-expert"], { kind: "coding", useCase: "", systemPrompt: "" });
+	assert.deepEqual(definitions(files).reviewer, { ...data, kind: "coding" });
+	assert.equal(definitions(files).expert.kind, undefined);
 	assert.ok(names().has(created.name));
 	await library.save(created, data);
 	assert.equal((await library.read(created.name)).systemPrompt, data.systemPrompt);
@@ -311,7 +313,7 @@ test("Automation profiles persist their starting state and give each instance in
 	assert.equal(second.knowledge, data.knowledge);
 	assert.deepEqual(Array.from(second.sensors), []);
 	assert.deepEqual(Array.from(profile.sensors), []);
-	assert.deepEqual(definitions(files)[key], { ...data, mission: second.mission });
+	assert.deepEqual(definitions(files)[key], { ...data, kind: "automation", mission: second.mission });
 	await library.remove(key);
 	assert.ok(!definitions(files)[key] && definitions(files)["interactive-review"]);
 });

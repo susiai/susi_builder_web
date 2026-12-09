@@ -88,7 +88,9 @@ async function runAgentLoop({ client, registry = client, config, profile, messag
 		}
 		checkContext(contextMessages);
 		if (onSystemMessage) onSystemMessage(contextMessages[0]?.role === "system" ? contextMessages[0] : undefined);
-		await onRound?.();
+		const effort = inference.apiReasoning?.effort;
+		const thinking = effort === undefined ? inference.thinking !== false : effort !== "none";
+		await onRound?.({ thinking: !injection.length && thinking });
 		const available = toolCalls >= maxToolCalls ? [] : refreshTools ? await refreshTools(tools) : tools;
 		const injected = injection.length > 0;
 		const roundTools = available.filter(({ function: { name } }) => permitted.has(name) && agent.tools.has(name) &&

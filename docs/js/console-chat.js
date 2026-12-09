@@ -9,7 +9,7 @@ class ConsoleChat {
     this.#markdown = markdown;
   }
 
-  async suggest(config, instruction, { signal, onStatus, runBash }) {
+  async suggest(config, instruction, { signal, onStatus, runBash, onRound, onToken, onRestart, onReasoning }) {
     const directory = "The user is in an interactive Debian Bash session. The SUSI workspace is mounted at /home/user/susi and SUSI /bin at /home/user/.local/bin.";
     const formatting = "Always put code and shell commands in Markdown code blocks fenced with triple backticks, " +
       "including single-line commands. Put the opening and closing fences on their own lines. " +
@@ -24,7 +24,7 @@ class ConsoleChat {
     const message = await runAgent({ client: this.#client, registry, config, profile, tools, signal,
       guidance: [directory, execution, formatting].filter(Boolean).join("\n\n"),
       messages: [{ role: "user", content: instruction }],
-      maxToolCalls: settings.maxToolCalls, onStatus, onToolStart: () => onStatus?.("Running Bash command…") });
+      maxToolCalls: settings.maxToolCalls, onStatus, onRound, onToken, onRestart, onReasoning, onToolStart: () => onStatus?.("Running Bash command…") });
     const text = message.content;
     if (!text?.trim()) return;
     const env = {};
@@ -135,7 +135,7 @@ function mountConsoleChat({ terminal, output, runBash }) {
     const { signal } = controller;
     update();
     close.focus();
-    setStatus("Thinking…");
+    setStatus("Preparing reply…");
     try {
       const [config] = await Promise.all([
         readBuilderModelConfig(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js")
@@ -143,10 +143,10 @@ function mountConsoleChat({ terminal, output, runBash }) {
       signal.throwIfAborted();
       markdown ??= window.markdownit({ html: false }).disable("image");
       const chat = new ConsoleChat(llmClient.create({ readApiKey: readLLMApiKey }), markdown);
-      const reply = await chat.suggest(config, instruction, {
+      const reply = await ChatThinking.during(form, thinking => chat.suggest(config, instruction, { ...thinking,
         signal, runBash: runner,
         onStatus: text => { if (!signal.aborted) setStatus(text); }
-      });
+      }));
       signal.throwIfAborted();
       if (reply) {
         resultOutput.innerHTML = reply.html;

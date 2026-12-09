@@ -323,11 +323,11 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 		if (chat) add('project-chat', 'Conversation', `
 		${chatIntro}
 		<div class="with-info">
-			<span>Profile · Chat</span>
-			<button type="button" class="info-button" interestfor="basic-chat-profile" aria-label="About the Chat profile"><span aria-hidden="true">ⓘ</span></button>
+			<span>Profile · chat</span>
+			<button type="button" class="info-button" interestfor="basic-chat-profile" aria-label="About the chat profile"><span aria-hidden="true">ⓘ</span></button>
 		</div>
-		<div id="basic-chat-profile" class="info-panel" popover="hint" role="region" aria-label="Chat profile">
-			<p>Basic Chat uses the <b>Chat</b> profile for date and time, calculations, and web fetches. Change its available tools in <a href="tools.html">Tool Definitions</a>.</p>
+		<div id="basic-chat-profile" class="info-panel" popover="hint" role="region" aria-label="chat profile">
+			<p>Basic Chat uses the <b>chat</b> profile for date and time, calculations, and web fetches. Change its available tools in <a href="tools.html">Tool Definitions</a>.</p>
 		</div>
 		<p id="chat-model-status" role="status"></p>
 		<div id="chat-transcript">
@@ -647,6 +647,7 @@ ${templateFooter()}
 	${styleTags(designStyles(design))}
 	<link rel="stylesheet" href="css/app.css" />
 	<link rel="stylesheet" href="css/chat.css" />
+	<link rel="stylesheet" href="css/chat-thinking.css" />
 	<link rel="stylesheet" href="css/chat-model-settings.css" />
 	<link rel="stylesheet" href="css/context-help.css" />
 	${scriptTags([...(design.scripts || []), ...chatModelAssets.scripts, ...chatToolAssets.scripts, ...(workbenchPage ? timelineLibrary.workspaceScripts : ['js/vfs.js']),
@@ -662,7 +663,7 @@ ${templateFooter()}
 				${modelSettings}
 			</section>
 			<section aria-labelledby="chat-prompt-title">
-				<h2 id="chat-prompt-title">Chat profile</h2>
+				<h2 id="chat-prompt-title">chat profile</h2>
 				<form data-agent-form>
 					<fieldset data-agent-editor disabled>
 						<legend>chat</legend>

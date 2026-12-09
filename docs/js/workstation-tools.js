@@ -5,6 +5,12 @@ globalThis.WorkstationToolRegistry = (() => {
         'read_file', 'list_files', 'edit_file', 'write_file', 'rename_file',
         'delete_file', 'copy_file', 'mkdir', 'file_exists', 'search_files'
     ]);
+    const sensorSources = new Map([
+        ["microphone", "Microphone"], ["camera", "Camera"], ["screen", "Screen"], ["window", "Window"],
+        ["web-text", "Web page text"], ["web-source", "Web page source"], ["dom", "Live page element"],
+        ["broadcast", "Channel messages"], ["terminal", "Terminal"]
+    ]);
+    const sensorLabels = new Map(Array.from(sensorSources, ([source, label]) => ["sensor_" + source.replaceAll("-", "_"), label]));
     const optInTools = new Set(['ask_experts']);
 
     const BROWSER_TOOL_SCHEMAS = [
@@ -838,6 +844,9 @@ globalThis.WorkstationToolRegistry = (() => {
         static isProjectTool(name) {
             return FILE_TOOL_NAMES.has(name) || ["run_bash", "run_python", "run_javascript"].includes(name);
         }
+
+        static sensorSources() { return new Map(sensorSources); }
+        static sensorLabel(name) { return sensorLabels.get(name); }
 
         static isLibrarySearch(name) { return librarySearchTools.has(name); }
 

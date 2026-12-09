@@ -68,7 +68,7 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 123; // Set by tools/sync-vfs-preload.py.
+  const bundledManualEdition = 167; // Set by tools/sync-vfs-preload.py.
   const manualRoutesMigration = 'manual-page-names-v10';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
@@ -370,6 +370,9 @@
           let data;
           try { data = JSON.parse(source.value); } catch { continue; }
           if (typeof data?.useCase !== 'string' || typeof data.systemPrompt !== 'string') continue;
+          // An instance can itself be named Automation after restoring a workspace backup.
+          if (path === '/Agents/Automation/definition.json' && typeof data.instanceId === 'string' &&
+              typeof data.source === 'string' && data.source.startsWith('Automation/')) continue;
           const name = path.slice('/Agents/'.length, -'.json'.length);
           // Files were authoritative. The system flag lived separately in the old configuration.
           if (definitions[name]?.system === true) data.system = true;
@@ -1929,32 +1932,34 @@
         });
       },
 
-      // Commit a manifest edit together with its associated file, including all checks and directory creation.
-      updateWithFile(path, updater, file, { guard } = {}) {
+      // Commit a manifest and its associated workspace files in one transaction.
+      updateWithFiles(path, updater, files, { guard } = {}) {
         const key = resolvePath('/', path);
-        const target = resolvePath('/', file.path);
-        if (key === target || key === '/' || target === '/' || file.path.endsWith('/')) fail('EINVAL', target);
         return vfsTransaction(database, 'readwrite', async store => {
-          switch (file.action) {
-            case 'require':
-              await requireFile(store, target);
-              break;
-            case 'create': {
-              const [{ value }] = validateVfsPreload([{ path: target, value: file.value }], { includeImplicitDirectories: false });
-              await makeDirectories(store, parent(target), { recursive: true });
-              if (await verifyDestination(store, target, false)) fail('EEXIST', target);
-              await vfsRequest(store.add({ id: target, value: typeof value === 'string' ? value : vfsFileValue(value),
-                mode: 0o644, mtime: Date.now() }));
-              break;
+          for (const file of files) {
+            const target = resolvePath('/', file.path);
+            if (key === target || key === '/' || target === '/' || file.path.endsWith('/')) fail('EINVAL', target);
+            switch (file.action) {
+              case 'require':
+                await requireFile(store, target);
+                break;
+              case 'create': {
+                const [{ value }] = validateVfsPreload([{ path: target, value: file.value }], { includeImplicitDirectories: false });
+                await makeDirectories(store, parent(target), { recursive: true });
+                if (await verifyDestination(store, target, false)) fail('EEXIST', target);
+                await vfsRequest(store.add({ id: target, value: typeof value === 'string' ? value : vfsFileValue(value),
+                  mode: 0o644, mtime: Date.now() }));
+                break;
+              }
+              case 'update':
+                await changeEntry(store, target, file.update, { implicitParents: true, skipUnchanged: true });
+                break;
+              case 'remove':
+                if (await verifyDestination(store, target, false)) await vfsRequest(store.delete(target));
+                break;
+              default:
+                throw new TypeError('Unknown file operation.');
             }
-            case 'update':
-              await changeEntry(store, target, file.update, { implicitParents: true, skipUnchanged: true });
-              break;
-            case 'remove':
-              if (await verifyDestination(store, target, false)) await vfsRequest(store.delete(target));
-              break;
-            default:
-              throw new TypeError('Unknown file operation.');
           }
           return changeEntry(store, key, updater, { implicitParents: true, skipUnchanged: true });
         }, guard, guard?.signal, key);
@@ -2319,14 +2324,15 @@
         } else await store.write(key, after.data, { ...options, expectedFile, exclusive: !before, mode: after.mode, mtime: after.mtime });
       }
     };
-    fs.updateWithFile = async (path, updater, file, options) => {
-      const keys = [canonical(path), canonical(file.path)];
-      if (keys.includes('/mnt')) fail('EBUSY', 'Manage mount points in S3 settings.');
-      if ((await backend(keys[0])) !== local || (await backend(keys[1])) !== local) {
-        fail('EOPNOTSUPP', 'S3 cannot commit a two-file transaction.');
+    fs.updateWithFiles = async (path, updater, files, options) => {
+      for (const filePath of [path, ...files.map(file => file.path)]) {
+        const key = canonical(filePath);
+        if (key === '/mnt') fail('EBUSY', 'Manage mount points in S3 settings.');
+        if ((await backend(key)) !== local) fail('EOPNOTSUPP', 'S3 cannot commit a multi-file transaction.');
       }
-      return local.updateWithFile(path, updater, file, options);
+      return local.updateWithFiles(path, updater, files, options);
     };
+    fs.updateWithFile = (path, updater, file, options) => fs.updateWithFiles(path, updater, [file], options);
     fs.entries = entries;
     return { fs, list: mounts, configure, test: connect, entries, get };
   }

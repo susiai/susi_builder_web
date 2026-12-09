@@ -239,28 +239,7 @@ const ChatRenderer = (() => {
 			};
 		}
 
-		reasoning(container, text = "") {
-			const details = this.#document.createElement("details");
-			details.className = "chat-reasoning";
-			const summary = this.#document.createElement("summary");
-			summary.textContent = "Model reasoning";
-			const body = this.#document.createElement("pre");
-			const content = this.#document.createTextNode(text);
-			body.append(content);
-			details.append(summary, body);
-			details.hidden = !text;
-			container.prepend(details);
-			return {
-				append(chunk) {
-					content.appendData(chunk);
-					details.hidden = false;
-				},
-				replace(value) {
-					content.data = value;
-					details.hidden = !value;
-				}
-			};
-		}
+		reasoning(container, text = "") { return new ChatThinking(container, text); }
 
 		// Coalesce tokens into one repaint per frame. Each committed message keeps its own round.
 		stream(container, onRender) {

@@ -91,7 +91,7 @@ async function mountAgentDefinitionForm(root, library) {
 			row.append(card);
 			const system = library.isSystem(name);
 			(system ? systemRows : userRows).append(row);
-			if (!system && !AgentDefinition.isAutomation(name)) {
+			if (!system) {
 				const button = deleteButton.cloneNode(true);
 				button.title = `Delete ${name}`;
 				button.setAttribute("aria-label", button.title);

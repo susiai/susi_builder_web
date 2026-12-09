@@ -5,15 +5,23 @@ function chatTimestamp(date = new Date()) {
 		date.getMinutes(), date.getSeconds()].map(n => String(n).padStart(2, "0")).join("-");
 }
 
+function visualReadingCaption(reading) {
+	const threshold = Number.isFinite(reading.thresholdPercent) ? ` (threshold ${reading.thresholdPercent}%)` : "";
+	return `${reading.sensor} · ${reading.capturedAt} · ${reading.text}${threshold}`;
+}
+
 // Project the full conversation for storage, export, or an agent with its own system message.
 function chatTurnMessages(turns, includeImages, activeTurn) {
 	const messages = [];
 	for (const turn of turns) {
 		const images = includeImages ? (turn.attachments || []).filter(file => file.imageUrl) : [];
 		const prompt = turn === activeTurn ? turn.prompt : turn.requestPrompt ?? turn.prompt;
-		const content = images.length ? [{ type: "text", text: prompt },
-			...images.map(file => ({ type: "image_url", image_url: { url: file.imageUrl } }))] : prompt;
-		messages.push({ role: "user", content, ...(turn.requestPrompt !== undefined && { originalPrompt: turn.prompt }) }, ...turn.messages);
+		const texts = [prompt];
+		if (turn.sensorReading) texts.push(visualReadingCaption(turn.sensorReading));
+		const content = includeImages && (images.length || turn.sensorReading) ? [...texts.map(text => ({ type: "text", text })),
+			...images.map(file => ({ type: "image_url", image_url: { url: file.imageUrl } }))] : texts.join("\n\n");
+		messages.push({ role: "user", content, ...(turn.sensorReading && { sensorReading: turn.sensorReading }),
+			...(turn.requestPrompt !== undefined && { originalPrompt: turn.prompt }) }, ...turn.messages);
 		if (turn.draft) messages.push(ConversationStore.draftMessage(turn));
 	}
 	return messages;

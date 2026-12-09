@@ -248,26 +248,26 @@ globalThis.ConversationStore = (() => {
 			return JSON.stringify(this.#adapter.codec ? this.#adapter.codec.encode(turns) : turns);
 		}
 
-		async save(key, turns, { ifChanged = false } = {}) {
+		async save(key, turns, { ifChanged = false, commit } = {}) {
 			if (!Array.isArray(turns)) throw new TypeError("Expected an array of conversation turns.");
 			const text = this.#serialize(turns);
 			// Leaving an untouched conversation must not write a recovered draft over an active stream.
 			if (ifChanged && text !== undefined && !this.#pending.has(key) && this.#versions.get(key)?.snapshot === text) return;
 			validate(turns);
-			return this.#write(key, text, false);
+			return this.#write(key, text, false, commit);
 		}
 
 		// Explicitly clearing can replace a malformed record, subject to the same revision check.
 		clear(key) { return this.#write(key, "[]", true); }
 
-		async #write(key, text, clear) {
+		async #write(key, text, clear, commit) {
 			this.#writes++;
 			try {
 				await this.#enqueue(key, async () => {
 					const version = this.#versions.get(key);
 					if (!version) throw new Error("Read the conversation before saving.");
 					if (!clear && version.snapshot === undefined) throw new Error("The saved conversation is invalid.");
-					await this.#adapter.replace(key, version.source, text);
+					await this.#adapter.replace(key, version.source, text, commit);
 					this.#versions.set(key, { source: text, snapshot: text });
 				});
 			} finally { this.#writes--; }

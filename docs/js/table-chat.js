@@ -159,7 +159,7 @@ globalThis.TableChat = class TableChat {
 		book.editCells(this.changes.map(({row,column,value}) => ({row,column,value})));
 	}
 
-	async ask({client,config,documentName,instruction,history = [],profile = resolveAgentProfile(),toolSettings,signal,onStatus}) {
+	async ask({client,config,documentName,instruction,history = [],profile = resolveAgentProfile(),toolSettings,signal,onStatus,onReasoning,onToken,onRestart,onRound}) {
 		const registry = new ToolRegistry();
 		const enabledTools = agentEnabledTools(profile, "table");
 		for (const tool of WorkstationToolRegistry.tableTools()) {
@@ -181,7 +181,7 @@ globalThis.TableChat = class TableChat {
 			(enabledTools.has("read_range") ? "Read further pages as needed before drawing conclusions about the whole scope. " : "") +
 			(enabledTools.has("propose_cells") ? "For a requested edit use propose_cells. " : "Cell proposals are disabled for this reply. ") +
 			"The user reviews changes and applies them. Keep CSV text exact, including leading zeros and '='. Use English function names in Workbook formulas. Use the formula type only for intended formulas.";
-		const reply = await runAgent({client,config,profile,registry,maxToolCalls:toolSettings.maxToolCalls,signal,onStatus,allowEmptyReply:true,
+		const reply = await runAgent({client,config,profile,registry,maxToolCalls:toolSettings.maxToolCalls,signal,onStatus,onReasoning,onToken,onRestart,onRound,allowEmptyReply:true,
 			guidance:prompt, tools:registry.listTools(toolSettings.toolDescriptions),messages:[
 			...history, {role:"user",content:"Current table context (JSON)\n"+JSON.stringify(context)+"\n\nRequest\n"+instruction}
 		]});

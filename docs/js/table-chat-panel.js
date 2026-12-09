@@ -161,7 +161,7 @@ function mountTableChat({context, prepare, apply, focusGrid}) {
 			answerVersion:current.answerVersion,instruction,label:scope.textContent,key:historyKey};
 		request = turn;
 		const {signal} = turn.controller;
-		controls(); close.focus(); message("Thinking…");
+		controls(); close.focus(); message("Preparing reply…");
 		try {
 			const [config] = await Promise.all([
 				readBuilderModelConfig(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js"),
@@ -170,9 +170,9 @@ function mountTableChat({context, prepare, apply, focusGrid}) {
 			signal.throwIfAborted();
 			const workspace = await new WorkspaceConfigStore(await window.vfsReady).read();
 			signal.throwIfAborted();
-			turn.reply = await turn.session.ask({client:llmClient.create({readApiKey:readLLMApiKey}), config, documentName:current.documentName,
+			turn.reply = await ChatThinking.during(form, thinking => turn.session.ask({ ...thinking, client:llmClient.create({readApiKey:readLLMApiKey}), config, documentName:current.documentName,
 				instruction,history,profile:agentProfiles(workspace).builder,toolSettings:agentSettings(workspace),
-				signal,onStatus:text => { if (!signal.aborted) message(text); }});
+				signal,onStatus:text => { if (!signal.aborted) message(text); }}));
 			signal.throwIfAborted(); check(turn);
 			if (document.querySelector("dialog[open]")) throw new Error("Finish the open dialog and send your prompt again.");
 			turn.changes = turn.session.changes;

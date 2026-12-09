@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+		<meta name="color-scheme" content="dark" />
+		<title>Automation Agents and Sensor Chat Logs · SUSI Builder</title>
+		<meta name="description" content="Create a persistent Automation agent, group sensor readings into conversations, and search what it learned from earlier observations." />
+		<meta name="keywords" content="Automation agents, sensor events, chat logs, agent memory, workspace" />
+		<link rel="canonical" href="https://susi.ai/build_automation.html" />
+		<meta property="og:site_name" content="SUSI Builder" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/build_automation.html" />
+		<meta property="og:title" content="Automation Agents and Sensor Chat Logs · SUSI Builder" />
+		<meta property="og:description" content="Create a persistent Automation agent, group sensor readings into conversations, and search what it learned from earlier observations." />
+		<meta property="og:image" content="https://susi.ai/assets/share/chat.jpg" />
+		<meta property="og:image:type" content="image/jpeg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Chat workbench showing a project and a sample conversation about planning a weather dashboard." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/chat-thinking.css" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<link rel="stylesheet" href="css/chat.css" />
+		<link rel="stylesheet" href="css/chat-renderer.css" />
+		<link rel="stylesheet" href="css/automation.css" />
+		<script defer src="js/context-help.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/agent-defaults.js"></script>
+		<script defer src="js/agent-definitions.js"></script>
+		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/workstation-tools.js"></script>
+		<script defer src="js/agent-settings.js"></script>
+		<script defer src="js/agent-runtime.js"></script>
+		<script defer src="js/llm-client.js"></script>
+		<script defer src="js/model-progress.js"></script>
+		<script defer src="js/llm.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/lfm3-webgl2.js"></script>
+		<script defer src="js/llm-local.js"></script>
+		<script defer src="js/chat-services.js"></script>
+		<script defer src="js/sensors.js"></script>
+		<script defer src="js/conversation-store.js"></script>
+		<script defer src="js/document-attachments.js"></script>
+		<script defer src="js/automation-history.js"></script>
+		<script defer src="js/automation-storage.js"></script>
+		<script defer src="js/library-search.js"></script>
+		<script defer src="js/automation-runtime.js"></script>
+		<script defer src="js/vendor/markdown-it-15.0.3.min.js"></script>
+		<script defer src="js/chat-thinking.js"></script>
+		<script defer src="js/chat-renderer.js"></script>
+		<script defer src="js/automation-learning.js"></script>
+		<script defer src="js/automation-page.js"></script>
+	</head>
+	<body id="chat-page" class="susi-chat">
+		<iframe id="site-menu" title="Pages" src="navigation.html#automation"></iframe>
+		<header class="chat-page-heading">
+			<h1>Automation</h1>
+			<button class="info-button" type="button" interestfor="automation-guide"><span aria-hidden="true">ⓘ</span> Agent help</button>
+			<div class="info-panel" id="automation-guide" popover="hint" role="region" aria-label="Using Automation agents">
+				<strong>How do I start a conversation from a sensor?</strong>
+				<p>In <a href="configuration_agents.html">Agent Profiles</a>, create an Automation definition and select Terminal under Sensors. Choose <b>New Agent</b> here to make an independent copy, then choose <b>Start agent</b>. In <a href="configuration_sensors.html">Sensors</a>, start Terminal and submit a line. Each idle, awake subscriber receives the configured prompt and reading. A busy agent skips the event and resumes listening for later readings after its work finishes.</p>
+				<p><b>Start agent</b> wakes the instance and collects its unexpired readings, including events received while it was stopped. A receipt per instance prevents duplicates after a restart or rename. <b>Stop agent</b> interrupts the current reply and pauses automatic work. You can still chat manually and inspect earlier logs. New instances start stopped.</p>
+				<p>Keep Sensors open to collect readings and keep Automation open to generate replies. Each sensor turn ends with a model reply in its log. Reopening Automation resumes unanswered sensor turns. The awake status lists the sensors assigned to this instance. Choose <b>Open latest sensor log</b> to see a delivery while viewing another conversation. Choose a timestamp to revisit a conversation or <b>New chat</b> to start another. To delete the selected log and its pending replies, choose the trash button beside <b>New chat</b> and confirm its timestamp. If a model request fails, the log shows the error and the next attempt. Choose <b>Continue reply</b> to retry immediately.</p>
+				<p>For example, send two Terminal observations about a greenhouse within 15 minutes. With the default limits they share a log. After the pause, the configured model writes an experience note with the original event IDs. In a new chat, ask “Search your knowledge for the greenhouse. What changed?”</p>
+				<p>Under <code>/Agents/</code>, each instance has a definition, dated JSON conversations in <code>Log/</code>, and its own <code>History/</code> and <code>Knowledge/</code>. With a tool-capable <a href="configuration_chat_models.html">chat model</a>, ask the agent to save a decision in History or keep a reference in Knowledge. You can inspect these files in <a href="build_explorer.html">File Explorer</a>.</p>
+			</div>
+			<p class="chat-intro">Chat with an agent and revisit its sensor conversations.</p>
+		</header>
+		<main id="chat" data-projects-open="false">
+			<aside id="chat-projects" aria-labelledby="chat-projects-title">
+				<header><h2 id="chat-projects-title">Agents</h2></header>
+				<div id="chat-projects-scroll">
+					<p id="chat-projects-empty">No agents yet.</p>
+					<ul id="chat-project-list" aria-label="Agent instances"></ul>
+					<div id="log-picker" hidden>
+						<label for="logs">Conversation log</label>
+						<div class="log-controls"><select id="logs"></select>
+							<button type="button" id="new-log">New chat</button>
+							<button type="button" id="delete-log" title="Delete selected log" aria-label="Delete selected log" disabled><img src="icons/action-edit-delete.svg" alt="" /><span>Delete log</span></button></div>
+						<button id="learning-settings" type="button" aria-haspopup="dialog" aria-controls="experience-settings" aria-describedby="log-limits" disabled>Log settings</button>
+						<small id="log-limits"></small>
+					</div>
+				</div>
+			</aside>
+			<div id="chat-workbench">
+				<header class="chat-header">
+					<button id="chat-project-new" type="button" disabled><span aria-hidden="true">+</span> New Agent</button>
+					<button id="chat-project-toggle" type="button" aria-controls="chat-projects" aria-expanded="false">Agents</button>
+					<span id="chat-project-path"><span id="active-name">Select an agent</span></span>
+					<div class="chat-conversation-tools">
+						<button type="button" id="agent-power" hidden>Start agent</button>
+						<button type="button" id="open-sensor-log" hidden>Open latest sensor log</button>
+						<button type="button" id="rename-agent" hidden>Rename</button>
+					</div>
+					<span id="agent-state" hidden></span>
+					<p id="chat-status" role="status"></p>
+				</header>
+				<div class="chat-transcript">
+					<div id="chat-scroll" role="region" aria-label="Conversation" tabindex="0">
+						<div id="chat-empty"><div><h2 id="chat-empty-title">Select an agent</h2>
+							<p id="chat-empty-description">Choose New Agent to start from an Automation definition.</p></div></div>
+						<div id="chat-log"></div>
+					</div>
+				</div>
+				<footer class="chat-footer">
+					<form id="chat-form">
+						<label class="chat-label" for="chat-input">Message</label>
+						<textarea id="chat-input" name="message" rows="1" placeholder="Message" disabled></textarea>
+						<div class="chat-composer-actions">
+							<button id="chat-send" type="submit" disabled><span>Send</span> <span aria-hidden="true">↑</span></button>
+							<button id="chat-stop" type="button" aria-label="Stop reply" hidden><span>Stop</span> <span aria-hidden="true">■</span></button>
+						</div>
+					</form>
+					<div class="chat-shortcut"><span id="chat-prompt-shortcut">Enter to send · Shift + Enter for a new line</span>
+						<div class="chat-conversation-tools">
+							<button id="continue" type="button" hidden>Continue reply</button>
+						</div>
+					</div>
+				</footer>
+			</div>
+		</main>
+		<dialog id="experience-settings" aria-labelledby="learning-title">
+			<h2 id="learning-title">Log settings</h2>
+			<p>Sensor readings from all sources assigned to this agent share a log. The next reading starts a new log when the current log reaches its reading limit or the pause between readings reaches the time limit. Increase either limit to group more events together.</p>
+			<form id="history-policy" class="controls">
+				<label>Pause (seconds)<input name="idleSeconds" type="number" min="1" max="86400" required /></label>
+				<label>Readings per log<input name="maxReadings" type="number" min="1" max="32" required /></label>
+				<label>Learned logs to keep<input name="keepLogs" type="number" min="1" max="50" required /></label>
+				<button type="submit">Save limits</button>
+			</form>
+			<p>After learning, older sensor-only logs, including their snapshots, give way to text notes. Manual conversations, interrupted turns and files edited since learning stay available.</p>
+			<p id="policy-error" role="alert"></p>
+			<p id="learning-status" role="status"></p><button id="retry-learning" type="button" hidden>Retry learning</button>
+			<form method="dialog" class="actions"><button type="submit">Close</button></form>
+		</dialog>
+		<dialog id="agent-dialog" aria-labelledby="dialog-title">
+			<form id="agent-form"><h2 id="dialog-title">New Agent</h2>
+				<label id="definition-label">Automation definition<select id="definitions"></select></label>
+				<label id="name-label" hidden>Instance name<input id="instance-name" autocomplete="off" /></label>
+				<p id="definition-help" hidden>Create a definition of type Automation in <a href="configuration_agents.html">Agent Profiles</a> first.</p>
+				<p id="dialog-status" role="status"></p>
+				<div class="actions"><button id="confirm" type="submit">Create agent</button>
+					<button id="cancel" type="button">Cancel</button></div>
+			</form>
+		</dialog>
+	</body>
+</html>

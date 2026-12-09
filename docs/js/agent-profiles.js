@@ -6,10 +6,12 @@
 	const kind = el("profile-create").elements.namedItem("kind"), mission = el("profile-mission"), knowledge = el("profile-knowledge");
 	const selection = el("profile-selection"), search = el("tool-search");
 	const toolList = el("tool-choices"), save = el("profile-save");
+	const sensorList = el("profile-sensors"), sensorSources = WorkstationToolRegistry.sensorSources();
+	let shownSensors = [];
 	const builtins = WorkstationToolRegistry.configurableTools().map(tool => tool.function);
 	const drafts = new Map();
 	const profiles = new Map();
-	const typeLabels = { prompt: "Built-in", builtin: "Workspace", custom: "Custom", automation: "Automation" };
+	const typeLabels = { prompt: "Built-in", builtin: "Workspace", coding: "Coding Agent", automation: "Automation" };
 	let library, store, config, settings, original, baseline, defaults, active;
 	let schemas = builtins;
 	let busy = false;
@@ -31,7 +33,7 @@
 		}
 	}
 	function addProfile(key, name, type, useCase) {
-		const custom = type === "custom" || type === "automation";
+		const custom = type === "coding" || type === "automation";
 		const category = custom ? "custom" : type;
 		const id = category + ":" + key;
 		const row = el("profile-row").content.firstElementChild.cloneNode(true);
@@ -46,7 +48,7 @@
 		summary.id = radio.id + "-purpose";
 		radio.setAttribute("aria-describedby", summary.id);
 		const profile = { id, key, name, type, custom, row, radio, summary };
-		if (type === "custom") {
+		if (custom) {
 			const button = el("custom-profile-delete").content.firstElementChild.cloneNode(true);
 			button.title = "Delete profile " + name;
 			button.setAttribute("aria-label", button.title);
@@ -65,11 +67,36 @@
 	function selectedTools() {
 		return [...toolList.querySelectorAll("input")].filter(check => check.checked).map(check => check.value);
 	}
+	function drawSensors(tags) {
+		shownSensors = tags;
+		const choices = new Map(sensorSources);
+		for (const tag of tags) {
+			if (typeof tag === "string" && !choices.has(tag)) choices.set(tag, "Unavailable sensor");
+		}
+		sensorList.replaceChildren();
+		for (const [tag, name] of choices) {
+			const label = document.createElement("label");
+			const check = document.createElement("input");
+			check.type = "checkbox";
+			check.value = tag;
+			check.checked = tags.includes(tag);
+			const code = document.createElement("code");
+			code.textContent = tag;
+			label.append(check, name, code);
+			sensorList.append(label);
+		}
+	}
+	function selectedSensors() {
+		const selected = new Set([...sensorList.querySelectorAll("input:checked")].map(check => check.value));
+		// Keep the saved order and any older structured recognition entries.
+		return [...shownSensors.filter(tag => typeof tag !== "string" || selected.has(tag)),
+			...[...selected].filter(tag => !shownSensors.includes(tag))];
+	}
 	function values() {
 		const data = { useCase: purpose.value, systemPrompt: prompt.value };
 		if (active.type !== "prompt") data.tools = selectedTools();
-		if (baseline && Object.hasOwn(baseline, "mission")) {
-			Object.assign(data, { mission: mission.value, knowledge: knowledge.value, sensors: baseline.sensors });
+		if (active.type === "automation") {
+			Object.assign(data, { mission: mission.value, knowledge: knowledge.value, sensors: selectedSensors() });
 		}
 		if (active.id === "prompt:coding") data.selectedTextInstructions = selection.value;
 		return data;
@@ -116,13 +143,13 @@
 		filterTools();
 	}
 	function show(data) {
-		const automation = Object.hasOwn(data, "mission");
+		const automation = active.type === "automation";
+		el("profile-sensor-field").disabled = !automation;
 		mission.disabled = knowledge.disabled = !automation;
-		for (const id of ["mission-help", "sensor-help", "knowledge-help"]) el(id).hidden = !automation;
+		for (const id of ["mission-help", "knowledge-help"]) el(id).hidden = !automation;
 		mission.value = data.mission ?? "";
 		knowledge.value = data.knowledge ?? "";
-		el("profile-sensors").textContent = data.sensors?.length
-			? `${data.sensors.length} recognition functions configured.` : automation ? "No recognition functions configured." : "";
+		drawSensors(automation ? data.sensors : []);
 		purpose.value = data.useCase;
 		prompt.value = data.systemPrompt;
 		selection.value = data.selectedTextInstructions ?? "";
@@ -143,6 +170,7 @@
 		baseline = defaults = undefined;
 		search.value = "";
 		el("profile-title").textContent = active.name;
+		el("selected-profile-type").textContent = typeLabels[active.type];
 		el("purpose-field").open = false;
 		config = await store.read();
 		settings = agentSettings(config);
@@ -158,8 +186,8 @@
 			original = await library.read(name);
 			const { useCase, systemPrompt, selectedTextInstructions } = original;
 			baseline = { useCase, systemPrompt };
-			if (AgentDefinition.isAutomation(name)) {
-				Object.assign(baseline, { mission: original.mission, sensors: original.sensors, knowledge: original.knowledge });
+			if (original.kind === "automation") {
+				Object.assign(baseline, { mission: original.mission, knowledge: original.knowledge, sensors: original.sensors });
 			}
 			if (selectedTextInstructions !== undefined) baseline.selectedTextInstructions = selectedTextInstructions;
 			if (active.custom) {
@@ -168,7 +196,7 @@
 			}
 			if (Object.hasOwn(library.defaults, name)) defaults = { ...baseline, ...library.defaults[name] };
 		}
-		kind.value = AgentDefinition.isAutomation(name) ? "automation" : "interactive";
+		kind.value = active.type === "automation" ? "automation" : "interactive";
 		const draft = drafts.get(id);
 		if (draft) {
 			// Compare a restored draft against the version the user actually edited.
@@ -242,9 +270,9 @@
 				delete data.knowledge;
 				delete data.sensors;
 			}
-			await library.create(key, data);
+			const definition = await library.create(key, { ...data, kind: automation ? "automation" : "coding" });
 			rememberDraft();
-			addProfile(key, name, automation ? "automation" : "custom", data.useCase);
+			addProfile(key, name, definition.kind, data.useCase);
 			sortRows();
 			el("profile-name").value = "";
 			await select("custom:" + key);
@@ -252,7 +280,7 @@
 		});
 	};
 	async function deleteProfile(profile) {
-		if (busy || profile.type !== "custom" || !confirm(`Delete the custom profile “${profile.name}” from this workspace?`)) return;
+		if (busy || !profile.custom || !confirm(`Delete the ${typeLabels[profile.type]} profile “${profile.name}” from this workspace?`)) return;
 		await perform(async () => {
 			await library.remove(profile.key);
 			drafts.delete(profile.id);
@@ -271,11 +299,9 @@
 			addProfile(profile.id, profile.name, "builtin", profile.description);
 		}
 		for (const key of library.names()) {
-			const automation = AgentDefinition.isAutomation(key);
-			const type = automation ? "automation" : library.isSystem(key) ? "prompt" : "custom";
-			const name = automation ? key.slice(AgentDefinition.automationFolder.length) : key;
 			const saved = library.config.agentDefinitions?.[key] ?? library.defaults[key];
-			addProfile(key, name, type, saved?.useCase ?? "Purpose unavailable.");
+			const type = AgentDefinition.profileKind(key, saved) ?? "prompt";
+			addProfile(key, AgentDefinition.localName(key), type, saved?.useCase ?? "Purpose unavailable.");
 		}
 		sortRows();
 		await select("builtin:builder");

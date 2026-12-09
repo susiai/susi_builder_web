@@ -37,7 +37,7 @@ The speaker button next to **2×** toggles sound effects. Each page opens muted.
 Choose **Basic Chat** or **Workbench Chat** in **Starter template**. Both use the same session and renderer
 as Coding Agent. Both support streamed Markdown, highlighted code, SVG and Mermaid previews, and source copy.
 Basic Chat keeps the conversation in the open page and has a separate **Configuration** page.
-Basic Chat uses the **Chat** profile for date and time, calculations, and web fetches. Set their availability in **Tool Definitions**.
+Basic Chat uses the **chat** profile for date and time, calculations, and web fetches. Set their availability in **Tool Definitions**.
 Each generated app starts with the tool selections from Builder at creation time and saves its own edits.
 Choose a WebGPU model and WASM fallback, or enter an OpenAI-compatible API host and select or type a model ID.
 For browser text models, Chat tries your WebGL2 selection (LFM3 1.7B by default) before switching to WASM.
@@ -54,7 +54,7 @@ export. API keys stay in the current browser tab.
 
 Select **Workbench Chat** for the same left-hand timeline as Builder’s Chat. Search earlier questions and replies,
 rename chats, attach files, and import or export a conversation as JSON. Adding a content block places this same
-timeline in the starter page. Set the model in `agent-chat-config.html` and choose tools for the Chat profile in
+timeline in the starter page. Set the model in `agent-chat-config.html` and choose tools for the chat profile in
 `agent-tools.html`. The app uses its own settings, credentials and conversation history.
 
 The generated `js/chat-timeline.js`, `js/chat-services.js` and `js/chat-workbench.js` are the sources used by

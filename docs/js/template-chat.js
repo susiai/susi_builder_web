@@ -129,7 +129,7 @@
 			container: log, status: get('chat-copy-status'), onLayoutChange: followLatest
 		});
 		const session = new ChatSession({
-			async runReply({ turn, turns, signal, onToken, onReasoning, onRestart, onMessage }, { onPanelProgress }) {
+			async runReply({ turn, turns, signal, onRound, onToken, onReasoning, onRestart, onMessage }, { onPanelProgress }) {
 				if (demo) {
 					await onMessage({ role: 'assistant', content: '**Sample reply.** Set a model in the new app to receive real replies.' });
 					return;
@@ -145,7 +145,7 @@
 						}
 					}
 					const messages = WorkstationToolRegistry.normalizeMessages(history);
-					const events = { signal, messages, onToken, onReasoning, onRestart, onPanelProgress,
+					const events = { signal, messages, onRound, onToken, onReasoning, onRestart, onPanelProgress,
 						onStatus: stage => report(status, stage),
 						onProgress(state) {
 							updateDownloadHelp(state);
@@ -210,20 +210,21 @@
 						updateControls();
 						report(status, 'Waiting for a reply…');
 					},
-					onToken: reply.update,
+					onRound: ({ thinking }) => reasoningView.begin(thinking),
+					onToken(draft) { reasoningView.finish(); reply.update(draft); },
 					onReasoning(chunk) {
 						reasoningView.append(chunk);
 						followLatest();
 					},
 					onRestart() {
-						reasoningView.replace(ConversationStore.reasoningText(turn));
+						reasoningView.restart();
 						reply.restart();
 					},
 					onMessage(message, results) {
 						panelProgress(null);
 						reply.finish(message.content, message.model);
 						const reasoning = ConversationStore.reasoningText(turn);
-						reasoningView.replace(reasoning && results.length ? reasoning + '\n\n' : reasoning);
+						reasoningView.replace(reasoning);
 					},
 					onInterrupted: reply.finish
 				});
@@ -234,6 +235,7 @@
 				}
 			} finally {
 				panelProgress(null);
+				reasoningView.finish();
 				reply.dispose();
 				updateDownloadHelp();
 				updateControls();

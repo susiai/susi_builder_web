@@ -207,7 +207,7 @@ async function exerciseExpertPanel(t, chatPage) {
 	const page = await browser.newPage();
 	const open = name => page.goto(pathToFileURL(path.resolve(__dirname, "../docs", name + ".html")).href);
 	const endpoint = "http://localhost:11434";
-	const profile = chatPage === "chat" ? "Chat" : "Builder";
+	const profile = chatPage === "chat" ? "chat" : "builder";
 	const panelSwitch = page.getByRole("checkbox", { name: "Enable ask_experts for " + profile });
 	const add = model => page.evaluate(async ({ model, endpoint }) => {
 		const store = llmClient.createConfigStore(await window.vfsReady);
@@ -236,7 +236,7 @@ async function exerciseExpertPanel(t, chatPage) {
 	assert.equal(await panelSwitch.isDisabled(), true);
 	assert.match(await panelSwitch.getAttribute("title"), /at least two/i);
 	await open(chatPage);
-	if (profile === "Builder") {
+	if (profile === "builder") {
 		await page.getByRole("button", { name: "New project", exact: true }).click();
 		await page.getByLabel("Project name").fill("panel-test");
 		await page.getByRole("button", { name: "Create project" }).click();
@@ -275,7 +275,7 @@ async function exerciseExpertPanel(t, chatPage) {
 	}
 	assert.equal(rounds.length, 1);
 	const [request] = rounds;
-	if (profile === "Builder") {
+	if (profile === "builder") {
 		assert.ok(request.tools.some(tool => tool.function.name === "edit_file"));
 		for (const expert of experts) assert.match(expert.messages[0].content, /Selected project: .*panel-test/);
 	}

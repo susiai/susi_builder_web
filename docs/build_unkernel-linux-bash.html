@@ -15,12 +15,14 @@
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 
+		<link rel="stylesheet" href="css/chat-thinking.css" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/context-help.css" />
 		<link rel="stylesheet" href="js/vendor/xterm-6.0.0.css" />
 		<link rel="stylesheet" href="css/prompt-chat.css" />
 		<link rel="stylesheet" href="css/console.css" />
+		<script defer src="js/chat-thinking.js"></script>
 		<script defer src="js/quest-journal.js"></script>
 		<script defer src="js/context-help.js"></script>
 		<script defer src="js/script-loader.js"></script>
@@ -65,12 +67,12 @@
 			</section>
 			<form id="console-chat" class="prompt-chat" aria-label="Console chat" hidden>
 				<div class="with-info">
-					<label for="console-chat-prompt"><span aria-hidden="true">✦</span> Console chat <small class="prompt-chat-profile">Builder</small></label>
-					<button type="button" class="info-button" interestfor="console-chat-profile" aria-label="About the Builder profile"><span aria-hidden="true">ⓘ</span></button>
+					<label for="console-chat-prompt"><span aria-hidden="true">✦</span> Console chat <small class="prompt-chat-profile">builder</small></label>
+					<button type="button" class="info-button" interestfor="console-chat-profile" aria-label="About the builder profile"><span aria-hidden="true">ⓘ</span></button>
 				</div>
 				<button class="prompt-chat-close" type="button" aria-label="Close console chat" title="Close (Esc)">×</button>
-				<div id="console-chat-profile" class="info-panel" popover="hint" role="region" aria-label="Builder profile">
-					<p>Console chat uses the <b>Builder</b> profile’s Bash tool. Change its availability in <a href="configuration_agents.html">Agent Profiles</a>. Running commands also requires the checkbox below.</p>
+				<div id="console-chat-profile" class="info-panel" popover="hint" role="region" aria-label="builder profile">
+					<p>Console chat uses the <b>builder</b> profile’s Bash tool. Change its availability in <a href="configuration_agents.html">Agent Profiles</a>. Running commands also requires the checkbox below.</p>
 				</div>
 				<textarea id="console-chat-prompt" class="prompt-chat-input" rows="2" required placeholder="Describe what you want to do in Bash…"></textarea>
 				<label><input id="linux-chat-execute" type="checkbox">Allow chat to run commands in this Debian session</label>

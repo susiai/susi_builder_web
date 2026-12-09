@@ -41,7 +41,7 @@ With OpenAI's **GPT-6.2 Sol**, Chat and the Basic Chat and Workbench Chat starte
 
 ## Connect Ollama or another OpenAI-compatible server
 
-For a thinking-capable Ollama model, save **Allow thinking** and a **Reasoning effort** to request thinking through Chat Completions. Open **Model reasoning** in Chat or Coding Agent when the server returns reasoning text. Models that return only an answer have no reasoning section. Ollama's `/api/show` endpoint can report which thinking levels the model accepts.
+For a thinking-capable Ollama model, save **Allow thinking** and a **Reasoning effort** to request thinking through Chat Completions. Open **Thinking…** during a model test or chat to see reasoning text as it arrives. After the answer, expand **Model reasoning** to revisit it. Models that return only an answer have no reasoning section. Ollama's `/api/show` endpoint can report which thinking levels the model accepts.
 
 1. Start the engine and download or load a model. Choose a model that supports function or tool calling for agent work, and vision support if you want to attach images.
 2. Choose **API endpoint**, then the **Inference engine**. For a standard local Ollama session, enter `http://localhost` and port `11434`. The usual local presets are LM Studio on `1234`, llama.cpp on `9931`, vLLM on `8000`, and Jan Desktop on `1337`. For a custom engine or Docker setup, enter the actual host and published port.

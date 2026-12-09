@@ -9,6 +9,8 @@ Open [Library → Library Editor](https://susi.ai/library_editor.html) to edit t
 | [Interaction Notebook](05-library_notebook.md) | Markdown notes and knowledge stories. Use a heading on the first line to give a note a title in the browser. |
 | [Document Archive](03-library_archive.md) | Reference documents organized by topic. Edit the extracted text here. Use Document Archive to import PDFs or Office files. |
 
+Open **Thinking…** during a chat reply to watch reasoning text from a model that shares it. The disclosure can stay closed while you work.
+
 ## Choose which files Library tools may use
 
 Use the checkbox beside a filename to publish it to Library tools in your workspace. Library tools ignore unchecked files. You can read and edit a file with its switch in either position. The info button above the file tree explains publishing.

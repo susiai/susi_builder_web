@@ -1,0 +1,63 @@
+#agent-state {
+	color: var(--color-muted);
+	font: 0.73rem/1.4 var(--font-mono);
+}
+
+#chat-project-list button[data-awake] small { color: var(--color-primary); }
+
+#log-picker {
+	margin-top: 1rem;
+	padding: 0.8rem 0.35rem;
+	border-top: 1px solid var(--color-line);
+}
+
+#log-picker label, #history-policy label, #agent-form label {
+	display: block;
+	margin: 0 0 0.25rem;
+}
+
+#learning-settings { display: block; width: 100%; margin-top: .65rem; }
+#log-limits { display: block; margin-top: .25rem; color: var(--color-muted); }
+
+.log-controls, #history-policy, .actions {
+	display: flex;
+	align-items: end;
+	gap: 0.45rem;
+}
+
+.log-controls select, #history-policy label { flex: 1; min-width: 0; }
+.log-controls :is(select, button) { margin: 0; height: 2rem; padding: 0.25rem; font-size: 0.76rem; }
+.log-controls button { white-space: nowrap; }
+#delete-log { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 2rem; }
+#delete-log img { width: 1rem; height: 1rem; }
+#delete-log span { display: none; }
+
+#chat-input { field-sizing: content; }
+.chat-prompt img { display: block; max-width: 100%; max-height: 20rem; margin-top: 0.45rem; }
+.stream-text { white-space: pre-wrap; }
+
+#chat-page dialog {
+	width: min(28rem, calc(100% - 2rem));
+	max-height: 85dvh;
+	overflow: auto;
+	color: var(--color-foreground);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-background-box);
+	padding: 1.25rem;
+}
+
+#chat-page dialog::backdrop { background: rgb(0 0 0 / 65%); }
+#chat-page dialog h2 { margin: 0 0 0.75rem; }
+#chat-page dialog [hidden], #dialog-status:empty, #policy-error:empty, #learning-status:empty { display: none; }
+#chat-page dialog :is(input, select) { display: block; width: 100%; margin-top: 0.25rem; }
+#chat-page #experience-settings { width: min(42rem, calc(100% - 2rem)); }
+#history-policy label { margin: 0; font-size: 0.85rem; }
+#history-policy :is(input, button) { height: 2.6rem; }
+.actions { margin-top: 1rem; justify-content: flex-end; }
+
+@container chat-layout (max-width: 42rem) {
+	.log-controls, #history-policy { flex-direction: column; align-items: stretch; }
+	#delete-log span { display: inline; }
+	#agent-state { flex-basis: 100%; }
+}

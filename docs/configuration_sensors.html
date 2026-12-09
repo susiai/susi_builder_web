@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Web Page, Browser Event, Audio and Video Sensors · SUSI Builder</title>
+		<meta name="description" content="Configure sensor prompts, record sensor tags in agent profiles, and deliver speech, image changes, web events, or terminal input to an idle chat." />
+		<meta name="keywords" content="sensor prompt, agent profile sensor tags, terminal input sensor, MutationObserver, DOM change detection, BroadcastChannel, cross-tab events, web page monitoring, screen capture, microphone sensor" />
+		<link rel="canonical" href="https://susi.ai/configuration_sensors.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/configuration_sensors.html" />
+		<meta property="og:title" content="Web Page, Browser Event, Audio and Video Sensors · SUSI Builder" />
+		<meta property="og:description" content="Configure sensor prompts, record sensor tags in agent profiles, and deliver speech, image changes, web events, or terminal input to an idle chat." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<style>
+			.sensor-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 13rem)) max-content; align-items: end; gap: .85rem; }
+			.sensor-controls :is(input, button) { height: 2.75rem; }
+			.terminal-prompt { grid-template-columns: minmax(0, 1fr) max-content; max-width: 46rem; padding: 1rem; border: 1px solid var(--color-border); background: var(--color-surface-inset); }
+			.terminal-prompt input { font-family: var(--font-mono); }
+			.sensor-state { display: flex; flex-wrap: wrap; gap: .45rem 2rem; }
+			.sensor-state strong { color: var(--color-primary); }
+			.sensor-reading { white-space: pre-wrap; overflow-wrap: anywhere; }
+			.sensor-stack { list-style: none; padding: 0; }
+			.sensor-stack li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .35rem 1rem; padding: .75rem 0; border-top: 1px solid var(--color-border); }
+			.sensor-stack .sensor-reading { margin: 0; }
+			.sensor-stack small { display: block; color: var(--color-muted); }
+			@media (max-width: 40rem) { .sensor-stack li { grid-template-columns: minmax(0, 1fr); } }
+			.sensor-tag { font-size: .85rem; font-weight: normal; color: var(--color-muted); }
+			.sensor-prompt-editor { max-width: 46rem; }
+			.sensor-prompt-editor textarea { display: block; min-height: 4.5rem; }
+			.sensor-prompt-editor [role=status] { margin-inline-start: .5rem; }
+			.sensor-retention { max-width: 46rem; }
+			.sensor-retention .sensor-controls { grid-template-columns: minmax(0, 15rem) max-content; }
+			.sensor-retention label { margin-bottom: 0; }
+			.sensor-retention .saved:empty, .sensor-retention .expiry:empty { display: none; }
+			.sensor-retention .receipts { overflow-wrap: anywhere; }
+			@media (max-width: 40rem) { .sensor-retention .sensor-controls { grid-template-columns: minmax(0, 1fr); } }
+			.sensor-error { color: var(--color-accent-detail); }
+			.sensor-error:empty, .web-watch-pages:empty { display: none; }
+			.web-watch-controls { max-width: 46rem; grid-template-columns: minmax(0, 13rem) max-content 1fr; }
+			.web-watch-controls .web-watch-urls, .dom-page-address { grid-column: 1 / -1; }
+			.web-watch-controls textarea { min-height: 4.5rem; resize: vertical; }
+			.web-watch-pages { overflow-wrap: anywhere; }
+			#dom-page iframe { width: 100%; height: 20rem; border: 1px solid var(--color-border); }
+			.sensor-snapshot { display: block; max-width: 100%; height: auto; margin-block: .75rem; }
+			@media (max-width: 40rem) { .sensor-controls { grid-template-columns: minmax(0, 1fr); } }
+			@media (max-width: 40rem) { .sensor-prompt-editor button { width: 100%; } }
+		</style>
+		<script defer src="js/context-help.js"></script>
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/page-settings.js"></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/stt.js"></script>
+		<script defer src="js/sensors.js"></script>
+		<script defer src="js/camera-sensor.js"></script>
+		<script defer src="js/webfetch.js"></script>
+		<script defer src="js/web-change-sensor.js"></script>
+		<script defer src="js/browser-event-sensors.js"></script>
+		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/chat-services.js"></script>
+		<script defer src="js/conversation-store.js"></script>
+		<script defer src="js/document-attachments.js"></script>
+		<script defer src="js/automation-history.js"></script>
+		<script defer src="js/automation-storage.js"></script>
+		<script defer src="js/sensor-settings.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#sensors"></iframe>
+		<header>
+			<h1>Sensors</h1>
+			<p>A sensor waits for an event, such as a pause in speech or a change on a web page. Turn on a source and keep this tab open.
+				To have an idle conversation respond to each reading, open <a href="chat.html" target="_blank" rel="noopener">Chat in another tab</a> and choose the source under <b>Sensor input</b>.</p>
+			<div class="with-info">
+				<p>The tag beside each sensor name identifies it in <a href="configuration_agents.html#profile-sensors">Agent Profiles</a>.</p>
+				<button class="info-button" type="button" interestfor="sensor-tag-guide" aria-label="How to assign sensor tags to an agent"><span aria-hidden="true">ⓘ</span></button>
+			</div>
+			<div class="info-panel" id="sensor-tag-guide" popover="hint" role="region" aria-labelledby="sensor-tag-title">
+				<strong id="sensor-tag-title">Which sources belong to an agent?</strong>
+				<p>Open an Automation profile, check the sources under <b>Sensors</b>, then choose <b>Save profile</b>. For example, a release reviewer could have <code>web-text</code> for release notes and <code>terminal</code> for a tester’s comments.</p>
+				<p>Choose <b>New Agent</b> in <a href="build_automation.html" target="_blank" rel="noopener">Automation in another tab</a> to copy an Automation definition and its selected tags. Choose <b>Start agent</b> to receive live events and collect any unexpired readings the instance has missed. Nearby deliveries share a dated sensor log. Each reading keeps its own ID and receipt. Keep Automation open to generate replies or reopen it to process waiting events.</p>
+			</div>
+		</header>
+		<div id="layout"><main>
+			<template id="sensor-reading-row"><li><div><time></time><p class="sensor-reading"></p><small></small></div><button type="button">Delete reading</button></li></template>
+			<template id="sensor-retention-editor">
+				<details class="sensor-retention">
+					<summary>Retention and delivery receipts</summary>
+					<form class="sensor-controls">
+						<label>Keep new readings (seconds)<input type="number" min="1" max="2592000" step="1" required /></label>
+						<button type="submit">Save retention</button>
+					</form>
+					<p class="saved" role="status"></p>
+					<label>Retained reading<select></select></label>
+					<p class="expiry"></p><ul class="receipts"></ul>
+				</details>
+			</template>
+			<template id="sensor-prompt-editor">
+				<details class="sensor-prompt-editor">
+					<summary>Sensor prompt</summary>
+					<form>
+						<label>Prompt for the agent</label>
+						<textarea rows="3"></textarea>
+						<button type="submit" disabled>Save prompt</button>
+						<span role="status"></span>
+						<p>Clear the field and save to restore the default prompt.</p>
+					</form>
+					<button class="info-button" type="button" interestfor="sensor-prompt-guide"><span aria-hidden="true">ⓘ</span> How Chat uses this prompt</button>
+				</details>
+			</template>
+			<div class="info-panel" id="sensor-prompt-guide" popover="hint" role="region" aria-labelledby="sensor-prompt-title">
+				<strong id="sensor-prompt-title">What does the agent receive?</strong>
+				<p>An event starts a turn in the connected Chat or awake Automation agent. For text readings, the first model request contains the saved sensor prompt, a completed sensor tool call, and its result. For Camera, Screen, and Window, the user message itself carries the prompt, capture time, measured change, and images in before-and-after order.</p>
+				<p>Automation uses the prompt saved at capture when it collects the reading after review. A manually connected Chat uses the prompt saved when it takes the reading. The model replies in the Automation log, including a brief assessment when the event calls for no action.</p>
+			</div>
+			<div class="info-panel" id="sensor-queue-guide" popover="hint" role="region" aria-labelledby="sensor-queue-title">
+				<strong id="sensor-queue-title">What does “Ready to deliver” mean?</strong>
+				<p>This source has a completed, timestamped reading. Each idle receiver can accept the reading. A receiver processing another turn skips it, even if the earlier reply finishes during the review window. Check delivery receipts for “Skipped while busy”. Other idle agents can still receive the same event.</p>
+				<p>Chat advances its queue after saving a reading. The dismiss button skips the oldest available reading for Chat. Automation agents can still collect that reading until it expires.</p>
+				<p>Open <b>Retention and delivery receipts</b> beneath a source to inspect its readings, expiry times and agent logs. Each receipt records the instance ID and name at delivery and the session timestamp. After consolidation, use that timestamp to find the note in the instance’s Knowledge/Experiences folder. The retention period starts after review and lasts one hour by default. Change the duration before a test, for example to 10 seconds or 86,400 seconds. Expiry removes the source reading, receipts and snapshot together. Saved conversations keep their copies.</p>
+			</div>
+			<p>Each sensor lists its retained readings newest first. Choose <b>Delete</b> beside a reading during its 10-second review window to stop delivery to Chat and Automation. Camera, Screen, and Window automatically remove a delivered reading and its source images when all subscribed instances have collected it and any connected Chat has finished with it. A stopped subscriber can still collect the images before expiry. Saved conversations keep their copies.</p>
+			<section aria-labelledby="microphone-heading">
+				<h2 id="microphone-heading"><img src="icons/device-audio-input-microphone.svg" alt="" /> Microphone</h2>
+				<p>Record when sound crosses the threshold. After a pause, the speech-to-text provider selected in
+					<a href="configuration_voice_models.html#speech-to-text">Voice Models</a> transcribes the recording.
+					An API provider receives each recording. Local Whisper processes it in your browser. Each nonempty transcript becomes a reading.
+					The default prompt asks the agent to check whether the speaker is addressing it and whether the words matter to its mission. For example, a reminder agent can answer “When is my appointment?” during a conversation with its user and ignore the same question in a TV advert.</p>
+				<form class="sensor-controls" id="sensor-controls">
+					<div><label for="sensor-threshold">Sound threshold (dBFS)</label>
+						<input type="number" id="sensor-threshold" min="-60" max="-6" value="-36" required /></div>
+					<div><label for="sensor-pause">Pause length (ms)</label>
+						<input type="number" id="sensor-pause" min="200" max="5000" value="750" required /></div>
+					<button type="submit" id="sensor-toggle" disabled>Turn on microphone</button>
+				</form>
+				<p role="status" class="sensor-state"><span>Microphone · <strong id="sensor-activity">Off</strong></span>
+					<span id="sensor-pending"></span></p>
+				<p id="sensor-error" class="sensor-error" role="alert" data-vfs-open-status></p>
+				<div class="with-info">
+					<h3>Microphone delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the microphone delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="sensor-delivery" role="status">Loading microphone readings…</p>
+				<div id="sensor-next" hidden>
+					<h4>Transcripts</h4>
+					<p>Newest first. You have 10 seconds to delete a new transcript before Chat or Automation can collect it. Deleting a retained transcript stops further deliveries. Conversations that already received it keep their copies.</p>
+					<ul class="sensor-stack" id="sensor-transcripts" aria-label="Microphone transcripts"></ul>
+
+					<button id="sensor-dismiss" type="button">Dismiss oldest available transcript from Chat</button>
+				</div>
+			</section>
+			<details><summary>How do I test the microphone sensor?</summary>
+				<p>Configure speech to text in Voice Models. Turn on the microphone here and allow access. Say “Add milk to the shopping list,” then pause. The transcript appears in the stack for review. After 10 seconds, a connected receiver can collect it. Speak again to add a second reading.</p>
+				<p>If quiet speech is missed, lower the threshold from −36 to −45 dBFS. If room noise starts recordings, raise it toward −25 dBFS. Increase the pause length to keep a sentence together. Turn the microphone off to change these settings.</p>
+				<p>Turning the sensor off or leaving this page releases the microphone and cancels unfinished recordings. Completed transcripts stay in the stack until you delete them or their retention period expires.</p>
+			</details>
+			<section aria-labelledby="camera-heading">
+				<h2 id="camera-heading"><img src="icons/device-camera-web.svg" alt="" /> Camera</h2>
+				<p>Watch for movement with your built-in or USB webcam. When enough of the image changes between frames,
+					the sensor saves both sampled frames and the changed percentage. The model receives the earlier image first and the trigger image second. The default prompt asks it to identify the visible change and decide whether its mission calls for a response, a note, or no action.</p>
+				<button class="info-button" type="button" interestfor="sensor-image-guide"><span aria-hidden="true">ⓘ</span> What can Chat see?</button>
+				<div class="info-panel" id="sensor-image-guide" popover="hint" role="region" aria-labelledby="sensor-image-title">
+					<strong id="sensor-image-title">Which images does the model receive?</strong>
+					<p>Camera, Screen, and Window each supply two images in capture order. A vision model compares the previous sample with the one that crossed the threshold. A text-only browser model receives the percentage of the image that changed.</p>
+				</div>
+				<form class="sensor-controls" id="camera-controls">
+					<div><label for="camera-threshold">Image change threshold (%)</label>
+						<input type="number" id="camera-threshold" min="1" max="100" step="1" value="10" required /></div>
+					<div><label for="camera-interval">Check every (ms)</label>
+						<input type="number" id="camera-interval" min="125" max="86400000" value="250" required /></div>
+					<button type="submit" id="camera-toggle" disabled>Turn on camera</button>
+				</form>
+				<p class="sensor-state"><span>Camera · <strong id="camera-activity" role="status">Off</strong></span>
+					<span id="camera-level"></span></p>
+				<p id="camera-error" class="sensor-error" role="alert"></p>
+				<div class="with-info">
+					<h3>Camera delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the camera delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="camera-delivery" role="status">Loading camera readings…</p>
+				<div id="camera-next" hidden>
+					<h4>Camera motion events</h4>
+					<ul class="sensor-stack" id="camera-readings" aria-label="Camera motion events, newest first"></ul>
+					<button id="camera-dismiss" type="button">Dismiss oldest available reading from Chat</button>
+				</div>
+			</section>
+			<details><summary>How do I test webcam motion detection?</summary>
+				<p>Turn on the camera and allow access. Hold the scene still, then move your hand across it.
+					With the default threshold, the camera queues a reading when at least 10% of the sampled image changes.
+					The camera rearms when the change falls below your threshold.</p>
+				<p>To see the agent respond, keep this tab open. In <a href="build_automation.html" target="_blank" rel="noopener">Automation in another tab</a>, start the instance and look for Camera in its <b>Awake</b> status. The first frame supplies the baseline. A threshold crossing appears under <b>Camera motion events</b>. After the 10-second review window, each awake subscriber can collect it. The pair leaves the stack after the last receiver is finished. Choose <b>Open latest sensor log</b> in Automation to see the prompt, both images, and the reply.</p>
+				<p><b>Check every (ms)</b> sets the wait between comparisons. The default 250 ms allows about four checks per second. A longer interval does less work and can miss brief movements.</p>
+				<p>Use the live percentage to tune sensitivity. Turn the camera off, lower the threshold to catch smaller
+					movements, or raise it if lighting changes trigger readings. Turning the camera off or leaving the page
+					releases the webcam. Unused snapshots are kept until expiry.</p>
+			</details>
+			<section aria-labelledby="screen-heading">
+				<h2 id="screen-heading"><img src="icons/device-video-display.svg" alt="" /> Screen</h2>
+				<p>Choose an entire monitor to watch. When enough of its image changes, compare the before-and-after captures to see which part of the display changed. The default prompt asks the agent to focus on its mission and ignore unrelated notifications.</p>
+				<form class="sensor-controls" id="screen-controls">
+					<div><label for="screen-threshold">Image change threshold (%)</label>
+						<input type="number" id="screen-threshold" min="1" max="100" step="1" value="10" required /></div>
+					<div><label for="screen-interval">Check every (ms)</label>
+						<input type="number" id="screen-interval" min="125" max="86400000" value="250" required /></div>
+					<button type="submit" id="screen-toggle" disabled>Turn on screen</button>
+				</form>
+				<p class="sensor-state"><span>Screen · <strong id="screen-activity" role="status">Off</strong></span>
+					<span id="screen-level"></span></p>
+				<p id="screen-error" class="sensor-error" role="alert"></p>
+				<div class="with-info">
+					<h3>Screen delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the screen delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="screen-delivery" role="status">Loading screen readings…</p>
+				<div id="screen-next" hidden>
+					<h4>Screen changes</h4>
+					<ul class="sensor-stack" id="screen-readings" aria-label="Screen changes, newest first"></ul>
+					<button id="screen-dismiss" type="button">Dismiss oldest available reading from Chat</button>
+				</div>
+			</section>
+			<section aria-labelledby="window-heading">
+				<h2 id="window-heading"><img src="icons/action-window-new.svg" alt="" /> Window</h2>
+				<p>Choose one application window to watch. The sensor captures the window before and after a change. The default prompt asks the agent to distinguish meaningful updates, such as a build failure, from scrolling or a blinking caret.</p>
+				<form class="sensor-controls" id="window-controls">
+					<div><label for="window-threshold">Image change threshold (%)</label>
+						<input type="number" id="window-threshold" min="1" max="100" step="1" value="10" required /></div>
+					<div><label for="window-interval">Check every (ms)</label>
+						<input type="number" id="window-interval" min="125" max="86400000" value="250" required /></div>
+					<button type="submit" id="window-toggle" disabled>Turn on window</button>
+				</form>
+				<p class="sensor-state"><span>Window · <strong id="window-activity" role="status">Off</strong></span>
+					<span id="window-level"></span></p>
+				<p id="window-error" class="sensor-error" role="alert"></p>
+				<div class="with-info">
+					<h3>Window delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the window delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="window-delivery" role="status">Loading window readings…</p>
+				<div id="window-next" hidden>
+					<h4>Window changes</h4>
+					<ul class="sensor-stack" id="window-readings" aria-label="Window changes, newest first"></ul>
+					<button id="window-dismiss" type="button">Dismiss oldest available reading from Chat</button>
+				</div>
+			</section>
+			<details><summary>How do I test screen or window change detection?</summary>
+				<p>Choose <b>Turn on screen</b> and select an entire monitor, or choose <b>Turn on window</b> and select one application window.
+					After <b>Watching</b> appears, advance a slide in the shared content. A change at or above the threshold queues the before-and-after pair.
+					Pause, then advance another slide to trigger a second reading.</p>
+				<p>Screen and Window each start at 5% with a 250 ms interval. For a dashboard, set <b>Check every (ms)</b> to 5000 to check about every five seconds. Turn the sensor off to adjust its settings.
+					End capture with the sensor button or the browser’s stop-sharing control. Snapshots waiting for delivery expire after the configured retention period.</p>
+				<p>Use HTTPS or localhost in a desktop browser with a sharing picker that identifies the selected source.
+					If access is denied, check the browser’s screen-recording permission in your operating system and try again.</p>
+			</details>
+			<section aria-labelledby="web-text-heading">
+				<h2 id="web-text-heading"><img src="icons/category-applications-internet.svg" alt="" /> Web page text</h2>
+				<p>Watch a page’s title and readable text. The default prompt compares the before and after excerpts at the watched URL. An agent tracking support deadlines can act on a revised date and ignore an unrelated advert.</p>
+				<form class="sensor-controls web-watch-controls" id="web-text-controls">
+					<div class="web-watch-urls"><label for="web-text-urls">Page URLs (one per line)</label>
+						<textarea id="web-text-urls" rows="2" placeholder="https://example.org/releases" spellcheck="false" required></textarea></div>
+					<div><label for="web-text-interval">Check every (seconds)</label>
+						<input type="number" id="web-text-interval" min="5" max="86400" value="60" required /></div>
+					<button type="submit" id="web-text-toggle" disabled>Turn on page text</button>
+				</form>
+				<p class="sensor-state">Web page text · <strong id="web-text-activity" role="status">Off</strong></p>
+				<p id="web-text-error" class="sensor-error" role="alert"></p>
+				<ul id="web-text-pages" class="web-watch-pages" aria-label="Page check results"></ul>
+				<div class="with-info">
+					<h3>Web page text delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the web page text delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="web-text-delivery" role="status">Loading readings…</p>
+				<div id="web-text-next" hidden>
+					<h4>Page text changes</h4>
+					<ul class="sensor-stack" id="web-text-readings" aria-label="Page text changes, newest first"></ul>
+					<button id="web-text-dismiss" type="button">Dismiss oldest available reading from Chat</button>
+				</div>
+			</section>
+			<section aria-labelledby="web-source-heading">
+				<h2 id="web-source-heading"><img src="icons/category-applications-internet.svg" alt="" /> Web page source</h2>
+				<p>Watch the fetched source of an HTML page or a text response. The default prompt compares changes to links, markup, or data fields, including a download URL that changes while its label stays the same.</p>
+				<form class="sensor-controls web-watch-controls" id="web-source-controls">
+					<div class="web-watch-urls"><label for="web-source-urls">Page URLs (one per line)</label>
+						<textarea id="web-source-urls" rows="2" placeholder="https://example.org/releases" spellcheck="false" required></textarea></div>
+					<div><label for="web-source-interval">Check every (seconds)</label>
+						<input type="number" id="web-source-interval" min="5" max="86400" value="60" required /></div>
+					<button type="submit" id="web-source-toggle" disabled>Turn on page source</button>
+				</form>
+				<p class="sensor-state">Web page source · <strong id="web-source-activity" role="status">Off</strong></p>
+				<p id="web-source-error" class="sensor-error" role="alert"></p>
+				<ul id="web-source-pages" class="web-watch-pages" aria-label="Page check results"></ul>
+				<div class="with-info">
+					<h3>Web page source delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the web page source delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="web-source-delivery" role="status">Loading readings…</p>
+				<div id="web-source-next" hidden>
+					<h4>Page source changes</h4>
+					<ul class="sensor-stack" id="web-source-readings" aria-label="Page source changes, newest first"></ul>
+					<button id="web-source-dismiss" type="button">Dismiss oldest available reading from Chat</button>
+				</div>
+			</section>
+			<details><summary>How do I monitor a web page for changes?</summary>
+				<p>Enter the URL of a release page in <b>Web page text</b> and turn it on. The first successful fetch sets a baseline.
+					If “Version 2 available” becomes “Version 3 available,” the next successful check queues the URL, detection time, and before-and-after excerpts.</p>
+				<p>Use <b>Web page source</b> to detect edits such as a changed download link with the same label.
+					Both sensors read the server response. Content created by JavaScript after the page loads requires a URL that serves the underlying data.</p>
+				<p>Watches support text responses up to 512 KiB. Other sites must allow cross-origin reads (CORS).
+					A failed check keeps the last successful baseline and retries at the selected interval. Keep the Sensors tab open.</p>
+			</details>
+			<section aria-labelledby="dom-heading">
+				<h2 id="dom-heading">Live page element</h2>
+				<p>Watch the text or an attribute of one element in an embedded app. A MutationObserver reports changes as the app makes them. The default prompt distinguishes a count changing from “1 open” to “0 open” from a counter disappearing during a redraw.</p>
+				<form class="sensor-controls" id="dom-controls">
+					<div class="dom-page-address"><label for="dom-address">Same-origin page URL</label>
+						<input id="dom-address" value="browser-lab.html" required /></div>
+					<div><label for="dom-selector">CSS selector</label>
+						<input id="dom-selector" value="#lab-status" required /></div>
+					<div><label for="dom-attribute">Attribute (optional)</label>
+						<input id="dom-attribute" placeholder="Leave empty for text" /></div>
+					<button type="submit" id="dom-toggle" disabled>Turn on live page element</button>
+				</form>
+				<p class="sensor-state">Live page element · <strong id="dom-activity" role="status">Off</strong></p>
+				<p id="dom-error" class="sensor-error" role="alert"></p>
+				<div id="dom-page"></div>
+				<div class="with-info">
+					<h3>Element delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the element delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="dom-delivery" role="status">Loading readings…</p>
+				<div id="dom-next" hidden>
+					<h4>Element changes</h4>
+					<ul class="sensor-stack" id="dom-readings" aria-label="Element changes, newest first"></ul>
+					<button id="dom-dismiss" type="button">Dismiss oldest available reading from Chat</button>
+				</div>
+			</section>
+			<details><summary>How do I watch a live checklist?</summary>
+				<p>Use the default page and selector, turn on the sensor, then choose <b>Mark complete</b> inside the embedded checklist.
+					The next reading shows how its open-item count changed. For an app that reports status in an attribute, enter its name, such as <code>aria-busy</code>.</p>
+				<p>Serve both pages from the same origin (the same protocol, host, and port). The source must allow embedding.
+					The first matching element provides the baseline. Its appearance, disappearance, or changed value triggers a reading.</p>
+			</details>
+			<section aria-labelledby="broadcast-heading">
+				<h2 id="broadcast-heading">Channel messages</h2>
+				<p>Listen for events published by a Builder tab or worker on a named broadcast channel. Each matching message can start a chat turn. The default prompt tells the agent to follow the instruction in that message.</p>
+				<form class="sensor-controls" id="broadcast-controls">
+					<div><label for="broadcast-name">Channel name</label>
+						<input id="broadcast-name" value="webstation.runs.v1" required /></div>
+					<div><label for="broadcast-type">Message type (optional)</label>
+						<input id="broadcast-type" value="changed" /></div>
+					<button type="submit" id="broadcast-toggle" disabled>Turn on channel messages</button>
+				</form>
+				<p class="sensor-state">Channel messages · <strong id="broadcast-activity" role="status">Off</strong></p>
+				<p id="broadcast-error" class="sensor-error" role="alert"></p>
+				<div class="with-info">
+					<h3>Channel delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the channel delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="broadcast-delivery" role="status">Loading readings…</p>
+				<div id="broadcast-next" hidden>
+					<h4>Channel messages</h4>
+					<ul class="sensor-stack" id="broadcast-readings" aria-label="Channel messages, newest first"></ul>
+					<button id="broadcast-dismiss" type="button">Dismiss oldest available reading from Chat</button>
+				</div>
+			</section>
+			<details><summary>How do I receive an event from another tab?</summary>
+				<p>Turn on channel messages with the defaults, then start a run in <a href="build_codingagent.html" target="_blank" rel="noopener">Coding Agent</a> in another tab.
+					Builder publishes a <code>changed</code> notification on <code>webstation.runs.v1</code>. The channel and a message preview appear in the queue.</p>
+				<p>For your own app, enter its channel name. A type filter matches the message’s <code>type</code> property exactly.
+					Clear the filter to receive all new messages on that channel. Sender and receiver must share an origin and storage partition.</p>
+			</details>
+			<section aria-labelledby="terminal-heading">
+				<h2 id="terminal-heading"><img src="icons/application-utilities-terminal.svg" alt="" /> Terminal</h2>
+				<p>Turn on the terminal, type an instruction such as “Translate ‘Build finished’ into German” and press Enter. The default prompt tells the agent to follow the instruction you entered.</p>
+				<button class="info-button" type="button" interestfor="terminal-example-guide"><span aria-hidden="true">ⓘ</span> Try a translation in Chat</button>
+				<div class="info-panel" id="terminal-example-guide" popover="hint" role="region" aria-labelledby="terminal-example-title">
+					<strong id="terminal-example-title">Translate each submitted line</strong>
+					<ol>
+						<li>Open <b>Sensor prompt</b> below, enter “Translate the submitted line into German” and choose <b>Save prompt</b>.</li>
+						<li>In a second tab, choose <b>Terminal</b> under <b>Sensor input</b> in Chat.</li>
+						<li>Here, turn on Terminal and send “Build finished”. In Chat, the saved translation prompt starts the turn, <code>sensor_terminal</code> supplies the original line, and the model replies with its translation.</li>
+					</ol>
+				</div>
+				<form id="terminal-controls">
+					<button type="submit" id="terminal-toggle" disabled>Turn on terminal</button>
+				</form>
+				<p class="sensor-state">Terminal · <strong id="terminal-activity" role="status">Off</strong></p>
+				<p id="terminal-error" class="sensor-error" role="alert"></p>
+				<form class="sensor-controls terminal-prompt" id="terminal-prompt">
+					<div><label for="terminal-input">Terminal input</label>
+						<input type="text" id="terminal-input" autocomplete="off" disabled /></div>
+					<button type="submit" id="terminal-send" disabled>Send line</button>
+				</form>
+				<div class="with-info">
+					<h3>Terminal delivery queue</h3>
+					<button class="info-button" type="button" interestfor="sensor-queue-guide" aria-label="About the terminal delivery queue"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<p id="terminal-delivery" role="status">Loading readings…</p>
+				<div id="terminal-next" hidden>
+					<h4>Terminal input history</h4>
+					<ul class="sensor-stack" id="terminal-readings" aria-label="Terminal input history, newest first"></ul>
+					<button id="terminal-dismiss" type="button">Dismiss oldest available reading from Chat</button>
+				</div>
+			</section>
+		</main></div>
+	</body>
+</html>
