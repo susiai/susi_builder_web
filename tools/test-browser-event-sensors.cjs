@@ -19,7 +19,7 @@ test("DOM and channel sensors deliver live changes, respect scope and disconnect
 	const page = await context.newPage();
 	const errors = [];
 	page.on("pageerror", error => errors.push(error.message));
-	await page.goto(site + "configuration_sensors.html");
+	await page.goto(site + "robot_configuration_sensors.html");
 	const field = (name, id) => page.locator("#" + name + "-" + id);
 	const toggle = name => field(name, "toggle").click();
 	const wait = (name, id, text) => field(name, id).filter({ hasText: text }).waitFor();
@@ -96,7 +96,7 @@ test("DOM and channel sensors deliver live changes, respect scope and disconnect
 	await field("broadcast", "name").fill("webstation.runs.v1");
 	await toggle("broadcast");
 	await wait("broadcast", "activity", "Listening");
-	await sender.goto(site + "configuration_sensors.html");
+	await sender.goto(site + "robot_configuration_sensors.html");
 	await sender.addScriptTag({ url: site + "js/workstation-state.js" });
 	const runId = await sender.evaluate(async () => {
 		const store = new WorkspaceRunStore(await vfsReady);
@@ -115,7 +115,7 @@ test("Terminal queues submitted lines, preserves failed input, and stops on relo
 		args: ["--disable-gpu", "--single-process", "--no-zygote"] });
 	t.after(() => browser.close());
 	const page = await browser.newPage();
-	const url = require("node:url").pathToFileURL(path.join(__dirname, "../docs/configuration_sensors.html"));
+	const url = require("node:url").pathToFileURL(path.join(__dirname, "../docs/robot_configuration_sensors.html"));
 	await page.goto(url.href);
 	const input = page.getByLabel("Terminal input", { exact: true });
 	const send = page.getByRole("button", { name: "Send line" });

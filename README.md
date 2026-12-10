@@ -39,7 +39,7 @@ Speech-to-text and speech output are off until you configure them in **Configura
 - **Linux Terminal** opens Debian Bash in `~/susi`. The complete workspace is mounted there and SUSI’s `/bin` is
   also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
   over HTTPS. Browsers with JSPI use the native kernel. Browsers without JSPI can use the Asyncify kernel
-  with WebAssembly multi-memory. Opening `build_unkernel-linux-bash.html` from disk uses the same downloads from `susi.ai`.
+  with WebAssembly multi-memory. Opening `app_build_unkernel-linux-bash.html` from disk uses the same downloads from `susi.ai`.
   Debian boots on the first shell or Builder Chat `run_bash` request. Each boot checks for an update and can use the cached release offline.
   Type `exit` and choose **Open Bash** to open a fresh shell on the running system. Hosted Builder tabs can share it
   through a SharedWorker. Browsers that block this worker, including for local files, keep Linux in the requesting page.
@@ -51,7 +51,7 @@ Builder Chat’s `run_python` tool loads Pyodide from jsDelivr on demand, includ
 workspace files under `/workspace` and use standard Python file operations. Changes are saved back when execution
 finishes. An interrupted run discards pending writes.
 
-In [Linux Terminal](docs/build_unkernel-linux-bash.html), list the five examples with `ls ~/susi/bin/python_example_*.py`.
+In [Linux Terminal](docs/app_build_unkernel-linux-bash.html), list the five examples with `ls ~/susi/bin/python_example_*.py`.
 To try one with Builder Chat, copy `python_example_csv.py` into your project and ask Chat to run it.
 Each example creates sample input and writes results under `python-examples/` in the current directory. Edit the
 sample input and rerun the script to see different results.

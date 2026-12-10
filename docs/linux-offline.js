@@ -1,9 +1,9 @@
 "use strict";
 
-// Only build_unkernel-linux-bash.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
-const shellCache = "susi-linux-page-v20";
+// Only app_build_unkernel-linux-bash.html is in this worker's scope. Runtime images have a separate, release-pinned cache.
+const shellCache = "susi-linux-page-v21";
 const shell = new Set([
-    "build_unkernel-linux-bash.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
+    "app_build_unkernel-linux-bash.html", "css/webstation.css", "css/select.css", "css/context-help.css", "css/console.css", "css/prompt-chat.css",
     "fonts/geist-latin.woff2", "fonts/barlow-condensed-800.woff2", "fonts/barlow-condensed-800-italic.woff2",
     "js/vendor/xterm-6.0.0.css", "js/vendor/xterm-6.0.0.js", "js/vendor/xterm-addon-fit-0.11.0.js",
     "js/quest-journal.js", "js/quests.js", "css/quest-guide.css", "assets/quest-firefly.webp", "js/script-loader.js",
@@ -39,6 +39,7 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
     await caches.delete("susi-linux-page-v17");
     await caches.delete("susi-linux-page-v18");
     await caches.delete("susi-linux-page-v19");
+    await caches.delete("susi-linux-page-v20");
     await self.clients.claim();
 })()));
 self.addEventListener("fetch", event => {

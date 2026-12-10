@@ -42,7 +42,7 @@ test("screen and window capture deliver the previous and triggering frames from 
 			return stream;
 		};
 	});
-	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/configuration_sensors.html")).href);
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/robot_configuration_sensors.html")).href);
 	const field = (name, id) => page.locator("#" + name + "-" + id);
 	const toggle = name => field(name, "toggle").click();
 	const wait = (name, id, text) => field(name, id).filter({ hasText: text }).waitFor();

@@ -14,12 +14,12 @@
 	const skillSwitch = `input[data-library-file="${skill}"]`;
 	const starterPicker = "#template-starter-picker:not([hidden]), #template-purpose:not([hidden])";
 	const pages = { template: "Create App", configuration_chat_models: "Chat Models", chat: "Chat", view: "View", apps: "Apps", configuration_browser: "Browser Connector",
-		"browser-lab": "the practice tab", library_editor: "Library Editor", build_codingagent: "Coding Agent", build_codestudio: "Code Studio", "build_unkernel-linux-bash": "Linux Terminal", configuration_unkernel: "Unkernel Relay", configuration_workspace: "Workspace" };
+		"browser-lab": "the practice tab", library_editor: "Library Editor", app_build_codingagent: "Coding Agent", app_build_codestudio: "Code Studio", "app_build_unkernel-linux-bash": "Linux Terminal", configuration_unkernel: "Unkernel Relay", configuration_workspace: "Workspace" };
 
 	function step(page, event, target, text, extra = {}) { return { page, event, target, text, ...extra }; }
 	const chooseApp = step("apps", "project", "#project-list", "Choose an existing app below, or create a fresh practice app for this run.");
 	const viewApp = step("view", "view", "#preview-frame", "Open View for your saved app and wait for its first page to appear.");
-	const linuxPage = "build_unkernel-linux-bash";
+	const linuxPage = "app_build_unkernel-linux-bash";
 	const zlibDir = run => "~/zlib-" + run.attempt.split("-")[0];
 	const quests = {
 		maker: { title: "Hello, Maker Night", medal: "Beacon Keeper", steps: [
@@ -38,14 +38,14 @@
 			step("chat", "decision", "#chat-input", "Tell Chat why visitors need written directions when they are offline, then wait for its reply.", { prompt: () => "For Maker Night we chose written directions because visitors may arrive offline. What should our venue page include?" }),
 			step("chat", "notebook-saved", "#chat-create-notebook", "In the same conversation, choose Create Notebook Entry. Wait in Interaction Notebook while the entry is written and named."),
 			step("library_editor", "studio-saved", "#studio-editor", "Choose Edit in Library Editor. Add “Use the north entrance.” below the title and save the file. Leave its Library checkbox checked."),
-			step("build_codingagent", "empty-agent", "#chat-project-new", "Select a project with an empty conversation, or choose New project to create a practice project for the lookup.", { profile: "chat" }),
-			step("build_codingagent", "notebook-search", "#chat-input", "Ask Coding Agent to search your Notebook for the decision. Expand the result to check the directions and the entrance.", { profile: "chat", prompt: run => "Search my Interaction Notebook for “" + run.file.split("/").pop().replace(/\.md$/i, "") + "”. Why did we choose written directions for Maker Night, and which entrance should visitors use?" }),
+			step("app_build_codingagent", "empty-agent", "#chat-project-new", "Select a project with an empty conversation, or choose New project to create a practice project for the lookup.", { profile: "chat" }),
+			step("app_build_codingagent", "notebook-search", "#chat-input", "Ask Coding Agent to search your Notebook for the decision. Expand the result to check the directions and the entrance.", { profile: "chat", prompt: run => "Search my Interaction Notebook for “" + run.file.split("/").pop().replace(/\.md$/i, "") + "”. Why did we choose written directions for Maker Night, and which entrance should visitors use?" }),
 			step("library_editor", "open-source", "#studio-editor", "Open your entry from the Notebook search result. Compare the returned passage with your saved decision and entrance.")
 		]},
 		say: { title: "Say It, Build It", medal: "Wordsmith", steps: [
 			chooseApp,
 			step("configuration_chat_models", "browser-model", "#chat-provider-options", "Choose Browser model and Add to worker. The first chat may need time to download the model."),
-			step("build_codingagent", "headline", "#chat-input", run => 'In Coding Agent, choose builder and use the workspace default browser model. Ask it to set the main heading in index.html to “' + run.headline + '”. Send the request and wait for the edit.', { profile: "builder", prompt: run => 'Set the main heading (h1) in index.html to “' + run.headline + '”. Add the heading if needed.' }),
+			step("app_build_codingagent", "headline", "#chat-input", run => 'In Coding Agent, choose builder and use the workspace default browser model. Ask it to set the main heading in index.html to “' + run.headline + '”. Send the request and wait for the edit.', { profile: "builder", prompt: run => 'Set the main heading (h1) in index.html to “' + run.headline + '”. Add the heading if needed.' }),
 			step("view", "headline-view", "#preview-frame", "Open View to reveal the new headline. If View was already open, reload it.")
 		]},
 		power: { title: "Power Up with Ollama", medal: "Local Legend", steps: [
@@ -57,7 +57,7 @@
 		operator: { title: "Give the Agent the Controls", medal: "Mission Control", steps: [
 			step("configuration_browser", "practice", "#browser-practice-start", "Choose Open practice tab. Keep Browser Connector open for approvals."),
 			step("browser-lab", "shared", "#lab-permission", "In the practice tab, choose Read and request actions, then Share with SUSI Builder."),
-			step("build_codingagent", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
+			step("app_build_codingagent", "requested", "#chat-input", "In the connected Coding Agent, choose a project and ask builder to mark the mobile navigation check as complete.", { profile: "builder", prompt: () => "In the shared practice tab, mark the mobile navigation check as complete." }),
 			step("configuration_browser", "approved", "#browser-pending", "Return to the original Browser Connector tab. Review the Mark complete request and choose Approve once. The practice tab will mark the item complete. If the request expires or you deny it, ask Coding Agent to try again.")
 		]},
 		control: { title: "Total Control", medal: "Source Builder", steps: [
@@ -90,12 +90,12 @@
 		crew: { title: "Teach the Crew", medal: "Guild Mentor", steps: [
 			step("library_editor", "skill-preview", "#studio-explorer", "Open accessibility-review.md under Skills. If it is missing, choose Add default skills in Skill Creator."),
 			step("library_editor", "skill-enabled", skillSwitch, "Open Explorer if needed, then check the box beside accessibility-review.md so planner can find this skill."),
-			step("build_codingagent", "reviewed", "#chat-input", "Select a project and the planner profile. Ask planner to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "planner", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
+			step("app_build_codingagent", "reviewed", "#chat-input", "Select a project and the planner profile. Ask planner to use the accessibility-review skill to check your project’s index.html for keyboard accessibility.", { profile: "planner", prompt: () => "Search the Skill Library for accessibility-review. Read this project’s index.html and use the skill to review its keyboard accessibility." })
 		]},
 		undo: { title: "The Undo Button", medal: "Time Tinkerer", steps: [
-			chooseApp, step("build_codestudio", "selected", "#studio-editor", "Select a passage of text in the saved index.html, then open File chat. Look for Selection included."),
-			step("build_codestudio", "edited", "#studio-chat-prompt", "In File chat, check that Selection included is visible. Ask it to shorten the passage, then review the saved edit.", { prompt: () => "Shorten this passage while keeping its meaning." }),
-			step("build_codestudio", "undone", "#studio-chat-undo", "If File chat shows a reply, choose Continue to editor. Then choose Undo AI edit to restore the passage.")
+			chooseApp, step("app_build_codestudio", "selected", "#studio-editor", "Select a passage of text in the saved index.html, then open File chat. Look for Selection included."),
+			step("app_build_codestudio", "edited", "#studio-chat-prompt", "In File chat, check that Selection included is visible. Ask it to shorten the passage, then review the saved edit.", { prompt: () => "Shorten this passage while keeping its meaning." }),
+			step("app_build_codestudio", "undone", "#studio-chat-undo", "If File chat shows a reply, choose Continue to editor. Then choose Undo AI edit to restore the passage.")
 		]},
 		data: { title: "Data Detective", medal: "Signal Sleuth", steps: [
 			step("template", "created", starterPicker, "Open a saved dashboard below, or create a Dashboard with the sample weekly chart and Community visitor table.", { purpose: "dashboard", reuse: true }), viewApp,
@@ -104,9 +104,9 @@
 			step("view", "table-answer", "#preview-frame", "How many visitors came from Community? Read the Visitors column.", { answers: ["1,610","2,410","4,820"], correct: "2,410" })
 		]},
 		worlds: { title: "A File in Two Worlds", medal: "Shell Traveler", steps: [
-			step("build_unkernel-linux-bash", "shell-file", "#console-output", "At the Bash prompt, run this command to create your practice file. Then choose Check shared file.", { command: run => "echo 'Hello from Debian' > ~/susi" + run.file }),
-			step("build_codestudio", "studio-saved", "#studio-editor", "Replace Hello from Debian with Hello from Studio on its own line. Save the file, then return to your Linux Terminal tab."),
-			step("build_unkernel-linux-bash", "shell-read", "#console-output", "Read the same file back in Bash. The extra echo finishes the line even if you saved it without a newline.", { command: run => "cat ~/susi" + run.file + "; echo" })
+			step("app_build_unkernel-linux-bash", "shell-file", "#console-output", "At the Bash prompt, run this command to create your practice file. Then choose Check shared file.", { command: run => "echo 'Hello from Debian' > ~/susi" + run.file }),
+			step("app_build_codestudio", "studio-saved", "#studio-editor", "Replace Hello from Debian with Hello from Studio on its own line. Save the file, then return to your Linux Terminal tab."),
+			step("app_build_unkernel-linux-bash", "shell-read", "#console-output", "Read the same file back in Bash. The extra echo finishes the line even if you saved it without a newline.", { command: run => "cat ~/susi" + run.file + "; echo" })
 		]},
 		card: { title: "Move One Card", medal: "Board Keeper", steps: [
 			step("template", "created", starterPicker, "Open a saved board below, or create a Kanban board with Backlog and Done columns.", { purpose: "kanban", reuse: true }),
@@ -143,7 +143,7 @@
 	const currentStep = state => quests[state.active]?.steps[runOf(state)?.step];
 	const textFor = (item, run) => typeof item.text === "function" ? item.text(run) : item.text;
 	const boardUrl = "quests.html";
-	const keepPageOpen = ["configuration_browser", "browser-lab", "build_codestudio"].includes(page);
+	const keepPageOpen = ["configuration_browser", "browser-lab", "app_build_codestudio"].includes(page);
 	const practicePage = `<!doctype html>
 <html lang="en">
 <head>
@@ -177,10 +177,10 @@
 		const target = item.page;
 		const query = new URLSearchParams();
 		if (target === "view" && run.project) query.set("path", run.project);
-		if (target === "build_codingagent" && run.project) query.set("project", run.project);
-		if (target === "build_codingagent" && run.hub) query.set("browserSession", run.hub);
+		if (target === "app_build_codingagent" && run.project) query.set("project", run.project);
+		if (target === "app_build_codingagent" && run.hub) query.set("browserSession", run.hub);
 		if (item.profile) query.set("profile", item.profile);
-		if (target === "build_codestudio") query.set("file", run.file || run.project + "index.html");
+		if (target === "app_build_codestudio") query.set("file", run.file || run.project + "index.html");
 		if (target === "library_editor") query.set("file", item.file || run.file || skill);
 		if (target === "chat" && run.chat) query.set("conversation", run.chat);
 		return target + ".html" + (query.size ? "?" + query : "");
@@ -195,9 +195,9 @@
 		if (page === "library_editor" && (item.file || run.file)) return $("#studio-path")?.textContent === (item.file || run.file).slice("/Library".length);
 		if (item.event === "approved") return $("#browser-chat")?.href && new URL($("#browser-chat").href).searchParams.get("browserSession") === run.hub;
 		if (page === "view") return params.get("path") === run.project;
-		if (page === "build_codingagent" && run.hub) return params.get("browserSession") === run.hub;
-		if (page === "build_codingagent" && run.project) return $("#chat-project-path")?.textContent === run.project;
-		if (page === "build_codestudio") return $("#studio-path")?.textContent === (run.file || run.project + "index.html");
+		if (page === "app_build_codingagent" && run.hub) return params.get("browserSession") === run.hub;
+		if (page === "app_build_codingagent" && run.project) return $("#chat-project-path")?.textContent === run.project;
+		if (page === "app_build_codestudio") return $("#studio-path")?.textContent === (run.file || run.project + "index.html");
 		return true;
 	}
 
@@ -709,7 +709,7 @@
 		if (!guide || board || guide.hidden) return;
 		const target = page === "index" ? $(".hero-actions") : marker;
 		const rect = target?.getBoundingClientRect();
-		if (page === "chat" || page === "build_codingagent") {
+		if (page === "chat" || page === "app_build_codingagent") {
 			const transcript = $(".chat-transcript")?.getBoundingClientRect();
 			if (transcript) {
 				guide.style.setProperty("--guide-left", (transcript.left + 8) + "px");
@@ -812,10 +812,10 @@
 						const label = state.active === "manual" && item.event === "open-source"
 							? "Open the View chapter ↗" : "Open " + pages[item.page] + " ↗";
 						const open = link(label, locationFor(item, run));
-						if (state.active === "worlds" && page === "build_codestudio" && item.page === "build_unkernel-linux-bash") {
+						if (state.active === "worlds" && page === "app_build_codestudio" && item.page === "app_build_unkernel-linux-bash") {
 							actions.append(element("p", "Switch back to your terminal tab, or open it here if you closed it."));
 						}
-						if ((state.active === "operator" && item.page === "build_codingagent") || (page === "build_unkernel-linux-bash" && item.page === "build_codestudio")) { open.target = "_blank"; open.rel = "noopener"; }
+						if ((state.active === "operator" && item.page === "app_build_codingagent") || (page === "app_build_unkernel-linux-bash" && item.page === "app_build_codestudio")) { open.target = "_blank"; open.rel = "noopener"; }
 						actions.append(open);
 					}
 				} else if (item.event === "shell-file") {

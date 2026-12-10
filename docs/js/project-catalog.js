@@ -70,6 +70,23 @@ globalThis.ProjectCatalog = (() => {
 			return this.#vfs.addFolderTree(name, files, { parent: VFS_APPS_DIRECTORY, reuseMatching, exclusive });
 		}
 
+		async importZip(file) {
+			const { name, entries } = await this.#vfs.archive.readFolder(file);
+			if (!entries.some(entry => entry.path === "index.html")) {
+				// Preserve relative paths when a site's entry point sits beside other archived folders.
+				const candidates = entries.filter(entry => entry.path.endsWith("/index.html"))
+					.sort((a, b) => a.path.split("/").length - b.path.split("/").length || a.path.localeCompare(b.path));
+				if (!candidates.length) throw new Error("This ZIP needs an index.html file to import as an app.");
+				if (entries.some(entry => entry.path === "index.html/")) {
+					for (const entry of entries) entry.path = "site/" + entry.path;
+				}
+				const target = candidates[0].path.split("/").map(encodeURIComponent).join("/");
+				entries.push({ path: "index.html", value: '<!doctype html><meta charset="utf-8"><title>Open app</title>' +
+					'<a id="open" href="./' + target + '">Open app</a><script>document.getElementById("open").click()</script>' });
+			}
+			return this.create(name, { entries });
+		}
+
 		#manifestPath(project) {
 			const folder = this.#vfs.fileSystem.resolvePath("/", project);
 			if (folder === "/" || folder + "/" !== project ||

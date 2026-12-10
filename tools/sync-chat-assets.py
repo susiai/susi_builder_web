@@ -32,11 +32,11 @@ def main():
             chat_intro = fragment
         resources[path] = resources.get(path, "") + fragment
     # Both native pages include the intro in their initial HTML, including when opened from disk.
-    agent_page = root / "docs/build_codingagent.html"
+    agent_page = root / "docs/app_build_codingagent.html"
     agent_html = agent_page.read_text(encoding="utf-8")
     sections = agent_html.split("<!-- shared chat intro -->")
     if len(sections) != 3:
-        parser.error("Missing shared chat intro in docs/build_codingagent.html")
+        parser.error("Missing shared chat intro in docs/app_build_codingagent.html")
     updated_agent = sections[0] + chat_intro + sections[2]
     if updated_agent != agent_html:
         if args.check:

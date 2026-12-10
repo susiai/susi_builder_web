@@ -52,7 +52,7 @@ test("camera queues the two sampled frames at each threshold crossing and releas
 			return stream;
 		};
 	});
-	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/configuration_sensors.html")).href);
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/robot_configuration_sensors.html")).href);
 	const field = id => page.locator("#camera-" + id);
 	const draw = fraction => page.evaluate(fraction => testCamera.draw(fraction), fraction);
 	for (const width of [1200, 360]) {
@@ -97,8 +97,7 @@ test("camera queues the two sampled frames at each threshold crossing and releas
 		requests.push(body.messages);
 		return route.fulfill({ json: { choices: [{ message: { role: "assistant", content: "Motion received." }, finish_reason: "stop" }] } });
 	});
-	await observer.goto(new URL("build_automation.html", page.url()).href);
-	await observer.waitForSelector("#chat-project-new:enabled");
+	await observer.goto(new URL("robot_build_automation.html", page.url()).href);
 	await observer.evaluate(async endpoint => {
 		const vfs = await window.vfsReady;
 		const definitions = await AgentDefinitions.open(new WorkspaceConfigStore(vfs));
@@ -111,11 +110,13 @@ test("camera queues the two sampled frames at each threshold crossing and releas
 			resolve(file?.size && detail.id);
 		}, { once: true }));
 	}, endpoint);
-	await observer.click("#chat-project-new");
-	await observer.selectOption("#definitions", "Automation/Watcher");
-	await observer.click("#confirm");
-	await observer.getByRole("button", { name: "Start agent" }).click();
-	await observer.locator("#agent-state").filter({ hasText: "Listening to Camera" }).waitFor();
+	await observer.evaluate(async () => {
+		const store = new AutomationStorage(await vfsReady);
+		try { await store.create("Automation/Watcher"); }
+		finally { store.channel?.close(); }
+	});
+	await observer.getByRole("button", { name: "Start robot" }).click();
+	await observer.locator("#agent-state").filter({ hasText: "Subscriptions: Camera" }).waitFor();
 	const waitingAgent = await observer.evaluate(async () => {
 		const store = new AutomationStorage(await vfsReady);
 		try { return (await store.create("Automation/Watcher")).name; }
@@ -193,7 +194,7 @@ test("camera queues the two sampled frames at each threshold crossing and releas
 	});
 	await observer.setViewportSize({ width: 1280, height: 900 });
 	await observer.getByRole("button", { name: waitingAgent, exact: true }).click();
-	await observer.getByRole("button", { name: "Start agent" }).click();
+	await observer.getByRole("button", { name: "Start robot" }).click();
 	await observer.getByRole("button", { name: "Open latest sensor log" }).click();
 	await observer.getByText("Motion received.", { exact: true }).waitFor();
 	assert.equal((await readings())[0].agentReceipts.length, 2, "The connected Chat can still collect the image.");

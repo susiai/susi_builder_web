@@ -4,7 +4,7 @@ Open [Library → Builder Manual](https://susi.ai/library_manual.html) to read t
 
 ## How chapters are organized
 
-Builder reads the Markdown files in `/Library/Manual/` when the Manual page opens. Numbered folders match menu groups such as **Build Tools**, **Library**, and **Configuration**. The first Markdown heading in a file becomes the visible chapter title. A folder’s `index.md` provides its title and overview. Pages outside the main menu appear under **Reference**.
+Builder reads the Markdown files in `/Library/Manual/` when the Manual page opens. Numbered folders match menu groups such as **App Build Tools**, **Library**, and **Configuration**. The first Markdown heading in a file becomes the visible chapter title. A folder’s `index.md` provides its title and overview. Pages outside the main menu appear under **Reference**.
 
 **Library → About** uses the same viewer to open `06-library/01-library_about.md` directly. Editing that chapter updates the content of both views when they reload.
 
@@ -16,7 +16,7 @@ On upgrade, Builder moves chapters with previous filenames to the new paths and 
 
 Manual files are enabled for Library tools by default. Clear a file’s checkbox in [Library Editor](02-library_editor.md) to exclude it from tool lookups.
 
-Open `/Library/Manual/` in [File Explorer](../05-build-tools/04-build_explorer.md) or [Library Editor](02-library_editor.md). Give a new Markdown file a numeric prefix and an opening heading, then reload Manual to see it in the chapter list. For a new group, use a numbered folder with an `index.md` heading. Keep any earlier unnumbered copies in File Explorer for reference or copy your edits into the matching chapter.
+Open `/Library/Manual/` in [File Explorer](../05-build-tools/04-app_build_explorer.md) or [Library Editor](02-library_editor.md). Give a new Markdown file a numeric prefix and an opening heading, then reload Manual to see it in the chapter list. For a new group, use a numbered folder with an `index.md` heading. Keep any earlier unnumbered copies in File Explorer for reference or copy your edits into the matching chapter.
 
 ## What happens when Builder updates?
 

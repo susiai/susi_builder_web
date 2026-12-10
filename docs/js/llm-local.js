@@ -1058,8 +1058,8 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 				const finishReason = message.tool_calls?.length ? "tool_calls" :
 					!reply.stopped && completionTokens >= limit ? "length" : "stop";
 				if (!message.content && !message.tool_calls?.length && finishReason === "length") {
-					throw new Error("The browser model reached its output limit before answering. " +
-						(thinking ? "Try turning off Allow thinking." : "Try a shorter prompt or start a new chat."));
+					throw Object.assign(new Error("The browser model reached its output limit before answering. " +
+						(thinking ? "Try turning off Allow thinking." : "Try a shorter prompt or start a new chat.")), { code: "EOUTPUTLIMIT" });
 				}
 				if (sequences && sequences.data.length - 1 + (promptCache?.ids.length ?? 0) <= contextLimit) {
 					// The last sampled token has not been fed into the decoder.
@@ -1393,7 +1393,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 					onReasoning: live ? onReasoning : undefined,
 					onToken: live && onToken ? text => onToken(text, session.model.id) : undefined });
 			} catch (error) {
-				if (engine === session && error.code !== "context-limit") release();
+				if (engine === session && error.code !== "context-limit" && error.code !== "EOUTPUTLIMIT") release();
 				throw error;
 			}
 		});
@@ -1406,7 +1406,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 				try { reply = await attempt(session); break; }
 				catch (error) {
 					request.throwIfAborted();
-					if (session.model === pair.candidates.at(-1) || requiresVision || error.code === "context-limit") throw error;
+					if (session.model === pair.candidates.at(-1) || requiresVision || error.code === "context-limit" || error.code === "EOUTPUTLIMIT") throw error;
 					onRestart?.();
 					const failureMessage = [session.fallbackReason, `${modelLabel(session.model)} failed: ${error.message || error}`]
 						.filter(Boolean).join(" ");

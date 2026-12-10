@@ -69,7 +69,7 @@ test("Ask the Manual advances for the View chapter returned by Chat", async () =
 });
 
 test("Teach the Crew credits a skill review by Planner in the current attempt", async () => {
-	const { journal, run } = fixture("crew", 2, "build_codingagent");
+	const { journal, run } = fixture("crew", 2, "app_build_codingagent");
 	for (const result of [
 		{ attempt: "earlier", profile: "planner", usedSkill: true },
 		{ attempt: run.attempt, profile: "builder", usedSkill: true },
@@ -120,7 +120,7 @@ test("Total Control requires the tested relay and ordered live results before aw
 	assert.equal(settings.run.step, 1);
 	assert.equal(settings.run.relay, endpoint);
 
-	const { journal, run } = fixture("control", settings.run.step, "build_unkernel-linux-bash");
+	const { journal, run } = fixture("control", settings.run.step, "app_build_unkernel-linux-bash");
 	run.relay = settings.run.relay;
 	for (const relay of [null, "ws://localhost:7000/"]) {
 		await journal.terminalLine("git version 2.47.3", relay);

@@ -357,7 +357,7 @@ const { susiMcpClient, susiMcp } = (() => {
 		return result.isError ? "MCP tool error: " + output : output;
 	}
 
-	function forAgent(vfs, profile, config, selectedTools) {
+	function forAgent(vfs, profile, config, selectedTools, readInstanceTools) {
 		const custom = /^(user|automation):([\w-]+)$/.exec(profile);
 		if (!custom && !agentProfileDefaults.some(item => item.id === profile)) throw new Error("Unknown MCP agent profile.");
 		const store = new WorkspaceConfigStore(vfs);
@@ -374,7 +374,8 @@ const { susiMcpClient, susiMcp } = (() => {
 		async function currentGrants() {
 			const latest = await store.read();
 			const servers = serversIn(latest);
-			const selected = new Set(custom ? latest.agentDefinitions?.[name]?.tools : agentProfiles(latest)[profile].tools);
+			const selected = new Set(readInstanceTools ? await readInstanceTools() :
+				custom ? latest.agentDefinitions?.[name]?.tools : agentProfiles(latest)[profile].tools);
 			const grants = new Map();
 			for (const server of servers) for (const tool of server.tools) {
 				const route = routes.get(tool.alias);

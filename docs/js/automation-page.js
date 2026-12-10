@@ -1,23 +1,84 @@
 "use strict";
 
+// Observe the capture owners without acquiring devices or joining their locks.
+function showCaptureOwners(queues, names, output, signal) {
+	const sources = new Map();
+	let selected = [];
+	function render() {
+		const activity = selected.map(tag => {
+			const phase = tag === "terminal" ? "manual input" : sources.get(tag)?.phase || "no live report";
+			return (names.get(tag) ?? tag) + " · " + phase;
+		}).join(" / ");
+		output.textContent = activity ? "Workspace capture · " + activity : "";
+	}
+	for (const queue of queues) {
+		if (queue.sensor === "terminal" || typeof BroadcastChannel === "undefined") continue;
+		let channel;
+		try { channel = new BroadcastChannel(queue.captureLock + ".state"); } catch { continue; }
+		const source = { channel, lock: queue.captureLock, phase: "" };
+		sources.set(queue.sensor, source);
+		channel.onmessage = ({ data }) => {
+			if (data?.type === "request-activity") return;
+			source.phase = data?.type === "capture-activity" ? data.activity : "";
+			if (!data) channel.postMessage({ type: "request-activity" });
+			if (selected.includes(queue.sensor)) render();
+		};
+		channel.postMessage({ type: "request-activity" });
+	}
+	// A tab can close before it announces the release.
+	const timer = setInterval(async () => {
+		if (!navigator.locks?.query || signal.aborted || !selected.length) return;
+		const { held } = await navigator.locks.query();
+		if (signal.aborted) return;
+		for (const tag of selected) {
+			const source = sources.get(tag);
+			if (source && !held.some(lock => lock.name === source.lock)) source.phase = "";
+		}
+		render();
+	}, 3000);
+	signal.addEventListener("abort", () => {
+		clearInterval(timer);
+		for (const source of sources.values()) source.channel.close();
+	}, { once: true });
+	return tags => { selected = tags; render(); };
+}
+
 (async () => {
 	const el = id => document.getElementById(id);
 	const status = message => { el("chat-status").textContent = message; };
 	const errorText = error => String(error?.message || error);
 	const store = new AutomationStorage(await window.vfsReady);
-	const runtime = new AutomationRuntime(store);
 	const lifetime = new AbortController();
+	// A Robot tab can keep an already-open sensor alive for the awake
+	// instances this Automation dashboard runs. The browser releases it on exit.
+	if (navigator.locks) {
+		const closed = new Promise(resolve => lifetime.signal.addEventListener("abort", resolve, { once: true }));
+		void navigator.locks.request(AutomationStorage.dashboardLock(store.vfs), { mode: "shared", signal: lifetime.signal }, () => closed)
+			.catch(error => { if (!lifetime.signal.aborted) status(errorText(error)); });
+	}
+	const emitters = new RobotEmitterStore(store.vfs);
+	const emitterDialog = el("automation-emitters");
+	const emitterActivity = mountEmitterActivity(emitterDialog, emitters, { alertWindow: emitterDialog, signal: lifetime.signal });
+	const runtime = new AutomationRuntime(store, emitters, entry => void emitterActivity.play(entry, true));
+	el("show-emitters").onclick = () => { if (!emitterDialog.open) emitterDialog.show(); };
+	el("close-emitters").onclick = () => emitterDialog.close();
 	const sensorNames = WorkstationToolRegistry.sensorSources();
 	const queues = [...sensorNames.keys()].map(tag => new SensorDeliveryQueue(store.vfs, tag));
-	const running = new Map(), draining = new Set(), recovered = new Set(), drafts = new Map(), errors = new Map();
-	const learningErrors = new Map(), wakeTimers = new Map();
+	const showSources = showCaptureOwners(queues, sensorNames, el("capture-status"), lifetime.signal);
+	const drafts = new Map(), errors = new Map();
+	const execution = new AutomationExecution(runtime, { host: "Automation", signal: lifetime.signal,
+		refresh: () => void update(), beginReply, finishReply });
+	const running = execution.runs;
+	let view, requestedLog = new URLSearchParams(location.search).get("log");
+
 	const policyForm = el("history-policy");
 	let shownPolicy, pendingStatus;
 	const dialog = el("agent-dialog");
 	const renderer = new ChatRenderer({ container: el("chat-log"), status: el("chat-status") });
 	await renderer.prepare();
-	let agent, log, source, canContinue = false, revision = 0, mode, dialogAgent, disposed = false;
+	let agent, log, source, canContinue = false, revision = 0, dialogAgent, disposed = false;
 	let selectedId = sessionStorage.getItem("automation.instance");
+	let requestedName = new URLSearchParams(location.search).get("name");
 	const logKey = (id, stamp) => id + "/" + stamp;
 	const selectedKey = () => logKey(selectedId, log);
 
@@ -64,11 +125,12 @@
 	stream.setAttribute("aria-label", "Current reply");
 	function showControls() {
 		const run = running.get(selectedId);
-		const active = Boolean(log && run?.stamp === log);
-		el("delete-log").disabled = !log || active || run?.learning === log;
-		el("chat-send").disabled = !!run || !agent || !log || !el("chat-input").value.trim();
+		const active = Boolean(log && run?.stamp === log && !run.learning);
+		const busy = !!(run || view?.active);
+		el("delete-log").disabled = !log || view?.active?.log === log || run?.stamp === log;
+		el("chat-send").disabled = busy || !agent || !log || !el("chat-input").value.trim();
 		el("chat-stop").hidden = !active;
-		el("continue").hidden = !!run || !(canContinue || pendingStatus);
+		el("continue").hidden = busy || !(canContinue || pendingStatus);
 		el("chat-send").hidden = active;
 		const follow = nearBottom();
 		const reply = active && el("chat-log").children[run.turn - 1]?.querySelector(".chat-reply");
@@ -81,10 +143,12 @@
 			stream.textContent = text;
 			if (follow) scroll.scrollTop = scroll.scrollHeight;
 		}
-		const failure = learningErrors.get(selectedId);
+		const failure = execution.learning.get(selectedId);
 		el("retry-learning").hidden = !failure || !agent || !AutomationStorage.awake(agent.data);
-		el("learning-status").textContent = failure?.message ?? (run?.learning ? "Learning from " + run.learning + "…" : "");
-		status(errors.get(selectedKey()) ?? (active ? "Waiting for the agent…" : pendingStatus || (run?.learning ? "Learning from sensor history…" : run ? "The agent is replying in another log." : failure && !el("experience-settings").open ? "Learning paused. Open Log settings for details." : "")));
+		el("learning-status").textContent = (failure && "Learning paused. " + failure.message) ?? (run?.learning ? "Learning from " + run.learning + "…" : "");
+		const idleStatus = failure && !el("experience-settings").open ? "Learning paused. Open Log settings for details." : "";
+		const runStatus = active ? "Waiting for the robot…" : run?.learning ? "Learning from sensor history…" : run ? "The robot is replying in another log." : "";
+		status(runStatus || pendingStatus || errors.get(selectedKey()) || view?.failures?.[log] || idleStatus);
 	}
 
 	function unfinished(messages) {
@@ -112,7 +176,7 @@
 				turns.append(article);
 				const assistant = element("div", "chat-assistant");
 				assistant.setAttribute("role", "group");
-				assistant.setAttribute("aria-label", "Agent");
+				assistant.setAttribute("aria-label", "Robot");
 				const avatar = element("span", "chat-avatar");
 				avatar.setAttribute("aria-hidden", "true");
 				replies = element("div", "chat-reply");
@@ -171,22 +235,33 @@
 		const version = ++revision;
 		const found = await store.instances();
 		if (version !== revision || disposed) return;
-		for (const item of found) cancelOlderRun(item.data.instanceId, item.data.stopVersion ?? 0);
-		const current = found.find(item => item.data.instanceId === selectedId) ?? found[0];
-		const [logs, history, pending] = current ? await Promise.all([store.logs(current), new AutomationHistory(store, current).stored(), runtime.pending(current)]) : [[], null, []];
+		for (const item of found) execution.checkVersion(item.data.instanceId, item.data.stopVersion ?? 0);
+		const current = requestedName === null ? found.find(item => item.data.instanceId === selectedId) ?? found[0]
+			: found.find(item => item.name === requestedName);
+		const nextView = current ? await execution.view(current) : { logs: [], sensorLogs: new Set(), pending: [] };
+		const { logs, sensorLogs, pending } = nextView;
 		const id = current?.data.instanceId;
-		const previous = sessionStorage.getItem("automation.log." + id);
-		const stamp = logs.includes(previous) ? previous : logs[0];
-		const latestSensorLog = history?.sessions.findLast(session => logs.includes(session.log))?.log;
+		const previous = requestedLog ?? sessionStorage.getItem("automation.log." + id);
+		const missing = requestedLog && !logs.includes(requestedLog);
+		const stamp = logs.includes(previous) ? previous : nextView.manualLog ?? logs[0];
+		const latestSensorLog = logs.find(key => sensorLogs.has(key));
+
 		const content = stamp ? await store.vfs.getasync(store.logPath(current, stamp)) : undefined;
 		if (version !== revision || disposed) return;
 		const switched = agent?.data.instanceId !== id || log !== stamp;
 		const redraw = switched || content !== source;
-		const failed = pending.find(ticket => ticket.log === stamp && ticket.error);
-		pendingStatus = failed ? failed.error + (failed.paused ? " Choose Continue reply to resume." :
-			" · Next attempt " + new Date(failed.retryAt).toLocaleTimeString()) : "";
+		view = nextView;
+		const waiting = pending.find(ticket => sensorTicket(ticket).log === stamp);
+		pendingStatus = AutomationExecution.ticketStatus(waiting);
+		if (missing) errors.set(logKey(id, stamp), "The requested log is unavailable. Showing the current conversation.");
+		requestedLog = null;
 		agent = current;
+		if (current || requestedName === null) setRobotPageSelection({ name: current?.name, log: stamp });
 		selectedId = id;
+		if (current && requestedName !== null) {
+			requestedName = null;
+			sessionStorage.setItem("automation.instance", id);
+		}
 		log = stamp;
 		source = content;
 		const list = el("chat-project-list");
@@ -207,6 +282,7 @@
 			label.append(element("strong", "", item.name), element("small", "", awake ? "Awake" : "Stopped"));
 			button.append(icon, label);
 			button.onclick = async () => {
+				requestedName = null;
 				selectedId = item.data.instanceId;
 				sessionStorage.setItem("automation.instance", selectedId);
 				closeDrawer();
@@ -219,11 +295,12 @@
 		}));
 		if (focusedId) [...list.querySelectorAll("button")].find(button => button.dataset.instanceId === focusedId)?.focus({ preventScroll: true });
 		el("chat-projects-empty").hidden = found.length > 0;
-		el("active-name").textContent = current?.name ?? "Select an agent";
-		el("agent-power").hidden = el("agent-state").hidden = !current;
+		el("active-name").textContent = current?.name ?? "Select a robot";
+		el("open-capture").hidden = el("agent-power").hidden = el("agent-state").hidden = !current;
 		const openSensorLog = el("open-sensor-log");
 		openSensorLog.hidden = !latestSensorLog || latestSensorLog === stamp;
 		openSensorLog.value = latestSensorLog ?? "";
+		if (!current) showSources([]);
 		if (current) {
 			const policy = sensorHistoryPolicy(current.data), signature = JSON.stringify([id, policy]);
 			if (signature !== shownPolicy) {
@@ -234,14 +311,28 @@
 				shownPolicy = signature;
 			}
 			const awake = AutomationStorage.awake(current.data);
-			el("agent-power").textContent = awake ? "Stop agent" : "Start agent";
-			const assigned = current.data.sensors.map(tag => sensorNames.get(tag) ?? tag).join(", ");
-			el("agent-state").textContent = awake ? (assigned ? "Awake · Listening to " + assigned : "Awake · No sensors assigned") : "Stopped · Manual chat available";
+			el("agent-power").textContent = awake ? "Stop robot" : "Start robot";
+			const inputs = current.data.sensors.filter(tag => AutomationStorage.acceptsInput(current.data, tag));
+			showSources(inputs.filter(tag => sensorNames.has(tag)));
+			el("agent-state").textContent = (awake ? "Automatic processing on" : "Stopped · Manual chat available") +
+				" · Subscriptions: " + (inputs.map(tag => sensorNames.get(tag) ?? tag).join(", ") || "none") +
+				" · " + pending.length + " pending sensor turn" + (pending.length === 1 ? "" : "s") +
+				(awake ? "" : " · Starting checks retained readings");
+			el("open-capture").href = robotUrl(current.name) + "#robot-sensors-title";
 		}
-		el("chat-empty-title").textContent = current ? "Start a conversation" : "Select an agent";
+		el("chat-empty-title").textContent = current ? "Start a conversation" : "Select a robot";
 		el("chat-empty-description").textContent = current ? (stamp ? "Send a message to " + current.name + "." :
-			"Choose New chat in the Agents sidebar to start a conversation.") : "Choose New Agent to start from an Automation definition.";
+			"Choose New chat in the Robots sidebar to start a conversation.") : "Choose New Robot to create one from a template.";
 		el("chat-input").disabled = !stamp;
+		el("open-manual-log").hidden = !sensorLogs.has(stamp);
+		const work = view.active;
+		const activeLog = work?.log ?? pending.map(sensorTicket)[0]?.log;
+		const open = el("open-execution-log");
+		open.hidden = !activeLog || activeLog === stamp;
+		open.value = activeLog ?? "";
+		const head = pending.map(sensorTicket)[0];
+		el("execution-status").textContent = [work && (work.host + " · " + work.kind + " · " + work.log),
+			head && ("Pending sensor turn · " + head.log + " · " + AutomationExecution.ticketStatus(head))].filter(Boolean).join(" / ");
 		el("learning-settings").disabled = !current;
 		el("log-picker").hidden = el("rename-agent").hidden = !current;
 		const picker = el("logs");
@@ -259,158 +350,50 @@
 			drawMessages(messages, switched);
 		}
 		showControls();
-		for (const item of found.filter(item => AutomationStorage.awake(item.data))) drain(item).catch(error => status(errorText(error)));
+		for (const item of found.filter(item => AutomationStorage.awake(item.data))) execution.drain(item).catch(error => status(errorText(error)));
 	}
 	const update = () => refresh().catch(error => status(errorText(error)));
 
-	async function run(item, stamp, options) {
+	function beginReply(run, item, stamp, options) {
 		const id = item.data.instanceId, key = logKey(id, stamp);
-		const run = { stamp, version: item.data.stopVersion ?? 0, controller: new AbortController(), text: "" };
-		running.set(id, run);
 		errors.delete(key);
 		const redraw = () => { if (selectedId === id) showControls(); };
 		redraw();
-		try {
-			await runtime.reply(item, stamp, { ...options, signal: run.controller.signal,
-				onSaved(messages) {
-					run.nextMessage = messages.length;
-					if (run.thinking) run.thinking.finish();
-					run.thinking = undefined;
-					run.turn = messages.filter(message => message.role === "user").length;
-					update();
-				},
-				onPromptSaved() {
-					if (options.prompt && drafts.get(key) === options.prompt) {
-						drafts.delete(key);
-						if (selectedKey() === key) el("chat-input").value = "";
-					}
-				},
-				onRound({ thinking }) {
-					run.text = "";
-					run.thinking = renderer.reasoning(document.createDocumentFragment());
-					run.thinking.details.dataset.messageIndex = String(run.nextMessage);
-					run.thinking.begin(thinking);
-					redraw();
-				},
-				onRestart() { run.text = ""; run.thinking?.restart(); redraw(); },
-				onReasoning(text) { run.thinking?.append(text); redraw(); },
-				onToken(text) { run.thinking?.finish(); run.text += text; redraw(); } });
-		} catch (error) {
-			if (options.pending) {
-				if (!disposed && !lifetime.signal.aborted) {
-					const latest = await store.definition(item);
-					if ((latest.stopVersion ?? 0) === run.version) {
-						await runtime.defer(item, options.pending, run.controller.signal.aborted ? "Reply stopped." : errorText(error), run.controller.signal.aborted);
-					}
+		return {
+			onSaved(messages) {
+				run.nextMessage = messages.length;
+				if (run.thinking) run.thinking.finish();
+				run.thinking = undefined;
+				run.turn = messages.filter(message => message.role === "user").length;
+				update();
+			},
+			onPromptSaved() {
+				if (options.prompt && drafts.get(key) === options.prompt) {
+					drafts.delete(key);
+					if (selectedKey() === key) el("chat-input").value = "";
 				}
-			} else errors.set(key, run.controller.signal.aborted ? "Reply stopped." : errorText(error));
-			return false;
-		} finally {
-			run.thinking?.finish();
-			running.delete(id);
-			await update();
-		}
+			},
+			onRound({ thinking }) {
+				run.text = "";
+				run.thinking = renderer.reasoning(document.createDocumentFragment());
+				run.thinking.details.dataset.messageIndex = String(run.nextMessage);
+				run.thinking.begin(thinking);
+				redraw();
+			},
+			onRestart() { run.text = ""; run.thinking?.restart(); redraw(); },
+			onReasoning(text) { run.thinking?.append(text); redraw(); },
+			onToken(text) { run.thinking?.finish(); run.text += text; redraw(); }
+		};
 	}
 
-	function wakeAt(id, deadline) {
-		clearTimeout(wakeTimers.get(id));
-		wakeTimers.delete(id);
-		if (deadline && !disposed) wakeTimers.set(id, setTimeout(update, Math.max(1, deadline - Date.now())));
-	}
-
-	async function maintain(item) {
-		const id = item.data.instanceId, previous = learningErrors.get(id);
-		if (previous && previous.retryAt > Date.now()) return false;
-		try {
-			const result = await store.lock(id, async () => {
-				if (disposed) return {};
-				const data = await store.definition(item);
-				if (!AutomationStorage.awake(data)) return {};
-				const controller = new AbortController();
-				try {
-					return await automationLearning.step(runtime, { ...item, data }, controller.signal, log => {
-						running.set(id, { version: data.stopVersion ?? 0, learning: log, controller });
-						if (selectedId === id) showControls();
-					});
-				} finally { running.delete(id); }
-			});
-			learningErrors.delete(id);
-			wakeAt(id, result.deadline);
-			if (result.changed) { store.changed(); await update(); }
-			return result.changed;
-		} catch (error) {
-			if (!disposed && error.name !== "AbortError") {
-				const retryAt = Date.now() + (error.code === "ESTALE" ? 100 : 60000);
-				learningErrors.set(id, { message: "Learning paused. " + errorText(error), retryAt });
-				wakeAt(id, retryAt);
-			}
-			return false;
-		} finally { if (selectedId === id) showControls(); }
-	}
-	async function drain(item) {
-		const id = item.data.instanceId;
-		if (draining.has(id) || disposed) return;
-		draining.add(id);
-		try {
-			if (!recovered.has(id)) {
-				await store.lock(id, () => runtime.recoverPending(item));
-				recovered.add(id);
-			}
-			while (!disposed) {
-				const latest = await store.definition(item);
-				if (!AutomationStorage.awake(latest)) break;
-				item = { ...item, data: latest };
-				const inbox = await runtime.pending(item);
-				const seenLogs = new Set();
-				let retryAt;
-				const ticket = inbox.find(entry => {
-					const { log, paused, retryAt: deadline } = sensorTicket(entry);
-					if (seenLogs.has(log)) return false;
-					seenLogs.add(log);
-					if (paused) return false;
-					if (!deadline || deadline <= Date.now()) return true;
-					retryAt = Math.min(retryAt ?? Infinity, deadline);
-					return false;
-				});
-				const stamp = ticket && sensorTicket(ticket).log;
-				if (!stamp) {
-					if (inbox.length) { wakeAt(id, retryAt); break; }
-					if (await maintain(item) || (await runtime.pending(item)).length) continue;
-					break;
-				}
-				await store.lock(id, async () => {
-					const head = (await runtime.pending(item)).find(entry => sensorTicket(entry).log === stamp);
-					if (disposed || !sameSensorTicket(head, ticket) || head.paused || head.retryAt > Date.now()) return;
-					await run(item, stamp, { pending: head });
-				});
-				await maintain(item);
-			}
-		} finally { draining.delete(id); }
+	function finishReply(run, item, stamp, failure) {
+		run.thinking?.finish();
+		if (failure && !run.recordedFailure) errors.set(logKey(item.data.instanceId, stamp), failure);
 	}
 
 	function manual(text) {
-		const item = agent, stamp = log;
-		let expected = source;
-		if (!item || !stamp || running.has(item.data.instanceId)) return;
-		store.lock(item.data.instanceId, async () => {
-			if (disposed) return;
-			// A sensor event remains the first turn even when someone opens it immediately.
-			const waiting = (await runtime.pending(item)).filter(ticket => sensorTicket(ticket).log === stamp);
-			for (const ticket of waiting) {
-				if (await run(item, stamp, { pending: ticket, manual: true }) === false) return;
-			}
-			if (waiting.length) {
-				if (!text) return;
-				expected = await store.vfs.getasync(store.logPath(item, stamp));
-			}
-			if (!text && await store.vfs.getasync(store.logPath(item, stamp)) !== expected) return;
-			await run(item, stamp, { prompt: text, expected });
-		}).catch(error => status(errorText(error)));
-	}
-
-	function cancelOlderRun(id, version) {
-		const run = running.get(id);
-		if (run && run.version < version) run.controller.abort();
+		if (!agent || !log || running.has(selectedId) || view?.active) return;
+		execution.manual(agent, log, { prompt: text, expected: source }).catch(error => status(errorText(error)));
 	}
 
 	// Coalesce wake-ups from the other tabs, including a Start arriving while
@@ -434,7 +417,7 @@
 		} finally { collecting = false; }
 	}
 	function lifecycle(event) {
-		cancelOlderRun(event.id, event.version);
+		execution.checkVersion(event.id, event.version);
 		if (event.awake) collect();
 		update();
 	}
@@ -460,9 +443,9 @@
 		try {
 			const sensorHistory = Object.fromEntries([...new FormData(policyForm)].map(([key, value]) => [key, Number(value)]));
 			sensorHistoryPolicy({ sensorHistory });
-			await store.lock("layout", () => store.fs.update(store.root(item.name) + "definition.json", source => {
-				const data = JSON.parse(source);
-				if (data.instanceId !== item.data.instanceId) throw new Error("The agent changed.");
+			await store.lock("layout", () => store.fs.update(store.definitionPath(item.name), source => {
+				const data = AutomationStorage.readDefinition(source);
+				if (data.instanceId !== item.data.instanceId) throw new Error("The robot changed.");
 				return JSON.stringify({ ...data, sensorHistory }, null, 2);
 			}));
 			store.changed();
@@ -471,7 +454,7 @@
 			status("Sensor history limits saved.");
 		} catch (error) { el("policy-error").textContent = errorText(error); }
 	};
-	el("retry-learning").onclick = () => { learningErrors.delete(selectedId); update(); };
+	el("retry-learning").onclick = () => execution.retryLearning(agent);
 	el("chat-input").oninput = () => { drafts.set(selectedKey(), el("chat-input").value); showControls(); };
 	el("chat-input").onkeydown = event => {
 		if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
@@ -492,6 +475,8 @@
 		if (drawerAvailable()) el("chat-project-toggle").focus();
 	}
 	el("logs").onchange = () => openLog(el("logs").value);
+	el("open-execution-log").onclick = () => openLog(el("open-execution-log").value);
+	el("open-manual-log").onclick = () => view.manualLog ? openLog(view.manualLog) : el("new-log").click();
 	el("open-sensor-log").onclick = () => openLog(el("open-sensor-log").value);
 	el("delete-log").onclick = async () => {
 		const item = agent, stamp = log, expected = source;
@@ -519,41 +504,19 @@
 		} catch (error) { status(errorText(error)); }
 	};
 
-	async function openDialog(rename) {
+	el("rename-agent").onclick = () => {
 		dialogAgent = agent;
-		mode = rename ? "rename" : "create";
-		el("dialog-title").textContent = rename ? "Rename agent" : "New Agent";
-		el("definition-label").hidden = rename;
-		el("name-label").hidden = !rename;
-		el("definition-help").hidden = true;
-		el("confirm").textContent = rename ? "Save name" : "Create agent";
+		el("instance-name").value = dialogAgent.name;
 		el("dialog-status").textContent = "";
-		el("confirm").disabled = false;
-		if (rename) el("instance-name").value = dialogAgent.name;
-		else {
-			const library = await AgentDefinitions.open(new WorkspaceConfigStore(store.vfs));
-			const names = [...library.names()].filter(name => AgentDefinition.isAutomation(name)).sort();
-			el("definitions").replaceChildren(...names.map(name => new Option(AgentDefinition.localName(name), name)));
-			el("definition-help").hidden = !!names.length;
-			el("confirm").disabled = !names.length;
-		}
 		dialog.showModal();
-		if (rename) el("instance-name").select();
-	}
-
-	el("chat-project-new").onclick = () => openDialog(false).catch(error => status(errorText(error)));
-	el("rename-agent").onclick = () => openDialog(true).catch(error => status(errorText(error)));
+		el("instance-name").select();
+	};
 	el("cancel").onclick = () => dialog.close();
 	el("agent-form").onsubmit = async event => {
 		event.preventDefault();
 		el("confirm").disabled = true;
 		try {
-			if (mode === "rename") await store.rename(dialogAgent, el("instance-name").value.trim());
-			else {
-				const created = await store.create(el("definitions").value);
-				selectedId = created.data.instanceId;
-				sessionStorage.setItem("automation.instance", selectedId);
-			}
+			await store.rename(dialogAgent, el("instance-name").value.trim());
 			dialog.close();
 			closeDrawer();
 			await update();
@@ -580,19 +543,18 @@
 	window.addEventListener("focus", () => collect());
 	window.addEventListener("focus", update);
 	// Some browsers disable BroadcastChannel. Check the durable inbox there too.
-	const timer = store.channel ? undefined : setInterval(() => { update(); collect(); }, 3000);
+	const timer = setInterval(() => { update(); if (!store.channel) collect(); }, 1750);
 	window.addEventListener("pagehide", () => {
 		disposed = true;
 		lifetime.abort();
 		clearInterval(timer);
-		for (const timer of wakeTimers.values()) clearTimeout(timer);
 		renderer.dispose();
 		store.channel?.close();
 		store.channel = null;
+		emitters.channel?.close();
 		for (const { controller } of running.values()) controller.abort();
 	});
 	window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
-	el("chat-project-new").disabled = false;
 	await update();
 	await collect();
 })().catch(error => { document.getElementById("chat-status").textContent = String(error?.message || error); });

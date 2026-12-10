@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Emitter · SUSI Builder</title>
+		<meta name="description" content="Configure robot tools that speak, play sound files, show urgent notifications, log actions, and ask multiple-choice questions." />
+		<meta name="keywords" content="robot emitters, text-to-speech tools, play workspace audio, agent notifications, action log, multiple-choice alerts" />
+		<link rel="canonical" href="https://susi.ai/robot_configuration_emitter.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/robot_configuration_emitter.html" />
+		<meta property="og:title" content="Emitter · SUSI Builder" />
+		<meta property="og:description" content="Configure robot tools that speak, play sound files, show urgent notifications, log actions, and ask multiple-choice questions." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/emitters.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/automation-storage.js"></script>
+		<script defer src="js/robot-emitters.js"></script>
+		<script defer src="js/emitter-activity.js"></script>
+		<script defer src="js/robot-common.js"></script>
+		<script defer src="js/emitter-settings.js"></script>
+		<script defer src="js/select-picker.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#emitter"></iframe>
+		<header>
+			<h1>Emitter</h1>
+			<p>Organs of your robot to communicate with you.</p>
+		</header>
+		<main id="layout" class="emitter-workspace">
+			<div class="emitter-grid">
+				<section aria-labelledby="emitter-tools-title">
+					<h2 id="emitter-tools-title">Emitter tools</h2>
+					<label for="emitter-kind">Tool</label>
+					<select id="emitter-kind" disabled>
+						<option value="speech">Speech Emitter</option>
+						<option value="sound">Sound Emitter</option>
+						<option value="notification">Notification Emitter</option>
+						<option value="action_log">Action Log</option>
+						<option value="question">Question Alert</option>
+					</select>
+					<fieldset class="emitter-scope">
+						<legend>Emitter access</legend>
+						<label for="emitter-target">Apply emitter access to</label>
+						<select id="emitter-target" disabled><option value="">Workspace defaults</option></select>
+						<div class="emitter-tool-access">
+							<code id="emitter-tool-name">emit_speech</code>
+							<label class="emitter-enable" id="emitter-robot-access" hidden><input id="emitter-robot-enabled" type="checkbox" disabled /><span id="emitter-robot-label">Enable for this robot</span></label>
+						</div>
+						<p class="emitter-hint">Robot assignments save immediately. <a id="emitter-check-tools" hidden>Check this robot’s model tools</a></p>
+						<p id="emitter-access-status" class="emitter-status" role="status"></p>
+					</fieldset>
+					<form id="emitter-settings-form">
+						<fieldset class="emitter-scope">
+							<legend>Workspace settings</legend>
+							<label class="emitter-enable" id="emitter-default-access"><input id="emitter-enabled" type="checkbox" disabled /> Enable by default for instances without an emitter selection</label>
+							<label for="emitter-description">Shared description sent to the model</label>
+							<textarea id="emitter-description" rows="3" maxlength="1600" disabled></textarea>
+							<p id="emitter-voice-field" class="emitter-hint">This tool uses the speech method, language and voice saved in <a href="configuration_voice_models.html#speech-output">Voice Models → Speech output</a>.</p>
+							<div id="emitter-sound-field" hidden>
+								<label for="emitter-path">Default audio file</label>
+								<input type="text" id="emitter-path" placeholder="/Sounds/chime.wav" disabled />
+								<p class="emitter-hint">Leave this empty for the built-in chime, or upload audio in <a href="app_build_explorer.html">File Explorer</a> and enter its workspace path.</p>
+							</div>
+							<div class="emitter-toolbar">
+								<button type="submit" id="emitter-save" disabled>Save workspace settings</button>
+								<p class="emitter-status" id="emitter-settings-status" data-vfs-open-status role="status">Loading emitter settings…</p>
+							</div>
+						</fieldset>
+					</form>
+					<details class="emitter-test">
+						<summary>Test emitter output</summary>
+						<p class="emitter-hint">Send a sample directly to Emitter activity. To test a robot’s tool access, ask it to use the emitter on its dashboard.</p>
+						<form id="emitter-test-form">
+							<label id="emitter-test-label" for="emitter-test-text">Test text</label>
+							<input id="emitter-test-text" type="text" maxlength="2000" disabled />
+							<div id="emitter-urgency-field" hidden>
+								<label for="emitter-urgency">Urgency</label>
+								<select id="emitter-urgency">
+									<option value="info">ⓘ Info</option>
+									<option value="warning">⚠ Warning</option>
+									<option value="urgent">⚠ Urgent</option>
+								</select>
+							</div>
+							<div id="emitter-choices-field" hidden>
+								<label for="emitter-choices">Choices, one per line</label>
+								<textarea id="emitter-choices" rows="3" maxlength="740">Continue
+Wait</textarea>
+							</div>
+							<div class="emitter-toolbar">
+								<button type="submit" id="emitter-test-send" disabled>Send test output</button>
+								<p id="emitter-test-status" class="emitter-status" role="status"></p>
+							</div>
+						</form>
+					</details>
+				</section>
+				<section class="emitter-activity" aria-labelledby="emitter-activity-title">
+					<h2 id="emitter-activity-title">Emitter activity</h2>
+					<div class="emitter-activity-controls">
+						<div>
+							<label for="emitter-filter">Show</label>
+							<select id="emitter-filter" data-emitter-filter>
+								<option value="">All activity</option>
+								<option value="speech">Speech</option>
+								<option value="sound">Sound</option>
+								<option value="notification">Notifications</option>
+								<option value="action_log">Action log</option>
+								<option value="question">Questions</option>
+							</select>
+						</div>
+						<button type="button" class="emitter-secondary" data-emitter-stop hidden>Stop audio</button>
+					</div>
+					<p class="emitter-status" data-emitter-status role="status"></p>
+					<ul class="emitter-list" data-emitter-list aria-label="Recent emitter activity">
+						<li class="emitter-empty">Loading activity…</li>
+					</ul>
+				</section>
+			</div>
+			<details class="emitter-help">
+				<summary>How do emitters work?</summary>
+				<p><a href="robot_configuration_sensors.html">Sensors</a> deliver observations to wake an eligible agent. Emitters are outputs called by an agent during a reply. Choose a robot, enable its emitter, and ask the robot using a tool-capable model to use it.</p>
+				<p>For example, enable Notification Emitter and ask “Show me a warning when the temperature is above 32 degrees.” Use Speech Emitter to read a brief message aloud or Sound Emitter to play a file. If the browser blocks automatic audio, choose <strong>Play</strong> in Emitter activity.</p>
+				<p>Action Log records messages you can revisit. A Question Alert lets you answer by choosing one of the options. The agent can use an answer received during its reply or check for it later.</p>
+			</details>
+		</main>
+	</body>
+</html>

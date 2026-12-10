@@ -75,14 +75,9 @@ class ImageChangeSensor extends EventTarget {
 		this.error = "";
 		this.update(this.surface ? "Waiting for selection" : "Waiting for camera access");
 		try {
-			// A display picker needs the original button gesture, before the async ownership lock.
-			const selection = this.surface ? this.acquire(session) : null;
-			const owner = runSensor(this.name, signal, async () => {
-				await (selection || this.acquire(session));
-				signal.throwIfAborted();
-				await this.watch(session, threshold, intervalMs);
-			});
-			await Promise.all([selection, owner]);
+			await this.acquire(session);
+			signal.throwIfAborted();
+			await this.watch(session, threshold, intervalMs);
 		} catch (error) {
 			if (signal.aborted) return;
 			let message = error.message || String(error);
@@ -97,11 +92,11 @@ class ImageChangeSensor extends EventTarget {
 		const devices = navigator.mediaDevices;
 		let stream;
 		if (this.surface) {
-			if (!devices?.getDisplayMedia) throw new Error("Open Sensors on HTTPS or localhost in a desktop browser with screen sharing.");
+			if (!devices?.getDisplayMedia) throw new Error("Open Builder on HTTPS or localhost in a desktop browser with screen sharing.");
 			stream = await devices.getDisplayMedia({ audio: false, video: { displaySurface: this.surface, frameRate: { max: 8 } },
 				monitorTypeSurfaces: this.surface === "monitor" ? "include" : "exclude", surfaceSwitching: "exclude" });
 		} else {
-			if (!devices?.getUserMedia) throw new Error("Open Sensors on HTTPS or localhost to use your webcam.");
+			if (!devices?.getUserMedia) throw new Error("Open Builder on HTTPS or localhost to use your webcam.");
 			stream = await devices.getUserMedia({ audio: false, video: {
 				width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 8 }
 			} });

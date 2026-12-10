@@ -16,11 +16,11 @@ Workspace data is tied to the browser profile and the address you opened. If the
 
 ## Can I build, edit, or publish without writing code?
 
-Yes. Use [Create App](04-template.md) for a starter, then ask [Coding Agent](05-build-tools/01-build_codingagent.md) to make a focused change. To edit the saved files yourself, use [Code Studio](05-build-tools/03-build_codestudio.md). To share a project with another person, download its ZIP from [Apps](03-apps.md). To give them a public link, publish the extracted files on a static web host.
+Yes. Use [Create App](03-template.md) for a starter, then ask [Coding Agent](05-build-tools/01-app_build_codingagent.md) to make a focused change. To edit the saved files yourself, use [Code Studio](05-build-tools/03-app_build_codestudio.md). To share a project with another person, download its ZIP from [Apps](03-apps.md). To give them a public link, publish the extracted files on a static web host.
 
 ## Where do I run Bash or find the workspace on Linux?
 
-Open [Linux Terminal](05-build-tools/02-build_unkernel-linux-bash.md). Bash starts in `~/susi`, which is the browser workspace mount. Type `ls` to see its files, or `exit` and choose **Open Bash** to get another shell. Linux packages and native home files live on a separate Debian disk. Use [File Explorer](05-build-tools/04-build_explorer.md) to inspect the shared files in the browser.
+Open [Linux Terminal](05-build-tools/02-app_build_unkernel-linux-bash.md). Bash starts in `~/susi`, which is the browser workspace mount. Type `ls` to see its files, or `exit` and choose **Open Bash** to get another shell. Linux packages and native home files live on a separate Debian disk. Use [File Explorer](05-build-tools/04-app_build_explorer.md) to inspect the shared files in the browser.
 
 ## How do I recall a decision or look up a passage in a PDF?
 

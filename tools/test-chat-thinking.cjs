@@ -32,7 +32,7 @@ test("Thinking opens before a token, follows live chunks, and reopens from Chat 
 			}), { headers: { "Content-Type": "text/event-stream" } });
 		};
 	}, endpoint);
-	await page.goto(url("build_automation"));
+	await page.goto(url("robot_build_automation"));
 	await page.evaluate(async endpoint => {
 		const vfs = await vfsReady, workspace = new WorkspaceConfigStore(vfs);
 		await llmClient.createConfigStore(vfs).write({ chatProvider: "api", apihost: endpoint, model: "example",
@@ -49,10 +49,10 @@ test("Thinking opens before a token, follows live chunks, and reopens from Chat 
 		store.channel?.close();
 	}, endpoint);
 
-	for (const file of ["chat", "build_codingagent", "build_automation"]) {
-		await page.setViewportSize({ width: file === "build_automation" ? 375 : 1280, height: 800 });
+	for (const file of ["chat", "app_build_codingagent", "robot_build_automation"]) {
+		await page.setViewportSize({ width: file === "robot_build_automation" ? 375 : 1280, height: 800 });
 		await page.goto(url(file));
-		if (file === "build_codingagent") {
+		if (file === "app_build_codingagent") {
 			await page.click("#chat-project-new");
 			await page.fill("#chat-project-name", "ThinkingTest");
 			await page.click("#chat-project-create");
@@ -80,7 +80,7 @@ test("Thinking opens before a token, follows live chunks, and reopens from Chat 
 		await box.getByText("Model reasoning").waitFor();
 		assert.equal(await box.locator("pre").isVisible(), true);
 		await page.locator("#chat-stop").waitFor({ state: "hidden" });
-		if (file === "build_codingagent") continue;
+		if (file === "app_build_codingagent") continue;
 		await page.reload();
 		const saved = page.locator("#chat-log .chat-reasoning");
 		await saved.locator("summary").click();

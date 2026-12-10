@@ -109,16 +109,17 @@ async function mountStudio(workspace) {
 
 	function updateDictationControls() {
 		dictationControls.hidden = !dictation || !active?.session;
-		dictation?.render(Boolean(speechSettings), !active?.session || editor.getReadOnly());
+		dictation?.render(speechSettings, !active?.session || editor.getReadOnly());
 		updateChatControls();
 	}
 
 	async function refreshSpeechSettings() {
-		if (!dictation || !vfs || dictation.busy || vfs.wasReset) return;
+		if (!dictation || !vfs || vfs.wasReset) return;
 		const request = ++speechRequest;
 		const settings = await stt.activeSettings(vfs).catch(() => undefined);
-		if (request !== speechRequest || dictation.busy) return;
-		if (speechSettings && (speechSettings.model !== settings?.model || speechSettings.device !== settings?.device)) {
+		if (request !== speechRequest) return;
+		if (!settings && speechSettings) dictation.close();
+		if (!dictation.busy && speechSettings && (speechSettings.model !== settings?.model || speechSettings.device !== settings?.device)) {
 			stt.close();
 		}
 		speechSettings = settings;
@@ -1053,6 +1054,11 @@ async function mountStudio(workspace) {
 
 	try {
 		vfs = await window.vfsReady;
+		if (dictation) {
+			const lifetime = new AbortController();
+			stt.watchSettings(vfs, refreshSpeechSettings, lifetime.signal);
+			window.addEventListener("pagehide", event => { if (!event.persisted) lifetime.abort(); });
+		}
 		if (features.librarySwitches) libraryActivation = new LibraryFileActivation(vfs);
 		refreshSpeechSettings();
 	} catch {

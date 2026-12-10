@@ -54,7 +54,7 @@ async function runAgent(options) {
 }
 
 async function runAgentLoop({ client, registry = client, config, profile, messages, guidance, consultationContext, onSystemMessage, tools = registry.listTools(),
-	refreshTools, maxToolCalls, initialToolCalls = [], allowEmptyReply = false, signal, context, onRound, onToken, onReasoning, onStatus, onProgress, onPanelProgress, onRestart, onMessage, onToolStart, onToolResult }) {
+	refreshTools, maxToolCalls, resumeBatch, onToolBatch, initialToolCalls = [], allowEmptyReply = false, signal, context, onRound, onToken, onReasoning, onStatus, onProgress, onPanelProgress, onRestart, onMessage, onToolStart, onToolResult }) {
 	validateAgentMaxToolCalls(maxToolCalls);
 	const conversation = [...messages];
 	function checkContext(history) {
@@ -69,7 +69,7 @@ async function runAgentLoop({ client, registry = client, config, profile, messag
 	const agent = createAgentInstance(profile, permitted);
 	const { options: inference } = client.selectModel(config);
 	let frames = [];
-	let toolCalls = 0;
+	let toolCalls = resumeBatch?.used ?? 0;
 	let injection = initialToolCalls.map(({ name, args }) => ({
 		type: "function", id: "call_" + crypto.randomUUID().replaceAll("-", ""),
 		function: { name, arguments: JSON.stringify(args) }
@@ -90,16 +90,16 @@ async function runAgentLoop({ client, registry = client, config, profile, messag
 		if (onSystemMessage) onSystemMessage(contextMessages[0]?.role === "system" ? contextMessages[0] : undefined);
 		const effort = inference.apiReasoning?.effort;
 		const thinking = effort === undefined ? inference.thinking !== false : effort !== "none";
-		await onRound?.({ thinking: !injection.length && thinking });
+		await onRound?.({ thinking: !resumeBatch && !injection.length && thinking });
 		const available = toolCalls >= maxToolCalls ? [] : refreshTools ? await refreshTools(tools) : tools;
 		const injected = injection.length > 0;
 		const roundTools = available.filter(({ function: { name } }) => permitted.has(name) && agent.tools.has(name) &&
 			(injected || !manualPanel || name !== "ask_experts"));
 		const allowed = new Set(roundTools.map(tool => tool.function.name));
 		signal.throwIfAborted();
-		const { message, finishReason } = injected ? { message: { role: "assistant", content: "", tool_calls: injection } } : await client.streamChat({
+		const { message, finishReason } = resumeBatch ?? (injected ? { message: { role: "assistant", content: "", tool_calls: injection } } : await client.streamChat({
 			...inference, tools: roundTools, messages: contextMessages, signal, onToken, onReasoning, onStatus, onProgress, onRestart
-		});
+		}));
 		injection = [];
 		signal.throwIfAborted();
 		if (!message.tool_calls?.length) {
@@ -111,8 +111,11 @@ async function runAgentLoop({ client, registry = client, config, profile, messag
 		if (toolCalls >= maxToolCalls) {
 			throw new Error(`The limit of ${maxToolCalls} ${maxToolCalls === 1 ? "tool call" : "tool calls"} per reply was reached.`);
 		}
-		const results = [];
-		for (const call of message.tool_calls) {
+		const batchId = resumeBatch?.id ?? await onToolBatch?.(message, toolCalls);
+		const results = [...(resumeBatch?.results ?? [])];
+		toolCalls = Math.min(maxToolCalls, toolCalls + results.length);
+		resumeBatch = undefined;
+		for (const call of message.tool_calls.slice(results.length)) {
 			signal.throwIfAborted();
 			let output = "Tool-call limit reached. This tool was not run.";
 			if (toolCalls < maxToolCalls) {
@@ -123,6 +126,7 @@ async function runAgentLoop({ client, registry = client, config, profile, messag
 				else {
 					try {
 						const toolContext = { signal, run: context, agent };
+						if (batchId) toolContext.emitterCallKey = batchId + "/" + results.length;
 						if (call.function.name === "ask_experts") {
 							toolContext.consultExperts = prompt => client.consultExperts({ config, guidance: consultationContext, signal, onProgress: onPanelProgress,
 								messages: expertPanelMessages(contextMessages, message, results, frames, prompt) });

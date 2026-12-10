@@ -112,7 +112,7 @@ const stt = (() => {
 		const saved = changeKey ? sessionStorage.getItem(apiKeyStorage) : null;
 		if (key) sessionStorage.setItem(apiKeyStorage, JSON.stringify({ endpoint: settings.endpoint, key }));
 		else if (changeKey) clearApiKey();
-		if (!await pageSettings.save("speech", { provider: "api", apiEndpoint: settings.endpoint,
+		if (!await saveSettings({ provider: "api", apiEndpoint: settings.endpoint,
 			apiModel: settings.model, apiRequiresKey: Boolean(key) })) {
 			if (changeKey) {
 				if (saved === null) clearApiKey();
@@ -140,10 +140,48 @@ const stt = (() => {
 		return transformerModelAssets.download(vfs, transformerModelAssets.speechAssets(assets(model), device), report, signal);
 	}
 
+	function systemRecognizer() {
+		return globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+	}
+
+	function providerFor(settings) {
+		if (settings.robotMicrophoneMethod === "system") return "system";
+		if (["system", "api", "off"].includes(settings.provider)) return settings.provider;
+		return models.some(model => model.id === settings.model) ? "browser" : "off";
+	}
+
+	function settingsChannel(vfs) {
+		try { return new BroadcastChannel(vfs.databaseName + ":speech-settings"); }
+		catch { return null; }
+	}
+
+	function watchSettings(vfs, changed, signal) {
+		if (signal.aborted) return;
+		const channel = settingsChannel(vfs);
+		if (!channel) return;
+		channel.onmessage = changed;
+		signal.addEventListener("abort", () => channel.close(), { once: true });
+	}
+
+	async function saveSettings(settings) {
+		const saved = await pageSettings.save("speech", { ...settings, robotMicrophoneMethod: undefined, robotMicrophoneLanguage: undefined });
+		if (saved) {
+			const channel = settingsChannel(await window.vfsReady);
+			channel?.postMessage("changed");
+			channel?.close();
+		}
+		return saved;
+	}
+
 	async function activeSettings(vfs) {
 		const settings = await pageSettings.read("speech");
-		if (settings.provider === "off") return;
-		if (settings.provider === "api") {
+		const provider = providerFor(settings);
+		if (provider === "system") {
+			if (!systemRecognizer()) throw new Error("System speech recognition is unavailable in this browser. Choose another transcription method in Voice Models.");
+			return { provider, language: (settings.systemLanguage ?? settings.robotMicrophoneLanguage) || navigator.language };
+		}
+		if (provider === "off") return;
+		if (provider === "api") {
 			const api = apiSettings(settings.apiEndpoint, settings.apiModel);
 			api.keyRequired ||= settings.apiRequiresKey === true;
 			if (api.keyRequired && !readApiKey(api.endpoint)) return;
@@ -344,8 +382,88 @@ const stt = (() => {
 		}
 	}
 
+	function createSystemRecognition(language, onText, onError) {
+		const Recognition = systemRecognizer();
+		if (!Recognition) throw new Error("System speech recognition is unavailable in this browser.");
+		const recognition = new Recognition();
+		recognition.lang = language;
+		recognition.continuous = true;
+		recognition.interimResults = false;
+		recognition.onresult = event => {
+			for (let i = event.resultIndex; i < event.results.length; i++) {
+				const result = event.results[i], text = result[0]?.transcript.trim();
+				if (result.isFinal && text) onText(text);
+			}
+		};
+		recognition.onerror = event => {
+			if (event.error === "no-speech") return;
+			const denied = ["not-allowed", "service-not-allowed"].includes(event.error);
+			onError(new Error(denied ? "Allow microphone and speech recognition access in your browser." :
+				"System speech recognition failed (" + event.error + "). Check the transcription method in Voice Models."));
+		};
+		return recognition;
+	}
+
+	// Older implementations silently ignore start(track) and open the microphone.
+	// Restrict file input to desktop engines with the audio-track overload.
+	function supportsSystemAudioFiles() {
+		const ua = navigator.userAgent;
+		if (/Android|iPad|iPhone|iPod/i.test(ua)) return false;
+		return Number(/Chrom(?:e|ium)\/(\d+)/.exec(ua)?.[1]) >= 135 || Number(/Firefox\/(\d+)/.exec(ua)?.[1]) >= 160;
+	}
+
+	async function recognizeOnce(language, signal, start, allowEmpty = false) {
+		signal.throwIfAborted();
+		const parts = [];
+		const { promise, resolve, reject } = Promise.withResolvers();
+		const recognition = createSystemRecognition(language, text => parts.push(text), reject);
+		const cancel = () => reject(signal.reason);
+		signal.addEventListener("abort", cancel, { once: true });
+		recognition.onend = resolve;
+		try {
+			start(recognition);
+			await promise;
+			signal.throwIfAborted();
+			if (!parts.length && !allowEmpty) throw new Error("No speech was recognized.");
+			return parts.join(" ");
+		} finally {
+			signal.removeEventListener("abort", cancel);
+			recognition.abort();
+		}
+	}
+
+	async function transcribeSystemFile(settings, file, report, signal, allowEmpty) {
+		if (!supportsSystemAudioFiles()) throw new Error("System speech recognition in this browser accepts live dictation only. Choose Local Whisper or Via API in Voice Models to transcribe files.");
+		const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
+		const context = new Audio();
+		const output = context.createMediaStreamDestination(), source = context.createBufferSource();
+		const [track] = output.stream.getAudioTracks();
+		let finished = false;
+		try {
+			const samples = await decodeAudio(file, report, signal);
+			source.buffer = context.createBuffer(1, samples.length, sampleRate);
+			source.buffer.copyToChannel(samples, 0);
+			source.connect(output);
+			await context.resume();
+			report("Transcribing audio with system speech recognition…");
+			const text = await recognizeOnce(settings.language, signal, recognition => {
+				recognition.onstart = () => source.start();
+				source.onended = () => { finished = true; recognition.stop(); };
+				recognition.start(track);
+			}, allowEmpty);
+			if (!finished) throw new Error("System speech recognition ended before the file finished.");
+			return text;
+		} finally {
+			source.onended = null;
+			source.disconnect();
+			track.stop();
+			await context.close();
+		}
+	}
+
 	async function transcribe(vfs, settings, file, report = () => {}, signal = new AbortController().signal, { allowEmpty = false } = {}) {
 		signal.throwIfAborted();
+		if (settings.provider === "system") return transcribeSystemFile(settings, file, report, signal, allowEmpty);
 		if (settings.provider === "api") return transcribeApi(settings, file, report, signal, allowEmpty);
 		const { model, device, language } = settings;
 		if (model.webgpuOnly && device !== "webgpu") throw new Error(`${model.label} requires WebGPU.`);
@@ -462,13 +580,15 @@ const stt = (() => {
 		let microphone;
 		let session;
 
-		function render(ready, disabled = false) {
-			recordButton.disabled = disabled || Boolean(session) || !ready || !supported;
-			recordButton.title = !supported ? "Microphone recording is unavailable in this browser context" :
+		function render(settings, disabled = false) {
+			const ready = Boolean(settings), canRecord = settings?.provider === "system" ? Boolean(systemRecognizer()) : supported;
+			const recording = Boolean(session?.recorder || session?.recognition);
+			recordButton.disabled = disabled || Boolean(session) || !ready || !canRecord;
+			recordButton.title = !canRecord ? "Microphone recording is unavailable in this browser context" :
 				ready ? readyTitle : "Configure speech to text in Voice Models";
-			recordButton.hidden = !ready || Boolean(session?.recorder);
-			stopButton.hidden = !session?.recorder;
-			stopButton.disabled = !session?.recorder || session.stopped;
+			recordButton.hidden = !ready || recording;
+			stopButton.hidden = !recording;
+			stopButton.disabled = !recording || session.stopped;
 			meterLabel.hidden = !session?.recorder || session.stopped;
 			releaseButton.hidden = Boolean(session) || !microphone;
 			microphonePanel.hidden = meterLabel.hidden && releaseButton.hidden;
@@ -508,9 +628,10 @@ const stt = (() => {
 		});
 
 		stopButton.addEventListener("click", () => {
-			if (!session?.recorder || session.stopped) return;
+			if ((!session?.recorder && !session?.recognition) || session.stopped) return;
 			session.stopped = true;
-			session.recorder.port.postMessage("stop");
+			if (session.recognition) session.recognition.stop();
+			else session.recorder.port.postMessage("stop");
 			update();
 			report("Finishing recording…");
 		});
@@ -524,6 +645,16 @@ const stt = (() => {
 			update();
 			report(microphone ? "Starting microphone…" : "Waiting for microphone access…");
 			try {
+				if (settings?.provider === "system") {
+					releaseMicrophone();
+					return await recognizeOnce(settings.language, signal, recognition => {
+						session.recognition = recognition;
+						recognition.onstart = () => report("Listening… Stop recording to finish dictation.");
+						recognition.start();
+						update();
+						stopButton.focus({ preventScroll: true });
+					});
+				}
 				const context = new Audio();
 				let stream;
 				let source;
@@ -628,7 +759,8 @@ const stt = (() => {
 	const modelPaths = new Set([transformerModelAssets.runtime, ...transformerModelAssets.cpuRuntime, ...models.flatMap(assets)]
 		.map(asset => asset.path.slice(1)));
 	return { models, modelPaths, languages, missingAssets, activeSettings, download, transcribe, close, audioMimeType,
-		apiDefaults, apiFormSettings, readApiKey, saveApiSettings, clearApiKey,
+		apiDefaults, apiFormSettings, readApiKey, saveApiSettings, clearApiKey, systemRecognizer, createSystemRecognition,
+		providerFor, saveSettings, watchSettings, recognizeOnce,
 		createDictation: createSpeechDictation, transcribeWithProgress, loadMicrophoneWorklet, microphoneWave, maxRecordingBytes,
 		audioAccept: ["audio/*", ...Object.keys(audioTypes).map(extension => "." + extension)].join(",") };
 })();

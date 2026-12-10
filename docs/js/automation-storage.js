@@ -1,5 +1,16 @@
 "use strict";
 
+const sensorHistoryDefaults = Object.freeze({ idleSeconds: 900, maxReadings: 8, keepLogs: 5 });
+
+function sensorHistoryPolicy(data) {
+	const policy = { ...sensorHistoryDefaults };
+	for (const [key, max] of Object.entries({ idleSeconds: 86400, maxReadings: 32, keepLogs: 50 })) {
+		policy[key] = data.sensorHistory?.[key] ?? policy[key];
+		if (!Number.isInteger(policy[key]) || policy[key] < 1 || policy[key] > max) throw new Error("Invalid sensor history setting: " + key);
+	}
+	return policy;
+}
+
 class AutomationStorage {
 	constructor(vfs) {
 		this.vfs = vfs;
@@ -8,7 +19,56 @@ class AutomationStorage {
 		catch { this.channel = null; }
 	}
 
+	static definitionFile = "agent.json";
 	static localLocks = new Map();
+
+	// Discovery is read-only. Save and export materialize the normalized snapshot.
+	static readDefinition(source, { legacyArchive = false } = {}) {
+		const data = typeof source === "string" ? JSON.parse(source) : structuredClone(source);
+		const record = value => value && typeof value === "object" && !Array.isArray(value);
+		if (!record(data)) throw new Error("The agent definition must be an object.");
+		if (data.schemaVersion !== undefined && data.schemaVersion !== 1) throw new Error("Unsupported agent schema version " + data.schemaVersion + ".");
+		if (!(legacyArchive && data.schemaVersion === undefined && data.instanceId === undefined &&
+			typeof data.useCase === "string" && typeof data.systemPrompt === "string") &&
+			(typeof data.instanceId !== "string" || !data.instanceId.trim())) throw new Error("Missing instance ID.");
+		if (typeof data.source !== "string" || !/^Automation\/[\w-]+$/.test(data.source)) throw new Error("Invalid source profile.");
+		if ((data.kind !== undefined && data.kind !== "automation") || data.system === true) throw new Error("Invalid robot profile kind.");
+		for (const key of ["useCase", "systemPrompt", "mission", "knowledge"]) {
+			if (data[key] === undefined) data[key] = "";
+			if (typeof data[key] !== "string") throw new Error("Invalid text field " + key + ".");
+		}
+		if (!Array.isArray(data.sensors)) throw new Error("The sensors field must be a list.");
+		// Keep the full original descriptors even if this installation only understands their tags.
+		if (data.legacySensorDescriptors !== undefined && !Array.isArray(data.legacySensorDescriptors)) throw new Error("Invalid legacy sensor descriptors.");
+		const descriptors = data.sensors.filter(sensor => typeof sensor !== "string");
+		if (descriptors.length) {
+			(data.legacySensorDescriptors ??= []).push(...descriptors);
+			data.sensors = [...new Set(data.sensors.map(sensor => typeof sensor === "string" ? sensor : sensor?.tag).filter(tag => typeof tag === "string"))];
+		}
+		if (data.robot !== undefined && (!record(data.robot) || ["wireframe", "symbol", "displayName"].some(key =>
+			data.robot[key] !== undefined && typeof data.robot[key] !== "string"))) throw new Error("Invalid robot body.");
+		for (const [key, list] of [["tools", data.tools], ["emitters", data.robot?.emitters]]) {
+			if (list !== undefined && (!Array.isArray(list) || list.some(item => typeof item !== "string"))) throw new Error("Invalid " + key + " list.");
+		}
+		if (data.access !== undefined && !["chat", "planner", "builder"].includes(data.access)) throw new Error("Invalid profile access.");
+		if (data.sensorHistory !== undefined && !record(data.sensorHistory)) throw new Error("Invalid sensor history settings.");
+		sensorHistoryPolicy(data);
+		if (data.soulDependencies !== undefined) {
+			const deps = data.soulDependencies;
+			if (!record(deps) || (deps.defaultSound !== undefined && typeof deps.defaultSound !== "string") ||
+				(deps.connectors !== undefined && (!Array.isArray(deps.connectors) || deps.connectors.some(tool =>
+					!record(tool) || typeof tool.alias !== "string" || typeof tool.server !== "string")))) throw new Error("Invalid soul dependencies.");
+		}
+		if (data.awake !== undefined && typeof data.awake !== "boolean") throw new Error("Invalid activation state.");
+		for (const key of ["stopVersion", "inputRevision"]) {
+			if (data[key] !== undefined && (!Number.isSafeInteger(data[key]) || data[key] < 0)) throw new Error("Invalid " + key + ".");
+		}
+		if (data.inputSubscriptions !== undefined && (!record(data.inputSubscriptions) || Object.values(data.inputSubscriptions).some(value =>
+			!record(value) || (value.paused !== undefined && typeof value.paused !== "boolean") ||
+			(value.after !== undefined && !Number.isFinite(value.after))))) throw new Error("Invalid input subscriptions.");
+		data.schemaVersion = 1;
+		return data;
+	}
 
 	lock(key, task) {
 		return AutomationStorage.lock(this.vfs, key, task);
@@ -17,12 +77,33 @@ class AutomationStorage {
 	static lock(vfs, key, task) {
 		const name = vfs.databaseName + ":automation:" + key;
 		if (navigator.locks) return navigator.locks.request(name, task);
+		if (key !== "layout") return AutomationStorage.databaseLock(name, task);
 		const previous = AutomationStorage.localLocks.get(name) ?? Promise.resolve();
 		const result = previous.catch(() => {}).then(task);
 		AutomationStorage.localLocks.set(name, result);
 		return result.finally(() => {
 			if (AutomationStorage.localLocks.get(name) === result) AutomationStorage.localLocks.delete(name);
 		});
+	}
+
+	// Without Web Locks an IndexedDB version upgrade elects one instance host across tabs.
+	// Keep its connection open for the task. Closing the tab releases it even after a crash.
+	static async databaseLock(name, task) {
+		let version;
+		for (;;) {
+			let upgraded = false;
+			const connection = await new Promise((resolve, reject) => {
+				const request = indexedDB.open(name, version);
+				request.onupgradeneeded = () => { upgraded = true; };
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => request.error.name === "VersionError" ? resolve(null) : reject(request.error);
+			});
+			if (!connection) { version = undefined; continue; }
+			try {
+				if (upgraded) return await task();
+				version = connection.version + 1;
+			} finally { connection.close(); }
+		}
 	}
 
 	// Browsers without origin-wide locks still have atomic VFS updates. Re-read
@@ -42,12 +123,47 @@ class AutomationStorage {
 
 	// The first Automation release had always-on instances. Preserve their subscriptions.
 	static awake(data) { return data.awake !== false; }
+	static acceptsInput(data, tag, reading) {
+		if (!data.sensors.includes(tag)) return false;
+		const subscription = data.inputSubscriptions?.[tag];
+		if (subscription?.paused) return false;
+		return !reading || !subscription?.after || Date.parse(reading.capturedAt) > subscription.after;
+	}
 
-	async setAwake(agent, awake) {
-		const data = await this.lock("layout", () => this.fs.update(this.root(agent.name) + "definition.json", source => {
-			const current = JSON.parse(source);
+	async setInput(agent, tag, action) {
+		if (!/^[a-z][a-z-]*$/.test(tag) || !["assign", "remove", "pause", "resume"].includes(action)) {
+			throw new Error("Invalid input subscription.");
+		}
+		const source = await this.lock("layout", () => this.fs.update(this.definitionPath(agent.name), previous => {
+			const data = AutomationStorage.readDefinition(previous);
+			if (data.instanceId !== agent.data.instanceId) throw new Error("This robot changed. Reopen its dashboard.");
+			const assigned = data.sensors.includes(tag);
+			if (action === "assign" && assigned || action === "remove" && !assigned) return previous;
+			if (!assigned && action !== "assign") throw new Error("This sensor is no longer assigned.");
+			const subscriptions = data.inputSubscriptions ??= {};
+			if (action === "remove") {
+				data.sensors = data.sensors.filter(key => key !== tag);
+				delete subscriptions[tag];
+			} else if (action === "pause") subscriptions[tag] = { paused: true };
+			else {
+				if (action === "resume" && !subscriptions[tag]?.paused) return previous;
+				if (action === "assign") data.sensors.push(tag);
+				subscriptions[tag] = { after: Date.now() };
+			}
+			data.inputRevision = (data.inputRevision ?? 0) + 1;
+			return JSON.stringify(data, null, 2);
+		}));
+		this.changed({ type: "robot-inputs", id: agent.data.instanceId });
+		return JSON.parse(source);
+	}
+
+	static dashboardLock(vfs) { return vfs.databaseName + ":automation-dashboard"; }
+
+	async setAwake(agent, awake, { interrupt = false } = {}) {
+		const data = await this.lock("layout", () => this.fs.update(this.definitionPath(agent.name), source => {
+			const current = AutomationStorage.readDefinition(source);
 			if (current.instanceId !== agent.data.instanceId) throw new Error("The agent changed.");
-			if (AutomationStorage.awake(current) === awake) return source;
+			if (AutomationStorage.awake(current) === awake && !interrupt) return source;
 			current.awake = awake;
 			if (!awake) current.stopVersion = (current.stopVersion ?? 0) + 1;
 			return JSON.stringify(current, null, 2);
@@ -58,6 +174,74 @@ class AutomationStorage {
 		return event;
 	}
 
+	async setPinned(agent, pinned) {
+		await this.lock("layout", () => this.fs.update(this.definitionPath(agent.name), source => {
+			const current = AutomationStorage.readDefinition(source);
+			if (current.instanceId !== agent.data.instanceId) throw new Error("The robot changed. Select it again.");
+			return JSON.stringify({ ...current, pinned }, null, 2);
+		}));
+		this.changed({ type: "robot-pinned", id: agent.data.instanceId });
+	}
+
+	async saveRobotMind(agent, changes) {
+		const updated = await this.lock("layout", () => this.fs.update(this.definitionPath(agent.name), source => {
+			const current = AutomationStorage.readDefinition(source);
+			if (current.instanceId !== agent.data.instanceId) throw new Error("The robot changed. Open it again.");
+			for (const { field, before, value } of changes) {
+				if (!["systemPrompt", "mission", "knowledge"].includes(field) || typeof value !== "string") {
+					throw new Error("Choose a robot mind field and enter text.");
+				}
+				if (field === "systemPrompt" && !value.trim()) throw new Error("Enter instructions for this robot.");
+				const saved = (current[field] ?? "").replace(/\r\n?/g, "\n");
+				if (saved !== before && saved !== value) {
+					const label = field === "systemPrompt" ? "Instructions" : field === "mission" ? "Mission" : "Knowledge";
+					throw new Error(label + " changed while you were editing. Copy any text you want to keep, then choose Discard changes to load the saved version.");
+				}
+				current[field] = value;
+			}
+			return JSON.stringify(current, null, 2);
+		}));
+		this.changed({ type: "robot-mind", id: agent.data.instanceId });
+		return JSON.parse(updated);
+	}
+
+	async deleteInstance(agent) {
+		// Interrupt any running turn before waiting for its lock, including manual chats on offline robots.
+		const stopped = await this.setAwake(agent, false, { interrupt: true });
+		await this.lock(stopped.id, () => this.lock("layout", async () => {
+			const root = this.root(agent.name);
+			const source = await this.vfs.getasync(root + AutomationStorage.definitionFile);
+			const current = AutomationStorage.readDefinition(source);
+			if (current.instanceId !== stopped.id || current.awake !== false || current.stopVersion !== stopped.version) {
+				throw new Error("The robot changed. Review it before deleting.");
+			}
+			await this.fs.rm(root, { recursive: true, expectedChild: { name: AutomationStorage.definitionFile, value: source } });
+		}));
+		this.changed({ type: "robot-deleted", id: stopped.id });
+	}
+
+	// Change one grant inside the latest definition, preserving edits from other tabs.
+	async setRobotTool(agent, group, name, enabled) {
+		const data = await this.lock("layout", async () => {
+			const definition = await this.definition(agent);
+			const defaults = group === "emitters" && !definition.robot?.emitters
+				? emitterSettings(await new WorkspaceConfigStore(this.vfs).read()) : {};
+			const updated = await this.fs.update(this.definitionPath(agent.name), source => {
+				const current = AutomationStorage.readDefinition(source);
+				if (current.instanceId !== agent.data.instanceId) throw new Error("The robot changed. Select it again.");
+				const grants = new Set(group === "emitters" ? robotEmitterSelection(current, defaults) : current.tools);
+				if (enabled) grants.add(name);
+				else grants.delete(name);
+				if (group === "emitters") (current.robot ??= {}).emitters = [...grants];
+				else current.tools = [...grants];
+				return JSON.stringify(current, null, 2);
+			});
+			return JSON.parse(updated);
+		});
+		this.changed({ type: "robot-tools", id: data.instanceId });
+		return data;
+	}
+
 	root(name) {
 		if (typeof name !== "string" || !name.trim() || name === "." || name === ".." || /[/\\\x00-\x1f\x7f]/u.test(name)) {
 			throw new Error("Enter a single folder name.");
@@ -65,54 +249,80 @@ class AutomationStorage {
 		return "/Agents/" + name + "/";
 	}
 
-	instances() { return AutomationStorage.instances(this.vfs); }
+	definitionPath(name) { return this.root(name) + AutomationStorage.definitionFile; }
+
+	instances(options) { return AutomationStorage.instances(this.vfs, options); }
 
 	static async hasPending(vfs, agent) {
 		try { return JSON.parse(await vfs.getasync("/Agents/" + agent.name + "/pending.json")).length > 0; }
 		catch (error) { if (error === "Key not found" || error?.code === "ENOENT") return false; throw error; }
 	}
 
-	static async instances(vfs) {
+	static async instances(vfs, { includeDamaged = false } = {}) {
 		let names;
 		try { names = await vfs.fileSystem.readdir("/Agents"); }
 		catch (error) { if (error?.code === "ENOENT") return []; throw error; }
 		const agents = await Promise.all(names.map(async name => {
-			let data;
-			try { data = JSON.parse(await vfs.getasync("/Agents/" + name + "/definition.json")); }
+			const root = "/Agents/" + name + "/";
+			let data, problem;
+			let raw;
+			try { raw = await vfs.getasync(root + AutomationStorage.definitionFile); }
 			catch (error) {
-				if (error === "Key not found" || ["ENOENT", "ENOTDIR"].includes(error?.code) || error instanceof SyntaxError) return;
+				if (error === "Key not found" || ["ENOENT", "ENOTDIR"].includes(error?.code)) return;
 				throw error;
 			}
-			if (typeof data?.instanceId === "string" && typeof data.source === "string" &&
-				data.source.startsWith("Automation/") && Array.isArray(data.sensors)) return { name, data };
+			try {
+				data = AutomationStorage.readDefinition(raw);
+				return { name, data };
+			} catch (error) { problem = (error instanceof SyntaxError ? "Invalid JSON. " : "") + error.message; }
+			if (!includeDamaged) return;
+			// A file named agent.json alone can belong to another project.
+			let files;
+			try { files = await vfs.fileSystem.readdir(root); }
+			catch (error) {
+				if (["ENOENT", "ENOTDIR"].includes(error?.code)) return;
+				throw error;
+			}
+			if (files.includes("Knowledge") && (files.includes("Log") || files.includes("sensor-history.json"))) {
+				return { name, problem };
+			}
 		}));
 		return agents.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
 	}
 
-	async create(source) {
-		const library = await AgentDefinitions.open(new WorkspaceConfigStore(this.vfs));
-		if (!AgentDefinition.isAutomation(source) || !library.names().has(source)) throw new Error("Choose an Automation definition.");
+	async create(source, requestedName, overrides = {}) {
+		const library = await AgentDefinitions.openRobotLibrary(this.vfs);
+		if (!AgentDefinition.isAutomation(source) || !library.names().has(source)) throw new Error("Choose an existing Robot profile.");
 		const record = library.record(source, library.config);
-		new AgentDefinition(source, record);
-		const data = { ...record, source, instanceId: crypto.randomUUID(), awake: false, stopVersion: 0 };
+		const body = new AgentDefinition(source, record).startingRobotBody(library.config);
+		return this.createInstance(source, { ...record, ...overrides, robot: { ...body, ...overrides.robot,
+			template: AgentDefinition.localName(source) } }, requestedName);
+	}
+
+	async createInstance(source, record, requestedName) {
+		if (!AgentDefinition.isAutomation(source)) throw new Error("Choose an existing Robot profile.");
+		AgentDefinition.validateName(source);
+		if (requestedName !== undefined) this.root(requestedName);
+		const data = AutomationStorage.readDefinition({ ...record, source, instanceId: crypto.randomUUID(), awake: false, stopVersion: 0 });
 		const instance = await this.lock("layout", async () => {
 			let time = Date.now();
 			for (;;) {
 				const timestamp = chatTimestamp(new Date(time));
-				const name = AgentDefinition.localName(source) + "-" + timestamp;
+				const name = requestedName ?? AgentDefinition.localName(source) + "-" + timestamp;
 				const entries = ["Log/", "History/", "Knowledge/"].map(path => ({ path, value: "" }));
-				entries.push({ path: "sensor-history.json", value: "[]" }, { path: "definition.json", value: JSON.stringify(data, null, 2) },
+				entries.push({ path: "sensor-history.json", value: "[]" }, { path: AutomationStorage.definitionFile, value: JSON.stringify(data, null, 2) },
 					{ path: "Log/" + timestamp + ".json", value: "[]" });
 				try {
 					await this.vfs.addFolderTree(name, entries, { parent: "/Agents/", exclusive: true });
 					return { name, data };
 				} catch (error) {
 					if (error?.code !== "EEXIST") throw error;
+					if (requestedName !== undefined) throw new Error("A robot or Automation instance already has that name.");
 					time += 1000;
 				}
 			}
 		});
-		this.changed();
+		this.changed({ type: "robot-created", id: data.instanceId });
 		return instance;
 	}
 
@@ -123,11 +333,11 @@ class AutomationStorage {
 			await this.definition(agent);
 			await this.vfs.mv(this.root(agent.name), root, { overwrite: false });
 		}));
-		this.changed();
+		this.changed({ type: "robot-renamed", id: agent.data.instanceId });
 	}
 
 	async definition(agent) {
-		const data = JSON.parse(await this.vfs.getasync(this.root(agent.name) + "definition.json"));
+		const data = AutomationStorage.readDefinition(await this.vfs.getasync(this.definitionPath(agent.name)));
 		if (data.instanceId !== agent.data.instanceId) throw new Error("The agent changed. Select it again.");
 		return data;
 	}
@@ -140,8 +350,8 @@ class AutomationStorage {
 	// Validate the run in the same VFS transaction as a write. A Stop in
 	// another tab can commit before its BroadcastChannel message arrives.
 	runGuard(agent, requireAwake = false, check) {
-		return { action: "update", path: this.root(agent.name) + "definition.json", update: previous => {
-			const current = JSON.parse(previous);
+		return { action: "update", path: this.definitionPath(agent.name), update: previous => {
+			const current = AutomationStorage.readDefinition(previous);
 			this.verifyRun(agent, current, requireAwake);
 			check?.(current);
 			return previous;
@@ -168,11 +378,29 @@ class AutomationStorage {
 		return this.root(agent.name) + "Log/" + stamp + ".json";
 	}
 
+	// Log pointers and failure details belong to the saved conversations, independently of the profile.
+	async conversationState(agent) {
+		try { return JSON.parse(await this.vfs.getasync(this.root(agent.name) + "conversations.json")); }
+		catch (error) { if (error === "Key not found" || error.code === "ENOENT") return {}; throw error; }
+	}
+
+	conversationEdit(agent, stamp, manual, failure) {
+		return { action: "update", path: this.root(agent.name) + "conversations.json", update(raw) {
+			const state = JSON.parse(raw ?? "{}");
+			state.activityLog = stamp;
+			if (manual) state.manualLog = stamp;
+			if (failure) (state.failures ??= {})[stamp] = failure;
+			else if (state.failures) delete state.failures[stamp];
+			return JSON.stringify(state);
+		} };
+	}
+
 	async newLog(agent) {
 		const stamp = await this.lock("layout", async () => {
 			await this.definition(agent);
 			const key = await this.freeTimestamp(agent, Date.now());
-			await this.fs.write(this.logPath(agent, key), "[]", { exclusive: true });
+			const edit = this.conversationEdit(agent, key, true);
+			await this.fs.updateWithFiles(edit.path, edit.update, [this.runGuard(agent), { action: "create", path: this.logPath(agent, key), value: "[]" }]);
 			return key;
 		});
 		this.changed();
@@ -202,8 +430,19 @@ class AutomationStorage {
 	// Use the instance ID across renames. Chat has its own independent cursor.
 	targets(agents, reading) {
 		if (reading.reviewUntil) return [];
-		return agents.filter(({ data }) => AutomationStorage.awake(data) && data.sensors.includes(reading.sensor) &&
+		return agents.filter(({ data }) => AutomationStorage.awake(data) && AutomationStorage.acceptsInput(data, reading.sensor, reading) &&
 			!reading.agentReceipts?.some(receipt => receipt.instanceId === data.instanceId));
+	}
+
+	inputGuard(agent, reading) {
+		return { action: "update", path: this.definitionPath(agent.name), update: previous => {
+			const data = AutomationStorage.readDefinition(previous);
+			if (data.instanceId !== agent.data.instanceId || !AutomationStorage.awake(data) ||
+				!AutomationStorage.acceptsInput(data, reading.sensor, reading)) {
+				throw Object.assign(new Error("Agent subscriptions changed."), { code: "ESTALE" });
+			}
+			return previous;
+		} };
 	}
 
 	async handoff(reading, attachments, targets, signal) {
@@ -214,18 +453,12 @@ class AutomationStorage {
 		if (attachments) entry.attachments = attachments;
 		const messages = chatTurnMessages([entry], true);
 		for (const agent of targets) {
-			const root = this.root(agent.name);
 			const placement = await new AutomationHistory(this, agent).place(reading, messages);
 			if (!placement) {
 				receipts.push({ name: agent.name, instanceId: agent.data.instanceId, skipped: "busy" });
 				continue;
 			}
-			files.push({ action: "update", path: root + "definition.json", update: previous => {
-				const current = JSON.parse(previous);
-				if (current.instanceId !== agent.data.instanceId || !AutomationStorage.awake(current) ||
-					!current.sensors.includes(reading.sensor)) throw Object.assign(new Error("Agent subscriptions changed."), { code: "ESTALE" });
-				return previous;
-			} }, ...placement.files);
+			files.push(...placement.files);
 			receipts.push({ instanceId: agent.data.instanceId, name: agent.name, log: placement.log, receivedAt: Date.now() });
 		}
 		return { files, receipts };
@@ -283,6 +516,7 @@ class AutomationStorage {
 					throw new Error("The retained " + row.sensor + " snapshot is missing.");
 				}
 				const { files, receipts } = await this.handoff(row, attachments, fresh, signal);
+				files.push(...targets.map(agent => this.inputGuard(agent, row)));
 				receipts.push(...existing);
 				const ids = new Set(receipts.map(receipt => receipt.instanceId));
 				await this.fs.updateWithFiles(queue.path, previous => {

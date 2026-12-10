@@ -197,7 +197,7 @@ test("API fallback uses the reserved endpoint's credentials and priority edits p
 	assert.deepEqual(JSON.parse(source).workers.spare, spare);
 });
 
-for (const [chatPage, label] of [["chat", "Chat"], ["build_codingagent", "Coding Agent"]]) {
+for (const [chatPage, label] of [["chat", "Chat"], ["app_build_codingagent", "Coding Agent"]]) {
 	test(label + " can start an Expert Panel with its profile switch off", { skip: !chromium }, t => exerciseExpertPanel(t, chatPage));
 }
 

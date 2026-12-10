@@ -7,11 +7,13 @@
 	const pinnedSection = document.getElementById("pinned-apps");
 	const open = document.getElementById("project-new");
 	const newTile = open?.closest("li");
+	const uploadTile = document.getElementById("apps-upload-tile");
 	const deleteDialog = document.getElementById("app-delete-dialog");
 	let vfs, catalog;
 	let tiles = new Map();
 	let request = 0;
 	let creating = false;
+	let firstRobotPin;
 
 	function notice(message, error = false) {
 		status.textContent = message;
@@ -70,26 +72,17 @@
 		const chat = document.createElement("a");
 		chat.textContent = "Coding Agent";
 		chat.title = "Build and edit this app with the coding agent";
-		chat.href = `build_codingagent.html?${new URLSearchParams({ project })}`;
+		chat.href = `app_build_codingagent.html?${new URLSearchParams({ project })}`;
 		chat.setAttribute("aria-label", `Coding Agent for ${project}`);
 		const code = document.createElement("a");
 		code.textContent = "Code";
 		code.title = "Edit this app in Code Studio";
-		code.href = `build_codestudio.html?${new URLSearchParams({ file: indexPath })}`;
+		code.href = `app_build_codestudio.html?${new URLSearchParams({ file: indexPath })}`;
 		code.setAttribute("aria-label", `Code Studio for ${project}`);
 		view.textContent = "View";
 		actions.append(chat, code, view);
 		if (newTile) {
-			const download = document.createElement("button");
-			download.type = "button";
-			download.className = "app-download";
-			download.title = "Download as ZIP";
-			download.setAttribute("aria-label", `Download ${project} as ZIP`);
-			const icon = document.createElement("img");
-			icon.alt = "";
-			icon.src = "icons/action-document-save-as.svg";
-			icon.width = icon.height = 18;
-			download.append(icon);
+			const download = createZipDownloadButton("Download as ZIP", `Download ${project} as ZIP`);
 			download.addEventListener("click", async () => {
 				if (download.getAttribute("aria-disabled") === "true") return;
 				const attempt = globalThis.questJournal?.captureAttempt();
@@ -155,7 +148,7 @@
 			}
 			tiles = next;
 			const children = Array.from(tiles.values(), tile => tile.item);
-			if (newTile) children.push(newTile);
+			if (newTile) children.push(newTile, uploadTile);
 			list.replaceChildren(...children);
 		}
 		if (pinnedSection) pinnedSection.hidden = visible.length === 0;
@@ -283,13 +276,14 @@
 		if (pinnedSection) await Promise.all([loadBuilderScript("project-catalog.js"), loadBuilderScript("vfs-browser.js")]);
 		if (connection.wasReset) return;
 		vfs = connection;
+		firstRobotPin?.close();
 		catalog = new ProjectCatalog(vfs);
 		window.addEventListener("vfs-reset", event => {
 			if (!event.detail?.cleared) return;
 			request += 1;
 			for (const tile of tiles.values()) setArtwork(tile, null);
 			tiles.clear();
-			list.replaceChildren(...(newTile ? [newTile] : []));
+			list.replaceChildren(...(newTile ? [newTile, uploadTile] : []));
 			if (pinnedSection) pinnedSection.hidden = true;
 			if (loading) loading.hidden = true;
 			list.setAttribute("aria-busy", "false");
@@ -299,7 +293,28 @@
 			notice("Workspace cleared. Reload to start a fresh workspace.");
 		});
 		await refresh();
-		if (open && !vfs.wasReset) enableAppCreation();
+		if (pinnedSection && !vfs.wasReset) {
+			const home = document.getElementById("pinned-robots");
+			const lifetime = new AbortController();
+			const dispose = () => lifetime.abort();
+			vfs.addEventListener("reset", dispose, { once: true });
+			window.addEventListener("pagehide", event => { if (!event.persisted) dispose(); }, { signal: lifetime.signal });
+			await Promise.all(["automation-storage.js", "robot-common.js", "wireframe-obj.js", "wireframe-preview.js", "robot-gallery.js"].map(path => loadBuilderScript(path)));
+			if (lifetime.signal.aborted) return;
+			const store = new AutomationStorage(vfs);
+			lifetime.signal.addEventListener("abort", () => store.channel?.close(), { once: true });
+			await mountRobotGallery(store, home.querySelector("ul"), { home, signal: lifetime.signal, notice: message => notice(message, true) });
+		}
+		if (open && !vfs.wasReset) {
+			enableAppCreation();
+			const uploads = new AbortController();
+			vfs.addEventListener("reset", () => uploads.abort(), { once: true });
+			mountGalleryUpload(uploadTile, async file => {
+				const path = await catalog.importZip(file);
+				await refresh();
+				notice("Imported " + vfs.baseName(path) + ".");
+			}, notice, uploads.signal);
+		}
 		if (deleteDialog && !vfs.wasReset) enableAppDeletion();
 	}
 	function reportError(error) {
@@ -317,5 +332,12 @@
 	window.addEventListener("pageshow", event => {
 		if (event.persisted) refreshApps();
 	});
+	// Home can already be open when another tab creates the first workspace.
+	if (pinnedSection) {
+		try {
+			firstRobotPin = new BroadcastChannel("vfs:automation");
+			firstRobotPin.onmessage = ({ data }) => { if (data?.type === "robot-pinned") refreshApps(); };
+		} catch { /* Focus also checks for a newly created workspace. */ }
+	}
 	refreshApps();
 })();

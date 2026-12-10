@@ -31,22 +31,14 @@ class WebChangeSensor extends EventTarget {
 		this.update();
 	}
 
-	async start(urls, seconds) {
+	start(urls, seconds) {
 		if (this.session) return;
 		const session = this.session = { controller: new AbortController(), delay: seconds * 1000,
 			pages: urls.map(url => ({ url, status: "Fetching baseline…" })) };
 		this.error = "";
-		this.activity = "Starting";
+		this.activity = "Watching";
 		this.update();
-		try {
-			await runSensor(this.queue.sensor, session.controller.signal, () => {
-				this.activity = "Watching";
-				this.update();
-				for (const page of session.pages) this.check(session, page);
-			});
-		} catch (error) {
-			if (!session.controller.signal.aborted) this.stop(error.message || String(error));
-		}
+		for (const page of session.pages) this.check(session, page);
 	}
 
 	async check(session, page) {

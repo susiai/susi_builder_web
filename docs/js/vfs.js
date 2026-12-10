@@ -59,6 +59,7 @@
   const vfsChatTerminalVersion = 7;
   const skillDirectory = '/Library/Skills/';
   const agentDefinitionMigration = 'agent-definitions-in-config-v1';
+  const agentFilenameMigration = 'agent-instance-filename-v1';
   const skillFolderMigration = 'skills-in-library';
   const editorLibrarySeed = 'library-editor-folders';
   const editorChapter = '/Library/Manual/06-library/02-library_editor.md';
@@ -68,11 +69,19 @@
   const vfsLibrarySeed = 'bundled-library-chapters';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 167; // Set by tools/sync-vfs-preload.py.
-  const manualRoutesMigration = 'manual-page-names-v10';
+  const bundledManualEdition = 267; // Set by tools/sync-vfs-preload.py.
+  const manualRoutesMigration = 'manual-page-names-v25';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
-    ['07-configuration/02-configuration_systemprompts.md', '07-configuration/03-configuration_agents.md'],
+    ['05-robot-build-tools/04-robot_build_wireframe.md', '05-robot-build-tools/05-robot_build_wireframe.md'],
+    ['05-robot-build-tools/05-robot_configuration_emitter.md', '05-robot-build-tools/04-robot_configuration_emitter.md'],
+    ['04-template.md', '03-template.md'],
+    ['05-create_robot.md', '04-create_robot.md'],
+    ['05-robot-build-tools/06-robot.md', '03-robot.md'],
+    ['05-build-tools/06-build_automation.md', '05-robot-build-tools/01-robot_build_automation.md'],
+    ['05-robot-build-tools/02-configuration_agents.md', '05-robot-build-tools/02-robot_profiles.md'],
+    ['07-configuration/02-configuration_systemprompts.md', '05-robot-build-tools/02-robot_profiles.md'],
+    ['05-robot-build-tools/03-configuration_sensors.md', '05-robot-build-tools/03-robot_configuration_sensors.md'],
     ['07-configuration/03-configuration_tools.md', '07-configuration/04-configuration_tools.md'],
     ['07-configuration/04-configuration_mcp.md', '07-configuration/05-configuration_mcp.md'],
     ['07-configuration/05-configuration_browser.md', '07-configuration/06-configuration_browser.md'],
@@ -92,24 +101,33 @@
   ]);
   const renamedBuilderPages = new Map();
   for (const [prefix, oldStem, newStem, newPrefix = prefix] of [
-    ['04-', 'create_app', 'template'],
-    ['05-build-tools/01-', 'coding_agent', 'build_codingagent'],
-    ['05-build-tools/02-', 'linux', 'build_unkernel-linux-bash'],
-    ['05-build-tools/02-', 'build_linux', 'build_unkernel-linux-bash'],
-    ['05-build-tools/02-', 'build_unkernel_linux_bash', 'build_unkernel-linux-bash'],
-    ['05-build-tools/03-', 'code-studio', 'build_codestudio'],
-    ['05-build-tools/04-', 'explorer', 'build_explorer'],
-    ['05-build-tools/05-', 'table', 'build_table'],
+    ['04-', 'create_app', 'template', '03-'],
+    ['05-build-tools/01-', 'build_codingagent', 'app_build_codingagent'],
+    ['05-build-tools/01-', 'coding_agent', 'app_build_codingagent'],
+    ['05-build-tools/02-', 'build_unkernel-linux-bash', 'app_build_unkernel-linux-bash'],
+    ['05-build-tools/02-', 'linux', 'app_build_unkernel-linux-bash'],
+    ['05-build-tools/02-', 'build_linux', 'app_build_unkernel-linux-bash'],
+    ['05-build-tools/02-', 'build_unkernel_linux_bash', 'app_build_unkernel-linux-bash'],
+    ['05-build-tools/03-', 'build_codestudio', 'app_build_codestudio'],
+    ['05-build-tools/03-', 'code-studio', 'app_build_codestudio'],
+    ['05-build-tools/04-', 'build_explorer', 'app_build_explorer'],
+    ['05-build-tools/04-', 'explorer', 'app_build_explorer'],
+    ['05-build-tools/05-', 'build_table', 'app_build_table'],
+    ['05-build-tools/05-', 'table', 'app_build_table'],
+    ['05-robot-build-tools/01-', 'build_automation', 'robot_build_automation'],
     ['06-library/03-', 'skill_creator', 'library_skillcreator', '06-library/06-'],
     ['06-library/07-', 'library-editor', 'library_editor', '06-library/02-'],
     ['07-configuration/01-', 'configuration_models', 'configuration_chat_models'],
     ['07-configuration/01-', 'models', 'configuration_chat_models'],
-    ['07-configuration/02-', 'system_prompts', 'configuration_agents', '07-configuration/03-'],
-    ['07-configuration/03-', 'configuration_systemprompts', 'configuration_agents'],
+    ['05-robot-build-tools/02-', 'robot_configuration_agents', 'robot_profiles'],
+    ['07-configuration/03-', 'configuration_agents', 'robot_profiles', '05-robot-build-tools/02-'],
+    ['07-configuration/02-', 'system_prompts', 'robot_profiles', '05-robot-build-tools/02-'],
+    ['07-configuration/03-', 'configuration_systemprompts', 'robot_profiles', '05-robot-build-tools/02-'],
     ['07-configuration/03-', 'tools', 'configuration_tools', '07-configuration/04-'],
     ['07-configuration/04-', 'mcp', 'configuration_mcp', '07-configuration/05-'],
     ['07-configuration/05-', 'browser', 'configuration_browser', '07-configuration/06-'],
     ['07-configuration/06-', 'workspace', 'configuration_workspace', '07-configuration/09-'],
+    ['07-configuration/10-', 'configuration_sensors', 'robot_configuration_sensors', '05-robot-build-tools/03-'],
   ]) {
     renamedManualChapters.set(prefix + oldStem + '.md', newPrefix + newStem + '.md');
     renamedBuilderPages.set(oldStem + '.html', newStem + '.html');
@@ -126,7 +144,7 @@
   ]);
   const archiveChapterSeed = 'bundled-archive-manual';
   const vfsPythonExamplesSeed = 'bundled-python-examples';
-  const isVfsLibraryEntry = path => path.startsWith('/Library/') && !path.startsWith(skillDirectory);
+  const isVfsLibraryEntry = path => path.startsWith('/Library/') && !path.startsWith(skillDirectory) && !path.startsWith('/Library/Wireframe/');
   const isVfsPythonExample = path => /^\/bin\/python_example_[^/]+\.py$/.test(path);
   const vfsStandaloneApp = typeof document !== 'undefined' &&
     document.currentScript?.hasAttribute('data-vfs-standalone');
@@ -327,6 +345,7 @@
     vfsSessions.set(database, { generation: state.generation, stale: false });
     try { await migrateAgentDefinitions(database); }
     catch (error) { console.warn('Unable to move legacy agent definitions into config.json:', error); }
+    await migrateAgentFilenames(database);
     if (loadDefaults === loadVfsPreload) {
       await migrateSkillFolder(database);
       await migrateManualPaths(database);
@@ -371,7 +390,7 @@
           try { data = JSON.parse(source.value); } catch { continue; }
           if (typeof data?.useCase !== 'string' || typeof data.systemPrompt !== 'string') continue;
           // An instance can itself be named Automation after restoring a workspace backup.
-          if (path === '/Agents/Automation/definition.json' && typeof data.instanceId === 'string' &&
+          if (['/Agents/Automation/definition.json', '/Agents/Automation/agent.json'].includes(path) && typeof data.instanceId === 'string' &&
               typeof data.source === 'string' && data.source.startsWith('Automation/')) continue;
           const name = path.slice('/Agents/'.length, -'.json'.length);
           // Files were authoritative. The system flag lived separately in the old configuration.
@@ -395,6 +414,29 @@
     });
   }
 
+  async function migrateAgentFilenames(database) {
+    if (await vfsTransaction(database, 'readonly', (_store, meta) => vfsRequest(meta.get(agentFilenameMigration)))) return;
+    await vfsTransaction(database, 'readwrite', async (store, meta) => {
+      if (await vfsRequest(meta.get(agentFilenameMigration))) return;
+      const keys = new Set(await vfsRequest(store.getAllKeys(vfsDirectoryRange('/Agents/', true))));
+      const moved = new Map();
+      for (const path of keys) {
+        if (!/^\/Agents\/[^/]+\/definition\.json$/.test(path)) continue;
+        const to = path.slice(0, -'definition.json'.length) + 'agent.json';
+        if (keys.has(to) || keys.has(to + '/')) continue;
+        const record = await vfsRequest(store.get(path));
+        let data;
+        try { data = JSON.parse(record.value); } catch { continue; }
+        if (typeof data?.instanceId !== 'string' || typeof data.source !== 'string' || !data.source.startsWith('Automation/')) continue;
+        await vfsRequest(store.add({ ...record, id: to }));
+        await vfsRequest(store.delete(path));
+        moved.set(path, to);
+      }
+      if (moved.size) await updateMovedFileReferences(store, moved);
+      await vfsRequest(meta.put(true, agentFilenameMigration));
+    });
+  }
+
   async function migrateManualPaths(database) {
     if (await vfsTransaction(database, 'readonly', (_store, meta) => vfsRequest(meta.get(manualRoutesMigration)))) return;
     await vfsTransaction(database, 'readwrite', async (store, meta) => {
@@ -412,18 +454,23 @@
         await vfsRequest(store.delete(from));
         moved.set(from, to);
       }
-      if (moved.size) await updateManualFileReferences(store, moved);
+      if (moved.size) await updateMovedFileReferences(store, moved);
       await vfsRequest(meta.put(true, manualRoutesMigration));
     });
   }
 
-  async function updateManualFileReferences(store, moved) {
+  async function updateMovedFileReferences(store, moved) {
     const record = await vfsRequest(store.get('/config.json'));
     if (!record) return;
     let config;
     try { config = JSON.parse(record.value); } catch { return; }
     if (!config || typeof config !== 'object') return;
     let changed = false;
+    const explorer = config.pages?.explorer;
+    if (moved.has(explorer?.selectedFile)) {
+      explorer.selectedFile = moved.get(explorer.selectedFile);
+      changed = true;
+    }
     for (const session of [config.codeStudio, ...Object.values(config.studioSessions ?? {})]) {
       if (moved.has(session?.activePath)) {
         session.activePath = moved.get(session.activePath);
@@ -1229,7 +1276,8 @@
         return parts;
       }
 
-      async function importFolder(file) {
+      async function readFolder(file, ...entryFiles) {
+        if (!entryFiles.length) entryFiles.push("index.html");
         if (file.size > maxArchiveBytes) throw new Error("ZIP imports are limited to 64 MiB compressed.");
         const stem = file.name.replace(/\.zip$/i, "").trim();
         const name = !stem || stem === "." || stem === ".." || /[/\\\x00-\x1f\x7f]/.test(stem) || /^[a-z]:/i.test(stem)
@@ -1256,9 +1304,9 @@
           // Older app exports and ordinary folder exports may wrap their contents in one folder.
           const root = archive[0]?.parts[0];
           const singleRoot = archive.every(({ entry, parts }) => parts[0] === root && (parts.length > 1 || entry.directory));
-          const wrappedApp = singleRoot && archive.some(({ entry, parts }) =>
-            !entry.directory && parts.length === 2 && parts[1] === "index.html");
-          const stripRoot = singleRoot && (root === name || wrappedApp);
+          const wrapped = singleRoot && archive.some(({ entry, parts }) =>
+            !entry.directory && parts.length === 2 && entryFiles.includes(parts[1]));
+          const stripRoot = singleRoot && (root === name || wrapped);
           const paths = new Map();
           for (const { entry, parts } of archive) {
             const relative = stripRoot ? parts.slice(1) : parts;
@@ -1287,6 +1335,11 @@
         } finally {
           await reader.close();
         }
+        return { name, entries };
+      }
+
+      async function importFolder(file) {
+        const { name, entries } = await readFolder(file);
         const parent = entries.some(({ path }) => path === "index.html") ? VFS_APPS_DIRECTORY : "/";
         return vfs.addFolderTree(name, entries, { parent });
       }
@@ -1296,7 +1349,10 @@
         const name = vfs.baseName(folder) || "VFS";
         const entries = await vfs.readFolderForExport(folder);
         const app = isVfsProjectIndex(folder.slice(1) + "index.html") && entries.some(entry => entry.path === "index.html");
-        const prefix = app ? "" : `${name}/`;
+        return writeFolder(name, entries, app ? "" : `${name}/`);
+      }
+
+      async function writeFolder(name, entries, prefix = "") {
         const zip = await loadVfsZipLibrary();
         const writer = new zip.ZipWriter(new zip.BlobWriter("application/zip"), { useWebWorkers: false });
         if (prefix) await writer.add(prefix, undefined, { directory: true });
@@ -1419,7 +1475,7 @@
         } finally { await reader.close(); }
       }
 
-      return { importFolder, exportFolder, encodeBackup, decodeBackup };
+      return { readFolder, writeFolder, importFolder, exportFolder, encodeBackup, decodeBackup };
     }
 
     function createVfsRecovery(database, notifyReset = () => {}) {
@@ -1473,6 +1529,7 @@
           if (legacySkills) await vfsRequest(metadata.delete(skillFolderMigration));
           if (snapshot.agentDefinitionsMigrated === true) await vfsRequest(metadata.put(true, agentDefinitionMigration));
           else await vfsRequest(metadata.delete(agentDefinitionMigration));
+          await vfsRequest(metadata.delete(agentFilenameMigration));
           await vfsRequest(metadata.delete(manualRoutesMigration));
           // Legacy backups predate edition tracking. New backups retain intentional chapter deletions.
           const edition = snapshot.manualEdition ?? 0;
@@ -1952,7 +2009,7 @@
                 break;
               }
               case 'update':
-                await changeEntry(store, target, file.update, { implicitParents: true, skipUnchanged: true });
+                await changeEntry(store, target, file.update, { implicitParents: true, skipUnchanged: true, expectedFile: file.expectedFile });
                 break;
               case 'remove':
                 if (await verifyDestination(store, target, false)) await vfsRequest(store.delete(target));
@@ -2016,7 +2073,7 @@
         }, options);
       },
 
-      rm(path, { recursive = false, force = false, allowRoot = false, fileOnly = false, guard, expectedFile } = {}) {
+      rm(path, { recursive = false, force = false, allowRoot = false, fileOnly = false, guard, expectedFile, expectedChild } = {}) {
         const key = resolvePath('/', path);
         return write(async (store) => {
           if (key === '/' && !(allowRoot && recursive)) fail('EBUSY', key);
@@ -2026,6 +2083,7 @@
             return;
           }
           const isDirectory = record.id.endsWith('/');
+          if (expectedChild && (!isDirectory || (await vfsRequest(store.get(record.id + expectedChild.name)))?.value !== expectedChild.value)) fail('ESTALE', key);
           if (fileOnly && isDirectory) fail('EISDIR', key);
           if (!isDirectory && path.endsWith('/')) fail('ENOTDIR', key);
           if (expectedFile && (isDirectory || (record.mtime ?? 0) !== expectedFile.mtime ||

@@ -80,7 +80,7 @@ test("dropping files anywhere on Chat adds them to the draft alongside picked fi
 	assert.match(received, /Draft context/);
 	assert.doesNotMatch(received, /picked\.md/);
 
-	await page.goto(url("build_codingagent"));
+	await page.goto(url("app_build_codingagent"));
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.click("#chat-project-new");
 	await page.fill("#chat-project-name", "AttachmentDrop");
@@ -99,7 +99,7 @@ test("dropping files anywhere on Chat adds them to the draft alongside picked fi
 	await drag("dragOver", "#chat-form");
 	assert.equal(await hint.isVisible(), false);
 	await drag("drop", "#chat-form");
-	assert.equal(page.url(), url("build_codingagent"));
+	assert.equal(page.url(), url("app_build_codingagent"));
 	await page.evaluate(() => finishImport());
 	await pending.getByText("notes.txt", { exact: true }).waitFor();
 	assert.deepEqual(await pending.allTextContents(), ["notes.txt"]);

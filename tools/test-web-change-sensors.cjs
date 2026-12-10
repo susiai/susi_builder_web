@@ -26,7 +26,7 @@ test("web watches compare complete fetches, recover from failures and persist se
 				`<title>Releases</title><main>${prefix}<p>${version}</p><a href="${href}">Download</a></main>` });
 	});
 	await page.clock.install();
-	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/configuration_sensors.html")).href);
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/robot_configuration_sensors.html")).href);
 	const field = (mode, id) => page.locator("#web-" + mode + "-" + id);
 	const wait = (mode, id, text) => field(mode, id).filter({ hasText: text }).waitFor();
 	const poll = () => page.clock.fastForward(300000);

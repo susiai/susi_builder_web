@@ -5,14 +5,14 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
 		<title>Voice Models for Speech to Text and Spoken Replies · SUSI Builder</title>
-		<meta name="description" content="Set up dictation, audio transcription, and spoken Chat replies with local Whisper or Chatterbox, OpenAI, or SUSI Brain." />
-		<meta name="keywords" content="speech to text, dictation, audio transcription, text to speech, Whisper, Chatterbox" />
+		<meta name="description" content="Configure dictation and speech output for Chat and robots. Choose system voices, local Whisper or Chatterbox, or a speech API." />
+		<meta name="keywords" content="speech to text, dictation, audio transcription, text to speech, system voices, robot speech, Whisper, Chatterbox" />
 		<link rel="canonical" href="https://susi.ai/configuration_voice_models.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/configuration_voice_models.html" />
 		<meta property="og:title" content="Voice Models for Speech to Text and Spoken Replies · SUSI Builder" />
-		<meta property="og:description" content="Set up dictation, audio transcription, and spoken Chat replies with local Whisper or Chatterbox, OpenAI, or SUSI Brain." />
+		<meta property="og:description" content="Configure dictation and speech output for Chat and robots. Choose system voices, local Whisper or Chatterbox, or a speech API." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -42,14 +42,14 @@
 		<iframe id="site-menu" title="Pages" src="navigation.html#voice-models"></iframe>
 		<header>
 			<h1>Voice Models</h1>
-			<p>Set up speech-to-text for dictation and audio attachments, and text-to-speech for spoken Chat replies.</p>
+			<p>Choose how robot microphones recognize speech, how Chat transcribes recordings, and how Chat and robots speak aloud.</p>
 		</header>
 
 		<div id="layout">
 			<main>
 				<section id="speech-to-text" aria-labelledby="speech-title">
 					<h2 id="speech-title"><img src="icons/device-audio-input-microphone.svg" alt="" /> Speech to text</h2>
-					<p>Use Whisper to transcribe audio attachments in Chat or dictate in Chat and Code Studio. Choose <b>Via API</b> to use a transcription service.</p>
+					<p>One transcription method applies to Chat, Code Studio and robot microphones. Choose Off to disable speech to text across the workspace.</p>
 					<p id="speech-file-permission" hidden>Chrome may ask for microphone access again after reloading a local file.
 						For a regular local address, run <code>python3 -m http.server 8000 --bind 127.0.0.1 --directory docs</code>
 						from the project folder and open <a href="http://127.0.0.1:8000/chat.html">Chat on localhost</a>.
@@ -59,8 +59,16 @@
 						<fieldset id="speech-provider-options" disabled>
 							<legend>Transcription method</legend>
 							<label><input type="radio" name="speech-provider" value="off" checked /> Off</label>
-							<label><input type="radio" name="speech-provider" value="browser" /> In the browser</label>
+							<label><input type="radio" name="speech-provider" value="system" /> System speech recognition (in the browser)</label>
+							<label><input type="radio" name="speech-provider" value="browser" /> Local Whisper (in the browser)</label>
 							<label><input type="radio" name="speech-provider" value="api" /> Via API</label>
+							<p id="speech-system-support" hidden>This browser does not offer system speech recognition.</p>
+						</fieldset>
+						<fieldset id="speech-system-settings" hidden disabled>
+							<legend>System speech recognition</legend>
+							<label for="speech-system-language">Recognition language</label>
+							<select id="speech-system-language"><option value="">Browser language</option></select>
+							<p>The browser detects phrases and may send audio to its own recognition service. File transcription requires a browser that supports recognition from an audio track.</p>
 						</fieldset>
 						<fieldset id="speech-browser-settings" hidden disabled>
 							<legend>Local Whisper</legend>
@@ -131,8 +139,9 @@
 					</form>
 					<form id="speech-test-form" class="speech-test" aria-labelledby="speech-test-title" hidden>
 						<h3 id="speech-test-title">Test transcription</h3>
-						<p>Transcribe the English sample “And so, my fellow Americans” or choose an audio file in your selected language.
+						<p id="speech-test-help">Transcribe the English sample “And so, my fellow Americans” or choose an audio file in your selected language.
 							Via API sends the test audio to the endpoint above.</p>
+						<p id="speech-system-test-help" hidden>Choose <b>Test microphone</b>, say a phrase, then pause to see your transcript. You can also choose a file in browsers that support recognition from an audio track.</p>
 						<label for="speech-test-input">Use your own audio (optional)</label>
 						<input id="speech-test-input" type="file" accept="audio/*" />
 						<div class="model-actions">
@@ -144,13 +153,24 @@
 				</section>
 				<section id="speech-output" aria-labelledby="speech-output-title">
 					<h2 id="speech-output-title"><img src="icons/status-audio-volume-medium.svg" alt="" /> Speech output</h2>
-					<p>Use Chatterbox in the browser or connect a Realtime API to read Chat replies aloud.</p>
+					<p>Choose how Chat reads replies and how robots speak through the Speech Emitter. New workspaces use the browser’s system voices when available. They start without a Builder model download. Choose Off to disable speech in both Chat and robots.</p>
 					<form id="speech-output-form">
 						<fieldset id="speech-output-provider-options" disabled>
 							<legend>Speech output method</legend>
 							<label><input type="radio" name="speech-output-provider" value="off" checked /> Off</label>
-							<label><input type="radio" name="speech-output-provider" value="browser" /> In the browser</label>
+							<label><input type="radio" name="speech-output-provider" value="system" /> System voices (in the browser)</label>
+							<label><input type="radio" name="speech-output-provider" value="browser" /> Local Chatterbox model</label>
 							<label><input type="radio" name="speech-output-provider" value="api" /> Via API</label>
+						</fieldset>
+						<fieldset id="speech-output-system-settings" hidden disabled>
+							<legend>System voices</legend>
+							<div class="model-fields">
+								<div><label for="speech-output-system-language">Playback language</label>
+									<select id="speech-output-system-language"></select></div>
+								<div><label for="speech-output-system-voice">Voice</label>
+									<select id="speech-output-system-voice"></select></div>
+							</div>
+							<p id="speech-output-system-info"></p>
 						</fieldset>
 						<fieldset id="speech-output-browser-settings" hidden disabled>
 							<legend>Local Chatterbox</legend>
@@ -210,7 +230,7 @@
 									For local Ollama, the endpoint is <code>http://127.0.0.1:11434/v1</code>.
 									Keep <code>small</code> as the model ID in Builder and choose <b>Test speech output</b> again.</p>
 							</details>
-							<p>Clicking the speaker in Chat sends the reply text to this endpoint. Any key you enter is stored in this tab.</p>
+							<p>Chat and robot speech send the text to this endpoint. Any key you enter is stored in this tab.</p>
 							<p><a href="https://developers.openai.com/api/docs/guides/voice-agents#build-a-chained-voice-workflow"
 								target="_blank" rel="noopener noreferrer">OpenAI chained voice workflow</a></p>
 						</fieldset>
@@ -235,8 +255,8 @@
 				</section>
 				<details>
 					<summary>How do I try dictation and spoken replies?</summary>
-					<p>Under <b>Speech to text</b>, choose <b>In the browser</b>, select Whisper Tiny, then choose <b>Download &amp; apply</b>. Use <b>Test transcription</b> with the sample audio. In Chat, select the microphone and say “Summarize these meeting notes.”</p>
-					<p>Under <b>Speech output</b>, choose <b>In the browser</b> and select a language and voice. After downloading, use <b>Test speech output</b> to hear the voice. In Chat, select the speaker on a completed reply.</p>
+					<p>Under <b>Speech to text</b>, choose <b>Local Whisper (in the browser)</b>, select Whisper Tiny, then choose <b>Download &amp; apply</b>. Use <b>Test transcription</b> with the sample audio. In Chat, select the microphone and say “Summarize these meeting notes.”</p>
+					<p>For a quick German voice, choose <b>System voices (in the browser)</b>, select <b>Deutsch</b> and a voice, then choose <b>Test speech output</b>. Choose <b>Save system voice</b> to use it in Chat and on robots. The available voices depend on the browser and operating system.</p>
 				</details>
 			</main>
 		</div>

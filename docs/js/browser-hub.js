@@ -4,7 +4,7 @@
 	const $ = id => document.getElementById(id);
 	const pageTitle = document.title;
 	const hubId = newVfsGeneration();
-	$("browser-chat").href = "build_codingagent.html?" + new URLSearchParams({ browserSession: hubId, profile: "builder" });
+	$("browser-chat").href = "app_build_codingagent.html?" + new URLSearchParams({ browserSession: hubId, profile: "builder" });
 	const pending = new Map();
 	const targets = new Map();
 	const images = new Map();

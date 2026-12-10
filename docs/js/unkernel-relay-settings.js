@@ -30,7 +30,7 @@
             if (!pendingSave || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             try { await pendingSave; } catch { return; } // The form reports the storage error.
-            location.assign("build_unkernel-linux-bash.html");
+            location.assign("app_build_unkernel-linux-bash.html");
         };
         form.onsubmit = async event => {
             event.preventDefault();

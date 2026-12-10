@@ -1,7 +1,7 @@
 "use strict";
 
 function mountChatWorkbench({ workspace, conversationStore, timeline = false, notebook = false, fixedProfile, projectsRoot, showProjectPreview,
-	modelHref = "configuration_chat_models.html", toolsHref = "configuration_agents.html", demo = false, container = document.body }) {
+	modelHref = "configuration_chat_models.html", toolsHref = "robot_profiles.html", demo = false, container = document.body }) {
 	const sidebarTitle = timeline ? "Timeline" : "Projects";
 	const modelPickerLabel = timeline ? "Model for this chat" : "Model for this project";
 	const chooseItem = timeline ? "Choose a chat" : "Choose a project";
@@ -14,7 +14,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	(footer || container).insertAdjacentHTML(footer ? "beforebegin" : "beforeend", chatMarkup(container !== document.body));
 	const toolSettingsLink = document.getElementById("chat-tool-settings");
 	toolSettingsLink.href = toolsHref;
-	if (toolsHref !== "configuration_agents.html") toolSettingsLink.textContent = "Tools";
+	if (toolsHref !== "robot_profiles.html") toolSettingsLink.textContent = "Tools";
 	const chatAttach = document.getElementById("chat-attach");
 	const attachmentInfo = document.getElementById("chat-attachment-info");
 	if (attachmentInfo) {
@@ -446,7 +446,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		panelSend.disabled = panelSend.hidden || chatSend.disabled;
 		chatAttach.disabled = !canSendPrompt() || composerBusy;
 		if (chatAttach.disabled) clearFileDrag();
-		dictation.render(Boolean(speechSettings), chatAttach.disabled);
+		dictation.render(speechSettings, chatAttach.disabled);
 		const label = replying || queued ? "Queue" : "Send";
 		if (sendLabel.textContent !== label) {
 			sendLabel.textContent = label;
@@ -2088,8 +2088,9 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	async function loadSpeechConfig() {
 		const request = ++speechRequest;
 		const settings = await workspace.readSpeechSettings().catch(() => undefined);
-		if (request !== speechRequest || dictation.busy || loadingAttachments) return;
-		if (speechSettings && (settings?.model !== speechSettings.model || settings?.device !== speechSettings.device)) {
+		if (request !== speechRequest) return;
+		if (!settings && speechSettings) dictation.close();
+		if (!dictation.busy && !loadingAttachments && speechSettings && (settings?.model !== speechSettings.model || settings?.device !== speechSettings.device)) {
 			stt.close();
 		}
 		speechSettings = settings;
@@ -2150,7 +2151,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 		pageActive = true;
 		if (event.persisted) { connectRunControl(); refreshChat(); }
 	});
-	const stopWatchingWorkspace = workspace.watchWorkspace({ onReset: resetWorkspace, onRecovery: stopForRecovery });
+	const stopWatchingWorkspace = workspace.watchWorkspace({ onReset: resetWorkspace, onRecovery: stopForRecovery, onSpeechChange: loadSpeechConfig });
 	function resetWorkspace(cleared) {
 		disconnectSensor();
 		speechOutputRequest += 1;
@@ -2275,7 +2276,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			<div class="info-panel" id="agent-guide" popover="hint" role="region" aria-label="Agent profiles">
 				${fixedProfile ? `<p>This chat uses the fixed <b>${fixedName}</b> profile.</p>` :
 					'<p>Each reply starts with the selected profile’s instructions and tools. The Workspace profiles are <b>builder</b> for editing, <b>planner</b> for review, and <b>chat</b> for general questions.</p>'}
-				<p>Choose tools in <a id="chat-tool-settings" href="configuration_agents.html">Agent Profiles</a>.</p>
+				<p>Choose tools in <a id="chat-tool-settings" href="robot_profiles.html">Robot Profiles</a>.</p>
 			</div>
 			<p id="chat-status" data-vfs-open-status role="status">Loading configuration…</p>
 			<button id="chat-new" type="button"${timeline ? " hidden" : ""} disabled>New chat</button>
@@ -2451,7 +2452,7 @@ ${timeline ? `<dialog id="chat-delete-dialog" aria-labelledby="chat-delete-title
 
 		function render(row, playing) {
 			const button = row.querySelector("button");
-			const label = playing ? "Stop reading" : "Read answer aloud with an AI-generated voice";
+			const label = playing ? "Stop reading" : "Read answer aloud";
 			button.setAttribute("aria-label", label);
 			button.title = label;
 			button.firstElementChild.src = playing ? "icons/action-media-playback-stop.svg" : "icons/status-audio-volume-medium.svg";

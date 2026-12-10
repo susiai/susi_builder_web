@@ -1,6 +1,6 @@
 # View and saved app preview
 
-[View](https://susi.ai/view.html) runs a saved workspace app inside a browser frame. Open it with **View** on an app card or the **Play** action on a folder that contains `index.html` in [File Explorer](../05-build-tools/04-build_explorer.md). This is the place to try actual app controls after you have saved a change in [Code Studio](../05-build-tools/03-build_codestudio.md) or [Coding Agent](../05-build-tools/01-build_codingagent.md).
+[View](https://susi.ai/view.html) runs a saved workspace app inside a browser frame. Open it with **View** on an app card or the **Play** action on a folder that contains `index.html` in [File Explorer](../05-build-tools/04-app_build_explorer.md). This is the place to try actual app controls after you have saved a change in [Code Studio](../05-build-tools/03-app_build_codestudio.md) or [Coding Agent](../05-build-tools/01-app_build_codingagent.md).
 
 ## Which preview am I looking at?
 

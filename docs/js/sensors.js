@@ -49,7 +49,7 @@ function sensorPrompt(source, overrides) {
 
 // Chat and Automation use the same event format, including older single-frame captures.
 async function sensorInputEntry(reading, prompt, signal) {
-	const { sensor, imagePath, beforeImagePath, expiresAt, agentReceipts, skippedChats, automationPrompt, deliveredTo, dismissedAt, ...details } = reading;
+	const { sensor, imagePath, beforeImagePath, expiresAt, retentionSeconds, agentReceipts, skippedChats, automationPrompt, deliveredTo, dismissedAt, ...details } = reading;
 	if (["camera", "screen", "window"].includes(sensor)) {
 		return { prompt, sensorReading: { sensor, ...details }, messages: [] };
 	}
@@ -67,8 +67,9 @@ async function sensorInputEntry(reading, prompt, signal) {
 
 const defaultSensorRetention = 3600;
 
-function sensorRetention(value) {
-	return Number.isSafeInteger(value) && value >= 1 && value <= 2592000 ? value : defaultSensorRetention;
+function sensorRetention(value, sensor) {
+	return Number.isSafeInteger(value) && value >= 1 && value <= 2592000 ? value :
+		sensor === "microphone" ? 60 : defaultSensorRetention;
 }
 
 // Legacy rows used ISO capture timestamps and did not store an explicit deadline.
@@ -80,7 +81,10 @@ function chatReadingAvailable(reading, now = Date.now()) {
 	return !reading.reviewUntil && !reading.deliveredTo && !reading.dismissedAt && sensorExpiry(reading) > now;
 }
 
-function usedSensorImage(row) {
+function readyForSensorCleanup(row) {
+	if (row.sensor === "microphone") {
+		return !row.reviewUntil && (row.deliveredTo || row.dismissedAt || row.agentReceipts?.length || row.skippedChats?.length);
+	}
 	return row.imagePath && !row.reviewUntil && (row.deliveredTo || row.agentReceipts?.some(receipt => !receipt.skipped));
 }
 
@@ -100,20 +104,24 @@ const sensorProcessing = {
 		const renew = () => localStorage.setItem(marker, String(Date.now() + 300000));
 		renew();
 		const timer = setInterval(renew, 30000);
-		try { return await task(); } finally { clearInterval(timer); localStorage.removeItem(marker); }
+		const release = () => { clearInterval(timer); localStorage.removeItem(marker); };
+		globalThis.addEventListener("pagehide", release, { once: true });
+		try { return await task(); }
+		finally { globalThis.removeEventListener("pagehide", release); release(); }
 	},
 	async active(vfs) {
 		const prefix = this.prefix(vfs);
+		const receivers = new Set();
 		if (navigator.locks?.query) {
 			const { held } = await navigator.locks.query();
-			return new Set(held.filter(lock => lock.name.startsWith(prefix)).map(lock => lock.name.slice(prefix.length)));
-		}
-		const receivers = new Set();
-		for (const key of Object.keys(localStorage)) {
+			for (const lock of held) if (lock.name.startsWith(prefix)) receivers.add(lock.name.slice(prefix.length));
+		} else for (const key of Object.keys(localStorage)) {
 			if (!key.startsWith(prefix)) continue;
 			if (Number(localStorage.getItem(key)) > Date.now()) receivers.add(key.slice(prefix.length, key.lastIndexOf(":")));
 			else localStorage.removeItem(key);
 		}
+		// The live execution marker identifies both the busy recipient and its host/log.
+		for (const key of receivers) if (key.startsWith("execution/")) receivers.add("agent/" + decodeURIComponent(key.split("/")[1]));
 		return receivers;
 	}
 };
@@ -121,6 +129,10 @@ const sensorProcessing = {
 // The queue belongs to the workspace. A consumer can acknowledge the reading it
 // actually handled, even if another tab has already advanced the queue.
 class SensorDeliveryQueue extends EventTarget {
+	get captureLock() {
+		return "susi.sensor." + this.sensor + (this.vfs.databaseName === "vfs" ? "" : ":" + this.vfs.databaseName);
+	}
+
 	constructor(vfs, sensor) {
 		super();
 		this.vfs = vfs;
@@ -134,7 +146,27 @@ class SensorDeliveryQueue extends EventTarget {
 	}
 
 	async stored() {
-		try { return JSON.parse(await this.vfs.getasync(this.path)); }
+		try {
+			const rows = JSON.parse(await this.vfs.getasync(this.path));
+			if (this.sensor !== "microphone" || !rows.some(row => row.retentionSeconds == null)) return rows;
+			// Upgrade the old hour-long default once, before a robot can replay stale speech.
+			const config = await new WorkspaceConfigStore(this.vfs).read();
+			const configured = config.pages?.sensorRetention?.microphone;
+			const updated = await this.vfs.update(this.path, source => {
+				const current = JSON.parse(source ?? "[]");
+				for (const row of current) {
+					if (row.retentionSeconds != null) continue;
+					row.retentionSeconds = sensorRetention(configured, this.sensor);
+					const originalExpiry = sensorExpiry(row);
+					if (configured == null) {
+						const reviewEnd = row.reviewUntil ?? (Date.parse(row.capturedAt) || 0) + 10000;
+						row.expiresAt = Math.min(originalExpiry, reviewEnd + row.retentionSeconds * 1000);
+					}
+				}
+				return JSON.stringify(current);
+			});
+			return JSON.parse(updated);
+		}
 		catch (error) {
 			if (error === "Key not found" || error?.code === "ENOENT") return [];
 			throw error;
@@ -144,15 +176,15 @@ class SensorDeliveryQueue extends EventTarget {
 	// Shared reservations let several Chat tabs listen while retaining a single Chat cursor.
 	reserveForChat(signal, chatKey) {
 		if (signal.aborted) return;
-		const visual = ["camera", "screen", "window"].includes(this.sensor);
+		const reserveCopy = ["microphone", "camera", "screen", "window"].includes(this.sensor);
 		const released = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
-		const reserve = () => visual ? sensorProcessing.hold(this.chatLock, () => released) : released;
+		const reserve = () => reserveCopy ? sensorProcessing.hold(this.chatLock, () => released) : released;
 		sensorProcessing.run(this.vfs, "receiver/" + this.sensor + "/" + (chatKey ?? "*"), reserve).then(async () => {
-			if (!visual) return;
+			if (!reserveCopy) return;
 			// The receiving tab's original queue channel closes when its signal aborts.
 			const queue = new SensorDeliveryQueue(this.vfs, this.sensor);
 			try { await queue.retained(); } finally { queue.channel?.close(); }
-		}).catch(error => console.warn("Could not manage the Chat image reservation.", error));
+		}).catch(error => console.warn("Could not manage the Chat sensor reservation.", error));
 	}
 
 	// Delete only the observed immutable IDs. A concurrent capture or receipt
@@ -162,7 +194,7 @@ class SensorDeliveryQueue extends EventTarget {
 		const now = Date.now();
 		const expired = rows.filter(row => sensorExpiry(row) <= now);
 		if (expired.length) rows = await this.removeReadings(expired);
-		if (!rows.some(usedSensorImage)) return rows;
+		if (!rows.some(readyForSensorCleanup)) return rows;
 		// Serialize the subscriber census with instance creation, renames and handoffs.
 		return AutomationStorage.lock(this.vfs, "layout", async () => {
 			const agents = await AutomationStorage.instances(this.vfs);
@@ -170,9 +202,9 @@ class SensorDeliveryQueue extends EventTarget {
 			const prune = async chatConnected => {
 				const current = await this.stored();
 				const connected = chatConnected ? this.connectedChats(await sensorProcessing.active(this.vfs)) : [];
-				const consumed = current.filter(row => usedSensorImage(row) &&
+				const consumed = current.filter(row => readyForSensorCleanup(row) &&
 					(!chatConnected || !chatReadingAvailable(row) || (connected.length && connected.every(key => row.skippedChats?.includes(key)))) &&
-					subscribers.every(({ data }) => row.agentReceipts?.some(receipt => receipt.instanceId === data.instanceId)));
+					subscribers.every(({ data }) => !AutomationStorage.acceptsInput(data, this.sensor, row) || row.agentReceipts?.some(receipt => receipt.instanceId === data.instanceId)));
 				return consumed.length ? this.removeReadings(consumed) : current;
 			};
 			// Reserve the independent Chat copy while a connected receiver can still consume it.
@@ -210,7 +242,7 @@ class SensorDeliveryQueue extends EventTarget {
 	async busyRecipients() {
 		const active = await sensorProcessing.active(this.vfs);
 		const agents = (await AutomationStorage.instances(this.vfs)).filter(({ data }) =>
-			AutomationStorage.awake(data) && data.sensors.includes(this.sensor));
+			AutomationStorage.awake(data) && AutomationStorage.acceptsInput(data, this.sensor));
 		const busy = await Promise.all(agents.map(async agent =>
 			active.has("agent/" + agent.data.instanceId) || await AutomationStorage.hasPending(this.vfs, agent)));
 		return { chats: this.connectedChats(active).filter(key => active.has("chat/" + key)),
@@ -220,6 +252,7 @@ class SensorDeliveryQueue extends EventTarget {
 	markBusy(row, busy) {
 		if (busy.chats.length) row.skippedChats = [...new Set([...(row.skippedChats ?? []), ...busy.chats])];
 		for (const { name, data } of busy.agents) {
+			if (!AutomationStorage.acceptsInput(data, this.sensor, row)) continue;
 			const receipts = row.agentReceipts ??= [];
 			if (!receipts.some(r => r.instanceId === data.instanceId)) receipts.push({ name, instanceId: data.instanceId, skipped: "busy" });
 		}
@@ -259,7 +292,7 @@ class SensorDeliveryQueue extends EventTarget {
 				const next = rows.reduce((time, row) => Math.min(time, row.reviewUntil || Infinity, sensorExpiry(row)), Infinity);
 				if (Number.isFinite(next) || !this.channel) {
 					// Recheck reservations if a receiver tab crashed or an instance was removed.
-					const delay = Math.min(next - Date.now(), this.channel && !rows.some(usedSensorImage) ? 2147483647 : 30000);
+					const delay = Math.min(next - Date.now(), this.channel && !rows.some(readyForSensorCleanup) ? 2147483647 : 30000);
 					timer = setTimeout(schedule, Math.max(1, delay));
 				}
 			} catch (error) {
@@ -319,16 +352,17 @@ class SensorDeliveryQueue extends EventTarget {
 		const text = data.text.trim();
 		if (!text) return;
 		const [config, busy] = await Promise.all([new WorkspaceConfigStore(this.vfs).read(), this.busyRecipients()]);
-		const retentionMs = 1000 * sensorRetention(config.pages?.sensorRetention?.[this.sensor]);
+		const retentionSeconds = sensorRetention(config.pages?.sensorRetention?.[this.sensor], this.sensor);
 		const reading = { ...data, id: crypto.randomUUID(), sensor: this.sensor, capturedAt, text,
 			automationPrompt: sensorPrompt(this.sensor, config.pages?.sensorPrompts), agentReceipts: [] };
+		if (this.sensor === "microphone") reading.retentionSeconds = retentionSeconds;
 		this.markBusy(reading, busy);
 		const enqueue = source => {
 			signal?.throwIfAborted();
 			const readings = JSON.parse(source ?? "[]");
 			const now = Date.now();
 			reading.reviewUntil = now + 10000;
-			reading.expiresAt = reading.reviewUntil + retentionMs;
+			reading.expiresAt = reading.reviewUntil + retentionSeconds * 1000;
 			readings.push(reading);
 			return JSON.stringify(readings);
 		};
@@ -371,20 +405,6 @@ function sensorChangeExcerpts(previous, current) {
 	let offset = 0;
 	while (offset < previous.length && previous[offset] === current[offset]) offset++;
 	return { before: sensorChangeExcerpt(previous, offset), after: sensorChangeExcerpt(current, offset) };
-}
-
-// Keep one owner per sensor while allowing independent sensors to run together.
-async function runSensor(name, signal, listen) {
-	signal.throwIfAborted();
-	if (!navigator.locks) return listen();
-	await navigator.locks.request("susi.sensor." + name, { ifAvailable: true }, async lock => {
-		signal.throwIfAborted();
-		if (!lock) throw new Error(`The ${name} sensor is already running in another Sensors tab.`);
-		// Stop releases the lock even while the browser's permission prompt is open.
-		const stopped = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
-		await Promise.race([listen(), stopped]);
-		if (!signal.aborted) await stopped;
-	});
 }
 
 // Segment the PCM stream by sample count so a delayed background tab still
@@ -434,6 +454,8 @@ class MicrophoneSensor extends EventTarget {
 		if (!session) return;
 		this.session = null;
 		session.controller.abort();
+		clearTimeout(session.restart);
+		session.recognition?.abort();
 		session.clips.length = 0;
 		session.source?.disconnect();
 		session.recorder?.disconnect();
@@ -455,26 +477,66 @@ class MicrophoneSensor extends EventTarget {
 		this.error = "";
 		this.updated();
 		try {
+			stt.watchSettings(this.vfs, () => {
+				if (!signal.aborted) this.stop("Transcription settings changed. Turn on the microphone to use the saved method.");
+			}, signal);
+			const settings = await stt.activeSettings(this.vfs);
+			signal.throwIfAborted();
+			if (!settings) throw new Error("Configure speech to text in Voice Models, then turn the sensor on again.");
+			if (settings.provider === "system") {
+				this.listenWithSystem(session, settings.language);
+				return;
+			}
 			const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
 			if (!Audio || !globalThis.AudioWorkletNode || !navigator.mediaDevices?.getUserMedia) {
 				throw new Error("Microphone capture requires a supported browser on HTTPS or localhost.");
 			}
-			// Resume during the button gesture, before reading settings or asking for a lock.
 			session.context = new Audio();
-			await session.context.resume();
-			await runSensor("microphone", signal, () => this.listen(session, thresholdDb, pauseMs));
+			await this.listen(session, settings, thresholdDb, pauseMs);
 		} catch (error) {
 			if (!signal.aborted) this.stop(error.name === "NotAllowedError" ?
 				"Allow microphone access in your browser, then turn the sensor on again." : error.message || String(error));
 		}
 	}
 
-	async listen(session, thresholdDb, pauseMs) {
+	listenWithSystem(session, language) {
+		const { signal } = session.controller;
+		let delivery = Promise.resolve(), startedAt, quickEnds = 0;
+		const recognition = session.recognition = stt.createSystemRecognition(language, text => {
+			const capturedAt = new Date().toISOString();
+			delivery = delivery.then(() => {
+				if (!signal.aborted) return this.queue.deliver(text, capturedAt, signal);
+			}).catch(error => { if (!signal.aborted) this.stop(error.message || String(error)); });
+		}, error => { if (!signal.aborted) this.stop(error.message); });
+		const activity = label => {
+			if (signal.aborted) return;
+			this.activity = label;
+			this.updated();
+		};
+		const start = () => {
+			if (signal.aborted) return;
+			startedAt = Date.now();
+			try { recognition.start(); }
+			catch (error) { this.stop(error.message || String(error)); }
+		};
+		recognition.onstart = () => activity("Listening");
+		recognition.onspeechstart = () => activity("Recording");
+		recognition.onspeechend = () => activity("Listening");
+		recognition.onend = () => {
+			if (signal.aborted) return;
+			// Some system services end even a continuous session after a pause.
+			quickEnds = Date.now() - startedAt < 1000 ? quickEnds + 1 : 0;
+			if (quickEnds >= 3) return this.stop("System speech recognition keeps disconnecting. Check the transcription method in Voice Models.");
+			activity("Starting");
+			session.restart = setTimeout(start, 250);
+		};
+		activity("Waiting for microphone access");
+		start();
+	}
+
+	async listen(session, settings, thresholdDb, pauseMs) {
 		const { context, controller: { signal } } = session;
 		signal.throwIfAborted();
-		const settings = await stt.activeSettings(this.vfs);
-		signal.throwIfAborted();
-		if (!settings) throw new Error("Configure speech to text in Voice Models, then turn the sensor on again.");
 		this.activity = "Waiting for microphone access";
 		this.updated();
 		const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -486,6 +548,8 @@ class MicrophoneSensor extends EventTarget {
 		for (const track of stream.getAudioTracks()) {
 			track.addEventListener("ended", () => this.stop("Microphone disconnected. Reconnect it and turn the sensor on again."), { signal });
 		}
+		await context.resume();
+		signal.throwIfAborted();
 		await stt.loadMicrophoneWorklet(context);
 		signal.throwIfAborted();
 		const recorder = session.recorder = new AudioWorkletNode(context, "susi-microphone", {

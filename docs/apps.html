@@ -4,19 +4,20 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>Saved Web Apps and ZIP Export · SUSI Builder</title>
-		<meta name="description" content="Create, open, and organize web apps in SUSI Builder. Pin projects to Home, edit them in Code Studio, or download a standalone ZIP." />
-		<meta name="keywords" content="saved web apps, app launcher, project ZIP download, static web hosting" />
+		<title>Web Apps · ZIP Import and Export · SUSI Builder</title>
+		<meta name="description" content="Create, open, and organize web apps in SUSI Builder. Upload an app ZIP containing index.html, pin projects to Home, or download a standalone ZIP." />
+		<meta name="keywords" content="saved web apps, app launcher, app ZIP upload, project ZIP download, static web hosting" />
 		<link rel="canonical" href="https://susi.ai/apps.html" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/apps.html" />
-		<meta property="og:title" content="Saved Web Apps and ZIP Export · SUSI Builder" />
-		<meta property="og:description" content="Create, open, and organize web apps in SUSI Builder. Pin projects to Home, edit them in Code Studio, or download a standalone ZIP." />
+		<meta property="og:title" content="Web Apps · ZIP Import and Export · SUSI Builder" />
+		<meta property="og:description" content="Create, open, and organize web apps in SUSI Builder. Upload an app ZIP containing index.html, pin projects to Home, or download a standalone ZIP." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
 		<link rel="stylesheet" href="css/select.css" />
 		<link rel="stylesheet" href="css/context-help.css" />
+		<script defer src="js/gallery-upload.js"></script>
 		<script defer src="js/quest-journal.js"></script>
 		<script defer src="js/context-help.js"></script>
 		<link rel="stylesheet" href="css/projects.css" />
@@ -38,13 +39,17 @@
 				<p><b>View</b> opens the copy saved in this browser. To share your app, choose <b>Download as ZIP</b> beside <b>View</b> on its card.</p>
 				<p>Send the ZIP to someone. They can unzip it and open <code>index.html</code> in their browser. For a public link, publish the unzipped files on a static web host.</p>
 			</div>
-			<p>Choose a saved web app to preview or download as a ZIP. Open its project in <a href="build_codingagent.html">Coding Agent</a> or <a href="build_codestudio.html">Code Studio</a>, or use its star to pin it to Home.</p>
+			<p>Drop a ZIP containing <code>index.html</code> on <strong>Upload App</strong>, or choose a saved app to preview or download. Open its project in <a href="app_build_codingagent.html">Coding Agent</a> or <a href="app_build_codestudio.html">Code Studio</a>, or use its star to pin it to Home.</p>
 		</header>
 		<main id="layout">
 			<p id="project-status" data-vfs-open-status role="status" hidden></p>
 			<p id="project-loading" role="status">Loading apps…</p>
 			<ul id="project-list" aria-label="Apps" aria-busy="true">
 				<li id="project-new-tile"><button id="project-new" type="button" disabled>New App</button></li>
+				<li class="gallery-upload" id="apps-upload-tile">
+					<button type="button" class="workspace-new" aria-label="Upload App" disabled>Upload App<small>Drop a ZIP or choose a file</small></button>
+					<input type="file" accept=".zip,application/zip" hidden />
+				</li>
 			</ul>
 		</main>
 		<dialog id="project-dialog" aria-labelledby="project-dialog-title">

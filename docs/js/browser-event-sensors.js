@@ -49,8 +49,7 @@ class BrowserEventSensor extends EventTarget {
 			return writes;
 		};
 		try {
-			await runSensor(this.queue.sensor, signal, () =>
-				this.listen(options, { signal, deliver, fail, status: activity => { if (!draining && !signal.aborted) this.status(activity); } }));
+			await this.listen(options, { signal, deliver, fail, status: activity => { if (!draining && !signal.aborted) this.status(activity); } });
 		} catch (error) { fail(error); }
 	}
 }
@@ -78,9 +77,9 @@ function observePageElement({ address, selector, attribute, container }, { signa
 	if (typeof MutationObserver === "undefined") throw new Error("This browser does not support DOM observation.");
 	const url = new URL(address, location.href);
 	if (!["https:", "http:"].includes(url.protocol) || url.origin !== location.origin || url.username || url.password) {
-		throw new Error("Choose an HTTP or HTTPS page on the same origin as Sensors. For local files, serve Builder on localhost.");
+		throw new Error("Choose an HTTP or HTTPS page on the same origin as Builder. For local files, serve Builder on localhost.");
 	}
-	if (url.pathname === location.pathname) throw new Error("Choose a page other than Sensors to avoid observing its delivery queue.");
+	if (url.pathname === location.pathname) throw new Error("Choose a different page to avoid observing this sensor’s own delivery queue.");
 	document.createDocumentFragment().querySelector(selector); // Validate before loading the page.
 	const frame = document.createElement("iframe");
 	frame.title = "Live page monitored for element changes";

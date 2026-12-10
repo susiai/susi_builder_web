@@ -1,0 +1,190 @@
+.wireframe-workspace {
+	display: grid;
+	grid-template-columns: minmax(17rem, 0.72fr) minmax(0, 1.65fr);
+	align-items: start;
+	gap: clamp(0.85rem, 2.2vw, 1.75rem);
+}
+
+.wireframe-controls,
+.wireframe-preview,
+.wireframe-chat,
+.wireframe-help {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-background-box);
+}
+
+.wireframe-controls,
+.wireframe-chat,
+.wireframe-help {
+	padding: var(--panel-padding);
+}
+
+.wireframe-controls {
+	display: grid;
+	gap: 0.85rem;
+}
+
+#wireframe-path { display: block; margin-top: .25rem; overflow-wrap: anywhere; }
+#wireframe-file-controls:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: .55rem; }
+.wireframe-controls > [hidden] { display: none; }
+
+.wireframe-field,
+.wireframe-chat,
+.wireframe-preview,
+.wireframe-status {
+	min-width: 0;
+	margin: 0;
+}
+
+.wireframe-action-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: stretch;
+	gap: 0.55rem;
+}
+
+.wireframe-action-row :is(input, select, textarea) {
+	min-width: 0;
+	margin: 0;
+}
+
+.wireframe-secondary {
+	border-color: var(--color-border);
+	background: var(--color-surface-raised);
+	color: var(--color-foreground);
+}
+
+.wireframe-secondary:hover:enabled {
+	border-color: var(--color-signal);
+	background: var(--color-surface-inset);
+	color: var(--color-foreground);
+}
+
+.wireframe-status {
+	color: var(--color-muted);
+	font-size: 0.86rem;
+	overflow-wrap: anywhere;
+}
+
+.wireframe-status[data-error] { color: #ffacc9; }
+.wireframe-status:empty { display: none; }
+
+.wireframe-view {
+	display: grid;
+	gap: 0.65rem;
+	min-width: 0;
+	margin: 0;
+	padding: 0.65rem 0 0;
+	border: 0;
+	border-top: 1px solid var(--color-line);
+}
+
+.wireframe-view legend {
+	padding: 0 0.5rem 0 0;
+	color: var(--color-foreground);
+	font-weight: 650;
+}
+
+.wireframe-range {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: baseline;
+}
+
+.wireframe-range label { margin-bottom: 0.12rem; }
+.wireframe-range output { color: var(--color-signal); font: 0.8rem var(--font-mono); }
+.wireframe-range input[type="range"] {
+	grid-column: 1 / -1;
+	margin: 0;
+	padding: 0;
+	accent-color: #85dfff;
+}
+
+.wireframe-preview {
+	overflow: hidden;
+	background: #060c1a;
+}
+
+.wireframe-screen {
+	position: relative;
+	isolation: isolate;
+	min-height: 15rem;
+	aspect-ratio: 1.85;
+	background:
+		radial-gradient(ellipse at 50% 43%, #16365980, transparent 62%),
+		radial-gradient(ellipse at 50% 100%, #2f1e4a95, transparent 64%),
+		repeating-linear-gradient(0deg, #76bafd0b 0 1px, transparent 1px 3px),
+		linear-gradient(90deg, #74abeb15 1px, transparent 1px) center / 2.25rem 2.25rem,
+		linear-gradient(#74abeb15 1px, transparent 1px) center / 2.25rem 2.25rem,
+		#060c1a;
+}
+
+.wireframe-screen::after {
+	position: absolute;
+	inset: 0.75rem;
+	background:
+		linear-gradient(#8fd8fc7d, #8fd8fc7d) left top / 1.3rem 1px,
+		linear-gradient(#8fd8fc7d, #8fd8fc7d) left top / 1px 1.3rem,
+		linear-gradient(#8fd8fc7d, #8fd8fc7d) right bottom / 1.3rem 1px,
+		linear-gradient(#8fd8fc7d, #8fd8fc7d) right bottom / 1px 1.3rem;
+	background-repeat: no-repeat;
+	pointer-events: none;
+	content: "";
+}
+
+#wireframe-canvas {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.wireframe-empty:not([hidden]) {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	margin: 0;
+	padding: 1rem;
+	color: var(--color-muted);
+	text-align: center;
+}
+
+.wireframe-preview figcaption,
+.wireframe-chat-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.45rem 1rem;
+}
+
+.wireframe-preview figcaption {
+	padding: 0.6rem 0.85rem;
+	border-top: 1px solid var(--color-line);
+	overflow-wrap: anywhere;
+}
+
+#wireframe-preview-stats {
+	color: var(--color-muted);
+	font: 0.8rem var(--font-mono);
+}
+
+.wireframe-chat h2 { margin-bottom: 0.7rem; }
+.wireframe-chat textarea { min-height: 4.1rem; }
+.wireframe-chat-footer { margin-top: 0.65rem; }
+.wireframe-chat .chat-reasoning { margin-top: 0.65rem; }
+.wireframe-reply { margin: 0.65rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wireframe-help p:last-child { margin-bottom: 0; }
+.wireframe-help summary { cursor: pointer; font-weight: 650; }
+
+@media (max-width: 49rem) {
+	.wireframe-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 32rem) {
+	.wireframe-action-row { grid-template-columns: minmax(0, 1fr); }
+	.wireframe-screen { aspect-ratio: 1.23; }
+}

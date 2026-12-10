@@ -1,16 +1,5 @@
 "use strict";
 
-const sensorHistoryDefaults = Object.freeze({ idleSeconds: 900, maxReadings: 8, keepLogs: 5 });
-
-function sensorHistoryPolicy(data) {
-	const policy = { ...sensorHistoryDefaults };
-	for (const [key, max] of Object.entries({ idleSeconds: 86400, maxReadings: 32, keepLogs: 50 })) {
-		policy[key] = data.sensorHistory?.[key] ?? policy[key];
-		if (!Number.isInteger(policy[key]) || policy[key] < 1 || policy[key] > max) throw new Error("Invalid sensor history setting: " + key);
-	}
-	return policy;
-}
-
 function sensorObservations(messages) {
 	const observations = [];
 	const calls = new Map();

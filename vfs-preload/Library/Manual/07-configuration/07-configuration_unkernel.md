@@ -1,6 +1,6 @@
 # Unkernel Relay
 
-Open [Unkernel Relay settings](https://susi.ai/configuration_unkernel.html) to route the [Debian Linux Terminal](../05-build-tools/02-build_unkernel-linux-bash.md) through a Wisp v1 TCP proxy. With a local relay, guest tools such as curl and Git use your computer’s network connection. Choose a relay you trust with the destination names and the contents of unencrypted connections.
+Open [Unkernel Relay settings](https://susi.ai/configuration_unkernel.html) to route the [Debian Linux Terminal](../05-build-tools/02-app_build_unkernel-linux-bash.md) through a Wisp v1 TCP proxy. With a local relay, guest tools such as curl and Git use your computer’s network connection. Choose a relay you trust with the destination names and the contents of unencrypted connections.
 
 ## Start the relay on the host
 

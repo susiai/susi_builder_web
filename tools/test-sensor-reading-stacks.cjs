@@ -13,7 +13,7 @@ test("each sensor can discard any retained reading before delivery", { skip: !ch
 	t.after(() => browser.close());
 	const page = await browser.newPage();
 	await page.clock.install();
-	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/configuration_sensors.html")).href);
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/robot_configuration_sensors.html")).href);
 	await page.waitForSelector("#terminal-toggle:enabled");
 	await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
 	const tags = await page.locator("h2 .sensor-tag").allTextContents();

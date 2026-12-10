@@ -1,0 +1,12 @@
+/* Capability details are shared by archetypes, drafts and running instances. */
+.robot-capabilities { min-width: 0; margin: .8rem 0; overflow-wrap: anywhere; }
+.robot-capabilities summary { cursor: pointer; font-weight: 600; }
+.robot-capabilities .capability-body { padding: .5rem 0; font-size: .9rem; }
+.capability-body ul { list-style: none; margin: 0 0 .75rem; padding: 0; }
+.capability-body li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .65rem; padding: .55rem 0; border-bottom: 1px solid var(--color-line); }
+.capability-body li strong { display: flex; align-items: center; gap: .4rem; }
+.capability-body li img { width: 1.15rem; height: 1.15rem; }
+.capability-body li > :last-child { grid-column: 1 / -1; }
+.capability-body details { margin-top: .65rem; }
+.capability-body code { white-space: normal; }
+@media (max-width: 620px) { .capability-body li { grid-template-columns: minmax(0, 1fr); } }

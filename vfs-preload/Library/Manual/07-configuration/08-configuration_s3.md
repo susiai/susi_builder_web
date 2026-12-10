@@ -1,6 +1,6 @@
 # S3 bucket mounts
 
-Use **Configuration → S3** to connect a local folder served by rclone or a bucket on a path-style S3-compatible server. Each named bucket appears at `/mnt/<bucket>/` in Builder and `~/susi/mnt/<bucket>/` in the full [Linux Terminal](../05-build-tools/02-build_unkernel-linux-bash.md).
+Use **Configuration → S3** to connect a local folder served by rclone or a bucket on a path-style S3-compatible server. Each named bucket appears at `/mnt/<bucket>/` in Builder and `~/susi/mnt/<bucket>/` in the full [Linux Terminal](../05-build-tools/02-app_build_unkernel-linux-bash.md).
 
 On wide screens, **Add a mount** is on the left. **Mounted buckets** and the setup help are on the right. On narrow screens the form comes first.
 
@@ -10,7 +10,7 @@ On wide screens, **Add a mount** is on the left. **Mounted buckets** and the set
 2. In Bash run `./connect.sh demo "$HOME/Sites/My project" susi`. In PowerShell run `.\connect.ps1 demo 'C:\Sites\My project' susi`. Replace `demo` with your bucket name and the quoted path with an existing folder. The optional third argument sets the access key. Leave the host terminal open while sharing and press Ctrl+C there to stop the server.
 3. Enter the **Server endpoint**, **Bucket name**, **Access key**, **Secret key** and **Signing region**. The launcher prints the connection details. The default access key is `susi` and the local signing region is `us-east-1`.
 4. Select **Test connection** to verify read access using a signed bucket listing. **Save mount** adds the row to **Mounted buckets**. Add another row for each additional bucket. Bucket names must be unique across mounted servers.
-5. In [File Explorer](../05-build-tools/04-build_explorer.md) open `/mnt/demo/`. In Linux, `cd ~/susi/mnt/demo` and use `ls`, `cat` or shell redirection. Changes go to the server. The same host folder can also be served by a static HTTP server for website previews.
+5. In [File Explorer](../05-build-tools/04-app_build_explorer.md) open `/mnt/demo/`. In Linux, `cd ~/susi/mnt/demo` and use `ls`, `cat` or shell redirection. Changes go to the server. The same host folder can also be served by a static HTTP server for website previews.
 
 ## Edit, disconnect and recover
 

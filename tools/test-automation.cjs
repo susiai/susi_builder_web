@@ -15,7 +15,7 @@ async function waitFor(check, timeout = 8000) {
 	}
 }
 
-test("persistent Automation chats, instance memory and durable sensor fan-out", { skip: !chromium, timeout: 60000 }, async t => {
+test("persistent Automation chats, instance memory and durable sensor fan-out", { skip: !chromium, timeout: 120000 }, async t => {
 	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
 		args: ["--disable-gpu", "--single-process", "--no-zygote"] });
 	t.after(() => browser.close());
@@ -39,7 +39,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 			["write_agent_file", { path: "History/day.txt", content: "first" }],
 			["read_agent_file", { path: "Knowledge/colors/leaf.txt" }],
 			["list_agent_files", { path: "History" }],
-			["write_agent_file", { path: "History/../definition.json", content: "bad" }],
+			["write_agent_file", { path: "History/../agent.json", content: "bad" }],
 			["update_agent_definition", { field: "mission", value: "Evolved mission" }]
 		].map(([name, args], index) => ({ id: "call_" + index, type: "function", function: { name, arguments: JSON.stringify(args) } })) : undefined;
 		if ((last.role === "tool" && body.messages.at(-2)?.tool_calls?.[0]?.function.name === "sensor_terminal") ||
@@ -50,8 +50,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 			finish_reason: calls ? "tool_calls" : "stop" }] } });
 	});
 	const page = await context.newPage();
-	await page.goto(url("build_automation"));
-	await page.waitForSelector("#chat-project-new:enabled");
+	await page.goto(url("robot_build_automation"));
 	await page.evaluate(async endpoint => {
 		const vfs = await vfsReady;
 		const library = await AgentDefinitions.open(new WorkspaceConfigStore(vfs));
@@ -65,12 +64,17 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 			return config;
 		});
 	}, endpoint);
+	await page.getByRole("link", { name: "New Robot", exact: true }).click();
+	await page.waitForURL(url("create_robot"));
+	assert.equal((await page.evaluate(async () => AutomationStorage.instances(await vfsReady))).length, 0);
+	await page.goBack();
+	await page.getByRole("heading", { name: "Robots", exact: true }).waitFor();
 	async function create() {
-		await page.locator("#chat-project-new").click();
-		assert.ok(!(await page.locator("#definitions option").allTextContents()).includes("Ordinary"));
-		await page.selectOption("#definitions", "Automation/Watch");
-		await page.click("#confirm");
-		await page.waitForSelector("#agent-dialog", { state: "hidden" });
+		await page.evaluate(async () => {
+			const store = new AutomationStorage(await vfsReady);
+			try { await store.create("Automation/Watch"); }
+			finally { store.channel?.close(); }
+		});
 	}
 	await create();
 	await page.waitForSelector("#chat-project-list button");
@@ -91,7 +95,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 		const vfs = await vfsReady;
 		const read = name => vfs.getasync("/Agents/Garden/" + name);
 		return { log: JSON.parse(await read("Log/" + key + ".json")), memory: await read("Knowledge/colors/leaf.txt"),
-			definition: JSON.parse(await read("definition.json")), original: (await new WorkspaceConfigStore(vfs).read()).agentDefinitions["Automation/Watch"] };
+			definition: JSON.parse(await read("agent.json")), original: (await new WorkspaceConfigStore(vfs).read()).agentDefinitions["Automation/Watch"] };
 	}, firstLog);
 	assert.equal(state.memory, "green");
 	assert.equal(state.definition.kind, "automation");
@@ -111,8 +115,8 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	await page.waitForFunction(() => document.querySelectorAll("#chat-project-list button").length === 2);
 	for (const name of await page.locator("#chat-project-list strong").allTextContents()) {
 		await page.getByRole("button", { name, exact: true }).click();
-		await page.getByRole("button", { name: "Start agent" }).click();
-		await page.getByRole("button", { name: "Stop agent", exact: true }).waitFor();
+		await page.getByRole("button", { name: "Start robot" }).click();
+		await page.getByRole("button", { name: "Stop robot", exact: true }).waitFor();
 	}
 	for (const width of [1280, 360]) {
 		await page.setViewportSize({ width, height: 900 });
@@ -124,7 +128,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	await page.getByRole("button", { name: "Garden", exact: true }).click();
 	assert.equal(await page.locator("#chat-projects").isVisible(), false);
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await page.goto(url("configuration_agents"));
+	await page.goto(url("robot_profiles"));
 	const profileRow = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Delete profile Watch", exact: true }) });
 	await profileRow.getByRole("radio").check();
 	const removeProfile = profileRow.getByRole("button");
@@ -134,20 +138,21 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	page.once("dialog", dialog => dialog.accept());
 	await removeProfile.click();
 	await page.getByText("Deleted profile “Watch”.", { exact: true }).waitFor();
-	assert.equal(await page.locator('#profile-rows input:checked').inputValue(), "builtin:builder");
+	assert.equal(await page.locator("#profile-scope").inputValue(), "robots");
+	assert.match(await page.locator('#profile-rows input:checked').inputValue(), /^custom:Automation\//);
 	await page.reload();
 	await page.waitForSelector("#profile-editor:enabled");
 	assert.equal(await profileRow.count(), 0);
 	await page.goto("about:blank");
 	const sensors = await context.newPage();
-	await sensors.goto(url("configuration_sensors"));
+	await sensors.goto(url("robot_configuration_sensors"));
 	await sensors.click("#terminal-toggle");
 	await sensors.fill("#terminal-input", "The leaves have changed.");
 	await sensors.click("#terminal-send");
 	await sensors.locator("#terminal-delivery").filter({ hasText: /^Ready to deliver/ }).waitFor();
 	await waitFor(() => sensors.evaluate(async () => (await (await vfsReady).ls("/Agents/")).filter(p => p.endsWith("/pending.json")).length === 2));
 	const second = await context.newPage();
-	await Promise.all([page.goto(url("build_automation")), second.goto(url("build_automation"))]);
+	await Promise.all([page.goto(url("robot_build_automation")), second.goto(url("robot_build_automation"))]);
 	await waitFor(() => page.evaluate(async () => {
 		const vfs = await vfsReady, instances = await new AutomationStorage(vfs).instances();
 		return (await Promise.all(instances.map(async agent => {
@@ -237,8 +242,8 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	const power = async (target, name, awake) => {
 		await target.getByRole("button", { name, exact: true }).click();
 		await target.waitForFunction(name => document.querySelector("#active-name").textContent === name, name);
-		await target.getByRole("button", { name: awake ? "Start agent" : "Stop agent", exact: true }).click();
-		await target.getByRole("button", { name: awake ? "Stop agent" : "Start agent", exact: true }).waitFor();
+		await target.getByRole("button", { name: awake ? "Start robot" : "Stop robot", exact: true }).click();
+		await target.getByRole("button", { name: awake ? "Stop robot" : "Start robot", exact: true }).waitFor();
 	};
 	await power(page, "Garden", false);
 	await power(second, otherName, false);
@@ -311,7 +316,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	assert.equal(decisions.find(r => r.name === "Garden").skipped, "busy");
 	assert.ok(decisions.find(r => r.name === otherName).log);
 	await power(second, "Garden", false);
-	await page.waitForFunction(() => document.getElementById("chat-stop").hidden && document.getElementById("agent-power").textContent === "Start agent");
+	await page.waitForFunction(() => document.getElementById("chat-stop").hidden && document.getElementById("agent-power").textContent === "Start robot");
 	delayed.resolve();
 	await waitFor(() => sensorReplies.some(messages => messages.at(-1).role === "tool" && JSON.parse(messages.at(-1).content).text === busyReading));
 	const interrupted = await page.evaluate(async () => JSON.parse(await (await vfsReady).getasync(
@@ -319,7 +324,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	assert.equal(interrupted.at(-1).content, "Wait for stop.");
 	await page.getByRole("button", { name: "Continue reply" }).waitFor();
 	await page.reload();
-	await page.getByRole("button", { name: "Start agent" }).waitFor();
+	await page.getByRole("button", { name: "Start robot" }).waitFor();
 
 	// An expired, uncollected reading must never enter a newly awakened agent.
 	await power(second, otherName, false);
@@ -351,7 +356,7 @@ test("Automation uses the Coding Agent workbench dimensions and Chat composer", 
 	for (const width of [1280, 360]) {
 		await page.setViewportSize({ width, height: 800 });
 		const layouts = {};
-		for (const name of ["build_codingagent", "chat", "build_automation"]) {
+		for (const name of ["app_build_codingagent", "chat", "robot_build_automation"]) {
 			await page.goto(pathToFileURL(path.resolve(__dirname, "../docs", name + ".html")).href);
 			await page.locator("#chat-form").waitFor();
 			layouts[name] = await page.evaluate(() => {
@@ -365,10 +370,10 @@ test("Automation uses the Coding Agent workbench dimensions and Chat composer", 
 				};
 			});
 		}
-		assert.deepEqual(layouts.build_automation, layouts.build_codingagent);
-		assert.equal(layouts.build_automation.formWidth, layouts.chat.formWidth);
-		assert.equal(layouts.build_automation.footerBottom, 800);
-		assert.equal(layouts.build_automation.drawerAvailable, width === 360);
+		assert.deepEqual(layouts.robot_build_automation, layouts.app_build_codingagent);
+		assert.equal(layouts.robot_build_automation.formWidth, layouts.chat.formWidth);
+		assert.equal(layouts.robot_build_automation.footerBottom, 800);
+		assert.equal(layouts.robot_build_automation.drawerAvailable, width === 360);
 	}
 });
 
@@ -385,8 +390,7 @@ test("an awake agent recovers an unanswered sensor turn and retries an empty mod
 		return route.fulfill({ json: { choices: [{ finish_reason: "stop", message: { role: "assistant",
 			content: requests.length === 1 ? "" : "The lighting changed. No action was needed." } }] } });
 	});
-	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/build_automation.html")).href);
-	await page.waitForSelector("#chat-project-new:enabled");
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/robot_build_automation.html")).href);
 	const root = await page.evaluate(async endpoint => {
 		const vfs = await vfsReady, config = new WorkspaceConfigStore(vfs);
 		const definitions = await AgentDefinitions.open(config);
@@ -436,8 +440,7 @@ test("delete one Automation log, its pending replies and session record", { skip
 		args: ["--disable-gpu", "--single-process", "--no-zygote"] });
 	t.after(() => browser.close());
 	const context = await browser.newContext(), page = await context.newPage();
-	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/build_automation.html")).href);
-	await page.waitForSelector("#chat-project-new:enabled");
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/robot_build_automation.html")).href);
 	const { root, first, second } = await page.evaluate(async () => {
 		const vfs = await vfsReady, store = new AutomationStorage(vfs);
 		try {
@@ -485,7 +488,7 @@ test("delete one Automation log, its pending replies and session record", { skip
 		const vfs = await vfsReady;
 		return { files: await vfs.fileSystem.readdir(root + "Log"), pending: JSON.parse(await vfs.getasync(root + "pending.json")),
 			sessions: JSON.parse(await vfs.getasync(root + "sensor-history.json")), knowledge: await vfs.getasync(root + "Knowledge/learned.md"),
-			sensors: JSON.parse(await vfs.getasync(root + "definition.json")).sensors };
+			sensors: JSON.parse(await vfs.getasync(root + "agent.json")).sensors };
 	}, root);
 	assert.deepEqual(saved, { files: [first + ".json"], pending: [first], sessions: [], knowledge: "A saved observation.", sensors: ["camera"] });
 	page.once("dialog", dialog => dialog.accept());

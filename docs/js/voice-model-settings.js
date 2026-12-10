@@ -20,29 +20,36 @@
 		const method = form.elements[`${prefix}-provider`];
 		const provider = field("provider-options");
 		const browserSettings = field("browser-settings"), apiSettings = field("api-settings");
+		const systemSettings = field("system-settings");
 		const submit = field(submitName), cancel = field("cancel"), progress = field("progress"), status = field("status");
 		const showStatus = (message, error) => notice(status, message, error);
 		const testForm = field("test-form"), testInput = field("test-input"), testStatus = field("test-status");
 		const runTest = field("test-run"), stopTest = field("test-stop");
+		const systemAvailable = prefix === "speech" ? Boolean(stt.systemRecognizer()) : tts.systemAvailable();
 		let testController;
 
 		function renderProvider(savedProvider, { locked, downloading, checking = false }) {
 			const local = method.value === "browser";
 			const api = method.value === "api";
-			testForm.hidden = !local && !api;
+			const system = method.value === "system";
+			testForm.hidden = method.value === "off";
 			stopTest.hidden = !testController;
 			locked ||= Boolean(testController);
-			runTest.disabled = testInput.disabled = locked || checking || testForm.hidden;
+			runTest.disabled = testInput.disabled = locked || (local && checking) || testForm.hidden || (system && !systemAvailable);
 			provider.disabled = locked;
 			browserSettings.hidden = !local;
 			browserSettings.disabled = locked || !local || checking;
 			apiSettings.hidden = !api;
 			apiSettings.disabled = locked || !api;
+			if (systemSettings) {
+				systemSettings.hidden = !system;
+				systemSettings.disabled = locked || !system || !systemAvailable;
+			}
 			cancel.hidden = progress.hidden = !local || !downloading;
-			submit.hidden = !local && !api && savedProvider === "off";
-			submit.disabled = locked || submit.hidden;
+			submit.hidden = method.value === "off" && savedProvider === "off";
+			submit.disabled = locked || submit.hidden || (system && !systemAvailable);
 			if (!local) {
-				submit.textContent = api ? "Save API settings" : offLabel;
+				submit.textContent = api ? "Save API settings" : system ? (prefix === "speech" ? "Save recognition settings" : "Save system voice") : offLabel;
 			}
 			return local && !testController;
 		}
@@ -84,7 +91,7 @@
 					if (controller.signal.aborted) report("Test stopped.");
 					else notice(testStatus, error.message || String(error), true);
 				} finally {
-					release();
+					release?.();
 					testController = undefined;
 					render();
 				}
@@ -166,10 +173,26 @@
 		const languageOptions = [...stt.languages].map(code => new Option(languageNames.of(code), code));
 		for (const option of languageOptions.sort((a, b) => a.text.localeCompare(b.text, "en"))) language.add(option);
 
+		const systemLanguage = field("system-language");
+		systemLanguage.options[0].text = "Browser language (" + navigator.language + ")";
+		for (const option of languageOptions) systemLanguage.add(option.cloneNode(true));
+		const available = Boolean(stt.systemRecognizer());
+		provider.querySelector('[value="system"]').disabled = !available;
+		field("system-support").hidden = available;
+
 		const selection = () => stt.models.find(item => item.id === model.value);
 		testInput.accept = stt.audioAccept;
 		bindTest(render, async (signal, report) => {
-			const settings = method.value === "api" ? stt.apiFormSettings(endpoint.value, apiModel.value, apiKey.value) :
+			if (method.value === "system" && !testInput.files.length) {
+				report("Say a short phrase, then pause.");
+				const transcript = await stt.recognizeOnce(systemLanguage.value || navigator.language, signal, recognition => {
+					recognition.continuous = false;
+					recognition.start();
+				});
+				return "Transcript: " + transcript;
+			}
+			const settings = method.value === "system" ? { provider: "system", language: systemLanguage.value || navigator.language } :
+				method.value === "api" ? stt.apiFormSettings(endpoint.value, apiModel.value, apiKey.value) :
 				{ provider: "browser", model: selection(), device: device.value, language: language.value };
 			const audio = testInput.files[0] || await loadTranscriptionSample();
 			const transcript = await stt.transcribe(vfs, settings, audio, report, signal);
@@ -177,6 +200,10 @@
 		}, stt.close);
 
 		function render() {
+			const system = method.value === "system";
+			field("test-help").hidden = system;
+			field("system-test-help").hidden = !system;
+			field("test-run").textContent = system && !testInput.files.length ? "Test microphone" : "Test transcription";
 			filePermission.hidden = location.protocol !== "file:" || method.value === "off";
 			const locked = !vfs || Boolean(operation);
 			if (!renderProvider(savedProvider, { locked, downloading: operation && files?.length })) return;
@@ -212,7 +239,8 @@
 			if (method.value !== "browser" || !selected) return;
 			try {
 				const [next, missing] = await Promise.all([
-					stt.activeSettings(vfs), stt.missingAssets(vfs, selected, device.value)
+					savedProvider === "browser" ? stt.activeSettings(vfs) : undefined,
+					stt.missingAssets(vfs, selected, device.value)
 				]);
 				if (id !== request) return;
 				active = next;
@@ -228,6 +256,7 @@
 			showStatus("");
 			refresh();
 		});
+		testInput.addEventListener("change", render);
 		endpoint.addEventListener("input", () => { apiKey.value = ""; });
 		bindApiPresets(stt, "audio/transcriptions");
 
@@ -258,8 +287,14 @@
 			progress.removeAttribute("value");
 			render();
 			try {
+				if (mode === "system") {
+					if (!await stt.saveSettings({ provider: "system", systemLanguage: systemLanguage.value })) throw new Error("Could not save system speech recognition.");
+					savedProvider = mode;
+					showStatus("System speech recognition saved.");
+					return;
+				}
 				if (mode === "off") {
-					if (!await pageSettings.save("speech", { provider: "off" })) throw new Error("Could not turn off speech to text.");
+					if (!await stt.saveSettings({ provider: "off" })) throw new Error("Could not turn off speech to text.");
 					active = undefined;
 					savedProvider = "off";
 					showStatus("Speech to text is off.");
@@ -277,7 +312,7 @@
 				await checkSpeechDevice(backend);
 				await stt.download(vfs, selected, reportDownload, controller.signal, backend);
 				controller.signal.throwIfAborted();
-				if (!await pageSettings.save("speech", settings)) {
+				if (!await stt.saveSettings(settings)) {
 					throw new Error("The files are downloaded, but the selection could not be saved.");
 				}
 				savedProvider = "browser";
@@ -295,8 +330,8 @@
 		try {
 			const ready = await window.vfsReady;
 			const settings = await pageSettings.read("speech");
-			savedProvider = settings.provider === "api" ? "api" :
-				settings.provider !== "off" && stt.models.some(item => item.id === settings.model) ? "browser" : "off";
+			savedProvider = stt.providerFor(settings);
+			systemLanguage.value = settings.systemLanguage ?? settings.robotMicrophoneLanguage ?? "";
 			method.value = savedProvider;
 			endpoint.value = settings.apiEndpoint || stt.apiDefaults.endpoint;
 			apiModel.value = settings.apiModel || stt.apiDefaults.model;
@@ -330,27 +365,55 @@
 		for (const [id, name] of Object.entries(tts.languages)) language.add(new Option(name, id));
 		for (const [id, name] of Object.entries(tts.voices)) voice.add(new Option(name, id));
 		for (const id of tts.apiVoices) apiVoice.add(new Option(id[0].toUpperCase() + id.slice(1), id));
-		const browserLanguage = navigator.language.split("-")[0];
+		const browserLanguage = tts.languageCode(navigator.language);
 		language.value = Object.hasOwn(tts.languages, browserLanguage) ? browserLanguage : "en";
+		const systemLanguage = field("system-language"), systemVoice = field("system-voice");
+		function updateSystemVoices(selected = systemVoice.value) {
+			const voices = window.speechSynthesis?.getVoices() ?? [];
+			const lang = systemLanguage.value || browserLanguage;
+			const codes = new Set([lang, ...Object.keys(tts.languages), ...voices.map(voice => tts.languageCode(voice.lang)).filter(Boolean)]);
+			systemLanguage.replaceChildren(...Array.from(codes).sort().map(code => new Option(tts.languages[code] || code, code)));
+			systemLanguage.value = lang;
+			const matching = voices.filter(voice => tts.languageCode(voice.lang) === lang);
+			systemVoice.replaceChildren(new Option("Automatic voice for this language", ""),
+				...matching.map(voice => new Option(voice.name + " · " + voice.lang, voice.voiceURI)));
+			if (selected && !matching.some(voice => voice.voiceURI === selected)) systemVoice.add(new Option("Saved voice (unavailable)", selected));
+			systemVoice.value = selected;
+			field("system-info").textContent = !tts.systemAvailable() ? "System speech is unavailable in this browser." :
+				voices.length && !matching.length ? "No voice is listed for this language. Install one in your system’s speech settings or choose another speech method." :
+				"Voices are supplied by your browser or operating system. Some voices use an online service.";
+		}
+		systemLanguage.addEventListener("change", () => { updateSystemVoices(""); updateSample(); });
+		window.speechSynthesis?.addEventListener("voiceschanged", () => updateSystemVoices());
+		function updateSample() {
+			const german = "Hallo! Dies ist ein Sprachtest.";
+			if (![testInput.defaultValue, german].includes(testInput.value)) return;
+			const lang = method.value === "system" ? systemLanguage.value : method.value === "browser" ? language.value : "";
+			testInput.value = lang === "de" ? german : testInput.defaultValue;
+		}
+		language.addEventListener("change", updateSample);
+		function systemSelection() { return { provider: "system", language: systemLanguage.value, voice: systemVoice.value }; }
 		bindTest(render, async (signal, report) => {
 			const text = testInput.value.trim();
 			if (!text) throw new Error("Enter some text to read aloud.");
 			const settings = method.value === "api" ? tts.apiFormSettings(apiEndpoint.value, apiModel.value, apiVoice.value, apiKey.value) :
-				{ provider: "browser", device: device.value, language: language.value, voice: voice.value };
+				method.value === "system" ? systemSelection() : { provider: "browser", device: device.value, language: language.value, voice: voice.value };
 			await tts.play(vfs, settings, text, signal, report);
 			return "Speech output test finished.";
-		}, tts.close);
+		});
+		window.addEventListener("pagehide", tts.close);
 
 		function render() {
 			const locked = !vfs || Boolean(operation);
 			if (!renderProvider(saved.provider, { locked, downloading: operation && missing?.length, checking })) return;
 			enable.disabled = locked || checking || !missing;
+			field("test-run").disabled ||= !missing || missing.length > 0;
 			enable.textContent = missing?.length === 0 ? "Apply settings" : "Download & enable";
 			if (!missing || checking) { info.textContent = checking ? "Checking Chatterbox files…" : ""; return; }
 			const bytes = missing.reduce((total, asset) => total + asset.size, 0);
 			const download = bytes ? `${formatMiB(bytes)} to download.` : "Model downloaded.";
 			const active = !missing.length && saved.provider === "browser" && tts.validSettings(saved);
-			const selected = active ? ` In Chat: ${tts.voices[saved.voice ?? "default"]} · ` +
+			const selected = active ? ` Saved voice: ${tts.voices[saved.voice ?? "default"]} · ` +
 				`${tts.languages[saved.language]} · ${saved.device.toUpperCase()}.` : "";
 			const backend = device.value === "wasm" ? wasmThreadInfo() + " WASM synthesis can take several minutes on the CPU." : "";
 			info.textContent = download + selected + backend;
@@ -371,6 +434,8 @@
 		}
 
 		provider.addEventListener("change", () => {
+			if (method.value !== "browser") tts.close();
+			updateSample();
 			showStatus("");
 			render();
 			checkLocalAssets();
@@ -398,6 +463,14 @@
 					showStatus("Speech output is off.");
 					return;
 				}
+				if (mode === "system") {
+					const selection = systemSelection();
+					const settings = { provider: mode, systemLanguage: selection.language, systemVoice: selection.voice };
+					if (!await pageSettings.save("speechOutput", settings)) throw new Error("Could not save the system voice.");
+					Object.assign(saved, settings);
+					showStatus("System voice saved for Chat and robots.");
+					return;
+				}
 				if (mode === "api") {
 					const settings = await tts.saveApiSettings(apiEndpoint.value, apiModel.value, apiVoice.value, apiKey.value);
 					apiEndpoint.value = settings.endpoint;
@@ -412,7 +485,7 @@
 				controller.signal.throwIfAborted();
 				if (!await pageSettings.save("speechOutput", selection)) throw new Error("Could not save speech output settings.");
 				saved = { ...saved, ...selection };
-				showStatus("Speech output is ready in Chat.");
+				showStatus("Speech output is ready for Chat and robots.");
 			} catch (error) {
 				showStatus(controller.signal.aborted ? "Download canceled. Select Download to resume." :
 					error.message || String(error), !controller.signal.aborted);
@@ -426,8 +499,11 @@
 		try {
 			const ready = await window.vfsReady;
 			saved = await pageSettings.read("speechOutput");
-			saved.provider = saved.provider === "api" ? "api" :
-				saved.provider !== "off" && tts.validSettings(saved) ? "browser" : "off";
+			saved.provider = tts.outputProvider(saved);
+			const preferredLanguage = saved.systemLanguage || saved.language || browserLanguage;
+			systemLanguage.add(new Option(preferredLanguage, preferredLanguage));
+			systemLanguage.value = preferredLanguage;
+			updateSystemVoices(saved.systemVoice || "");
 			method.value = saved.provider;
 			if (tts.validSettings(saved)) {
 				language.value = saved.language;
@@ -439,6 +515,7 @@
 			apiVoice.value = tts.apiVoices.includes(saved.apiVoice) ? saved.apiVoice : tts.apiDefaults.voice;
 			apiKey.value = saved.apiRequiresKey === false ? "" : tts.readApiKey(apiEndpoint.value);
 			vfs = ready;
+			updateSample();
 			render();
 			if (method.value === "api" && saved.apiRequiresKey !== false && !apiKey.value) {
 				showStatus("Enter the API key to enable speech output in this tab.");

@@ -7,13 +7,22 @@
     <loc>https://susi.ai/chat.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/build_automation.html</loc>
+    <loc>https://susi.ai/robot_build_automation.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/build_codingagent.html</loc>
+    <loc>https://susi.ai/robot_build_wireframe.html</loc>
+  </url>
+  <url>
+    <loc>https://susi.ai/app_build_codingagent.html</loc>
   </url>
   <url>
     <loc>https://susi.ai/template.html</loc>
+  </url>
+  <url>
+    <loc>https://susi.ai/create_robot.html</loc>
+  </url>
+  <url>
+    <loc>https://susi.ai/robot.html</loc>
   </url>
   <url>
     <loc>https://susi.ai/FAQ.html</loc>
@@ -37,16 +46,16 @@
     <loc>https://susi.ai/browser-lab.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/build_codestudio.html</loc>
+    <loc>https://susi.ai/app_build_codestudio.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/build_explorer.html</loc>
+    <loc>https://susi.ai/app_build_explorer.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/build_table.html</loc>
+    <loc>https://susi.ai/app_build_table.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/build_unkernel-linux-bash.html</loc>
+    <loc>https://susi.ai/app_build_unkernel-linux-bash.html</loc>
   </url>
   <url>
     <loc>https://susi.ai/configuration_browser.html</loc>
@@ -55,7 +64,7 @@
     <loc>https://susi.ai/configuration_mcp.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/configuration_agents.html</loc>
+    <loc>https://susi.ai/robot_profiles.html</loc>
   </url>
   <url>
     <loc>https://susi.ai/configuration_tools.html</loc>
@@ -70,7 +79,10 @@
     <loc>https://susi.ai/configuration_workspace.html</loc>
   </url>
   <url>
-    <loc>https://susi.ai/configuration_sensors.html</loc>
+    <loc>https://susi.ai/robot_configuration_sensors.html</loc>
+  </url>
+  <url>
+    <loc>https://susi.ai/robot_configuration_emitter.html</loc>
   </url>
   <url>
     <loc>https://susi.ai/library_about.html</loc>

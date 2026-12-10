@@ -11,10 +11,14 @@
 	const builtins = WorkstationToolRegistry.configurableTools().map(tool => tool.function);
 	const drafts = new Map();
 	const profiles = new Map();
-	const typeLabels = { prompt: "Built-in", builtin: "Workspace", coding: "Coding Agent", automation: "Automation" };
+	const typeLabels = { automation: "Robot", builtin: "Workspace", coding: "Coding Agent", prompt: "Built-in" };
 	let library, store, config, settings, original, baseline, defaults, active;
 	let schemas = builtins;
-	let busy = false;
+	let busy = false, report;
+	const scope = el("profile-scope");
+	function filterProfiles() {
+		for (const profile of profiles.values()) profile.row.hidden = scope.value === "robots" && profile.type !== "automation";
+	}
 
 	function notice(message, error = false) {
 		el("profile-status").textContent = message;
@@ -96,6 +100,11 @@
 		const data = { useCase: purpose.value, systemPrompt: prompt.value };
 		if (active.type !== "prompt") data.tools = selectedTools();
 		if (active.type === "automation") {
+			const checked = [...el("profile-emitters").querySelectorAll("input:checked")].map(box => box.value);
+			const prior = baseline.robot.emitters;
+			data.robot = { ...baseline.robot, wireframe: el("profile-wireframe").value,
+				emitters: [...prior.filter(key => checked.includes(key)), ...checked.filter(key => !prior.includes(key))] };
+			data.sensorHistory = Object.fromEntries(Object.keys(sensorHistoryDefaults).map(key => [key, el("profile-" + key).valueAsNumber]));
 			Object.assign(data, { mission: mission.value, knowledge: knowledge.value, sensors: selectedSensors() });
 		}
 		if (active.id === "prompt:coding") data.selectedTextInstructions = selection.value;
@@ -107,8 +116,11 @@
 	}
 	function edited() {
 		const data = values();
+		el("robot-capabilities").hidden = active.type !== "automation";
+		if (active.type === "automation") report.update(active.key, data);
 		const changed = Object.keys(changes(data)).length > 0;
 		save.disabled = !changed;
+		el("profile-create-robot").hidden = changed || active.type !== "automation";
 		el("tool-count").textContent = data.tools ? "(" + data.tools.length + " selected)" : "";
 		const coding = active.id === "prompt:coding";
 		const needsPrompt = ["prompt:chat-title", "prompt:chat-summary"].includes(active.id);
@@ -146,6 +158,24 @@
 		const automation = active.type === "automation";
 		el("profile-sensor-field").disabled = !automation;
 		mission.disabled = knowledge.disabled = !automation;
+		el("profile-body").hidden = !automation;
+		for (const key of Object.keys(sensorHistoryDefaults)) {
+			const field = el("profile-" + key);
+			field.disabled = !automation;
+			field.value = data.sensorHistory?.[key] ?? "";
+		}
+		if (automation) {
+			const body = data.robot;
+			selectRobotWireframe(el("profile-wireframe"), body.wireframe);
+			el("profile-create-robot").href = "create_robot.html?archetype=" + encodeURIComponent(AgentDefinition.localName(active.key));
+			el("profile-emitters").replaceChildren(...[...new Set([...emitterTools.keys(), ...body.emitters])].map(key => {
+				const label = document.createElement("label");
+				const box = document.createElement("input");
+				Object.assign(box, { type: "checkbox", value: key, checked: body.emitters.includes(key) });
+				label.append(box, emitterTools.get(key)?.title ?? key + " (unavailable)");
+				return label;
+			}));
+		}
 		for (const id of ["mission-help", "knowledge-help"]) el(id).hidden = !automation;
 		mission.value = data.mission ?? "";
 		knowledge.value = data.knowledge ?? "";
@@ -165,6 +195,8 @@
 	}
 	async function select(id) {
 		active = profiles.get(id);
+		if (active.type !== "automation") scope.value = "all";
+		filterProfiles();
 		active.radio.checked = true;
 		const name = active.key;
 		baseline = defaults = undefined;
@@ -187,11 +219,20 @@
 			const { useCase, systemPrompt, selectedTextInstructions } = original;
 			baseline = { useCase, systemPrompt };
 			if (original.kind === "automation") {
-				Object.assign(baseline, { mission: original.mission, knowledge: original.knowledge, sensors: original.sensors });
+				Object.assign(baseline, { mission: original.mission, knowledge: original.knowledge, sensors: original.sensors,
+					sensorHistory: sensorHistoryPolicy(original), robot: { ...original.startingRobotBody(config),
+						wireframe: original.robot?.wireframe || robotDefaultWireframe } });
 			}
 			if (selectedTextInstructions !== undefined) baseline.selectedTextInstructions = selectedTextInstructions;
 			if (active.custom) {
 				const profile = customAgentProfile(original);
+				if (original.kind === "automation") {
+					const choices = robotToolChoices(config);
+					schemas = schemas.filter(tool => choices.has(tool.name) || profile.tools.includes(tool.name));
+				}
+				for (const tool of profile.tools) {
+					if (!schemas.some(schema => schema.name === tool)) schemas = [...schemas, { name: tool, description: "Unavailable in this workspace." }];
+				}
 				baseline.tools = schemas.filter(tool => profile.tools.includes(tool.name)).map(tool => tool.name);
 			}
 			if (Object.hasOwn(library.defaults, name)) defaults = { ...baseline, ...library.defaults[name] };
@@ -205,11 +246,21 @@
 			schemas = draft.schemas;
 		}
 		show(draft?.data ?? baseline);
+		const robot = active.type === "automation";
+		setRobotPageSelection({ archetype: robot ? AgentDefinition.localName(active.key) : null, profile: robot ? null : active.id });
 	}
 	function rememberDraft() {
 		if (baseline && !save.disabled) drafts.set(active.id, { original, baseline, schemas, data: values() });
 		else if (active) drafts.delete(active.id);
 	}
+	scope.onchange = () => perform(async () => {
+		if (scope.value === "robots" && active.type !== "automation") {
+			const first = [...profiles.values()].find(profile => profile.type === "automation");
+			if (first) { rememberDraft(); await select(first.id); }
+			else { scope.value = "all"; notice("Create a Robot profile to start an archetype."); }
+		}
+		filterProfiles();
+	});
 	rows.onchange = async event => {
 		const radio = event.target;
 		if (radio.name !== "selected-profile" || busy) return;
@@ -265,10 +316,13 @@
 				data.mission ??= "";
 				data.knowledge ??= "";
 				data.sensors ??= [];
+				data.robot = { emitters: [], wireframe: robotDefaultWireframe, ...data.robot, displayName: name };
 			} else {
 				delete data.mission;
 				delete data.knowledge;
 				delete data.sensors;
+				delete data.robot;
+				delete data.sensorHistory;
 			}
 			const definition = await library.create(key, { ...data, kind: automation ? "automation" : "coding" });
 			rememberDraft();
@@ -276,7 +330,7 @@
 			sortRows();
 			el("profile-name").value = "";
 			await select("custom:" + key);
-			notice(automation ? "Automation profile created." : "Profile created. Choose it in Coding Agent.");
+			notice(automation ? "Robot profile created." : "Profile created. Choose it in Coding Agent.");
 		});
 	};
 	async function deleteProfile(profile) {
@@ -286,24 +340,32 @@
 			drafts.delete(profile.id);
 			profiles.delete(profile.id);
 			profile.row.remove();
-			if (active === profile) await select("builtin:builder");
+			if (active === profile) await select([...profiles.values()].find(item => item.type === "automation")?.id ?? "builtin:builder");
 			notice(`Deleted profile “${profile.name}”.`);
 		});
 		if (!profile.row.isConnected) active.radio.focus({ preventScroll: true });
 	}
 	await perform(async () => {
 		const vfs = await window.vfsReady;
-		store = new WorkspaceConfigStore(vfs);
-		library = await AgentDefinitions.open(store);
+		report = mountRobotCapabilityReport(el("robot-capabilities"), vfs);
+		library = await AgentDefinitions.openRobotLibrary(vfs);
+		store = library.store;
+		await populateRobotWireframes(vfs, el("profile-wireframe"));
 		for (const profile of Object.values(agentProfiles(library.config))) {
 			addProfile(profile.id, profile.name, "builtin", profile.description);
 		}
 		for (const key of library.names()) {
 			const saved = library.config.agentDefinitions?.[key] ?? library.defaults[key];
 			const type = AgentDefinition.profileKind(key, saved) ?? "prompt";
-			addProfile(key, AgentDefinition.localName(key), type, saved?.useCase ?? "Purpose unavailable.");
+			addProfile(key, saved?.robot?.displayName || AgentDefinition.localName(key), type, saved?.useCase ?? "Purpose unavailable.");
 		}
 		sortRows();
-		await select("builtin:builder");
+		const requested = new URLSearchParams(location.search).get("archetype");
+		const robotId = "custom:" + AgentDefinition.automationFolder;
+		const first = [...profiles.values()].find(profile => profile.type === "automation");
+		const other = new URLSearchParams(location.search).get("profile");
+		const preferred = !requested && profiles.has(other) ? other : robotId + (requested ?? "companion");
+		await select(profiles.has(preferred) ? preferred : first?.id ?? "builtin:builder");
+		if (requested && !profiles.has(preferred)) notice("This Robot profile is no longer in the library.");
 	});
 })();

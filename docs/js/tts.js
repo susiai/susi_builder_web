@@ -100,9 +100,67 @@ const tts = (() => {
 		return settings;
 	}
 
+	const systemAvailable = () => Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
+	const languageCode = tag => String(tag).toLowerCase().split(/[-_]/)[0];
+	function outputProvider(settings) {
+		if (settings.provider) return settings.provider;
+		if (validSettings(settings)) return "browser"; // Older Chatterbox setups predate the provider field.
+		return systemAvailable() ? "system" : "off";
+	}
+
+	async function playSystem(settings, parts, signal, report) {
+		if (!systemAvailable()) throw new Error("System speech is unavailable in this browser. Choose another method in Voice Models.");
+		const synth = window.speechSynthesis;
+		let voices = synth.getVoices();
+		if (!voices.length && settings.voice) {
+			// A fresh robot tab may receive its installed voices asynchronously.
+			await new Promise(resolve => {
+				const done = () => {
+					clearTimeout(timer);
+					synth.removeEventListener("voiceschanged", done);
+					signal.removeEventListener("abort", done);
+					resolve();
+				};
+				const timer = setTimeout(done, 1500);
+				synth.addEventListener("voiceschanged", done, { once: true });
+				signal.addEventListener("abort", done, { once: true });
+			});
+			signal.throwIfAborted();
+			voices = synth.getVoices();
+		}
+		const matching = voices.filter(voice => languageCode(voice.lang) === languageCode(settings.language));
+		const voice = settings.voice ? matching.find(voice => voice.voiceURI === settings.voice) :
+			matching.find(voice => voice.default) ?? matching.find(voice => voice.localService) ?? matching[0];
+		if (!voice && (settings.voice || voices.length)) throw new Error("The selected system voice or language is unavailable. Choose an available voice in Voice Models.");
+		report("Reading with " + (voice?.name || "the system voice") + "…");
+		for (const text of parts) {
+			signal.throwIfAborted();
+			await new Promise((resolve, reject) => {
+				const speech = new window.SpeechSynthesisUtterance(text);
+				speech.lang = voice?.lang || settings.language;
+				if (voice) speech.voice = voice;
+				function finish(error) {
+					speech.onend = speech.onerror = null;
+					signal.removeEventListener("abort", stop);
+					if (error) reject(error);
+					else resolve();
+				}
+				const stop = () => { finish(signal.reason); synth.cancel(); };
+				speech.onend = () => finish();
+				speech.onerror = event => finish(new Error(event.error === "not-allowed" ?
+					"Speech playback was blocked. Press Play or Test speech output to try again." : "System speech failed: " + event.error));
+				signal.addEventListener("abort", stop, { once: true });
+				try { synth.speak(speech); } catch (error) { finish(error); }
+			});
+		}
+	}
+
 	async function activeSettings(vfs) {
 		const settings = await pageSettings.read("speechOutput");
-		if (settings.provider === "off") return;
+		const provider = outputProvider(settings);
+		if (provider === "off") return;
+		if (provider === "system") return { provider, language: settings.systemLanguage || languageCode(navigator.language),
+			voice: settings.systemVoice || "" };
 		if (settings.provider === "api") {
 			// Speech output settings saved before apiRequiresKey always used a key.
 			const api = apiSettings(settings.apiEndpoint, settings.apiModel, settings.apiVoice, settings.apiRequiresKey !== false);
@@ -489,7 +547,7 @@ const tts = (() => {
 
 	function speechParts(text, settings) {
 		const local = settings.provider === "browser";
-		const limit = local ? 140 : 2400;
+		const limit = local ? 140 : settings.provider === "system" ? 180 : 2400;
 		const paragraphs = local ? text.split(/\n\s*\n/) : [text];
 		const segmenter = local && typeof Intl.Segmenter === "function" ?
 			new Intl.Segmenter(settings.language, { granularity: "sentence" }) : null;
@@ -514,6 +572,7 @@ const tts = (() => {
 		signal.throwIfAborted();
 		const parts = speechParts(text, settings);
 		if (!parts.length) return;
+		if (settings.provider === "system") return playSystem(settings, parts, signal, report);
 		const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
 		if (!Audio) throw new Error("This browser does not support audio playback.");
 		const context = new Audio();
@@ -574,7 +633,7 @@ const tts = (() => {
 		}
 	}
 
-	return { languages, voices, validSettings, activeSettings, missingAssets, download, play, close,
+	return { languages, voices, systemAvailable, languageCode, outputProvider, validSettings, activeSettings, missingAssets, download, play, close,
 		apiDefaults, apiVoices, apiFormSettings, readApiKey, saveApiSettings, clearApiKey,
 		prepare: async (vfs, settings) => {
 			if (settings?.provider === "browser" && settings.device === "webgpu") await prepareEngine(vfs, settings.device).ready;

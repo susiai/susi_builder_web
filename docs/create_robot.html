@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Create Robots · SUSI Builder</title>
+		<meta name="description" content="Create a browser robot from a preset. Choose sensor and emitter function blocks, preview its rotating wireframe, and customize its mission." />
+		<meta name="keywords" content="create robots, robot archetypes, robot templates, browser automation agent, robot wireframe, function blocks, sensors and emitters" />
+		<link rel="canonical" href="https://susi.ai/create_robot.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/create_robot.html" />
+		<meta property="og:title" content="Create Robots · SUSI Builder" />
+		<meta property="og:description" content="Create a browser robot from a preset. Choose sensor and emitter function blocks, preview its rotating wireframe, and customize its mission." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/robots.css" />
+		<link rel="stylesheet" href="css/create-robot.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/select-picker.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/agent-defaults.js"></script>
+		<script defer src="js/agent-definitions.js"></script>
+		<script defer src="js/chat-services.js"></script>
+		<script defer src="js/automation-history.js"></script>
+		<script defer src="js/automation-storage.js"></script>
+		<script defer src="js/robot-emitters.js"></script>
+		<script defer src="js/wireframe-obj.js"></script>
+		<script defer src="js/wireframe-preview.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/page-settings.js"></script>
+		<script defer src="js/llm-client.js"></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/llm-local.js"></script>
+		<script defer src="js/stt.js"></script>
+		<script defer src="js/tts.js"></script>
+		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/workstation-tools.js"></script>
+		<script defer src="js/agent-settings.js"></script>
+		<script defer src="js/agent-runtime.js"></script>
+		<script defer src="js/automation-runtime.js"></script>
+		<script defer src="js/robot-capabilities.js"></script>
+		<script defer src="js/robot-common.js"></script>
+		<script defer src="js/create-robot.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+		<link rel="stylesheet" href="css/robot-capabilities.css" />
+	</head>
+	<body class="robot-creator">
+		<iframe id="site-menu" title="Pages" src="navigation.html#create-robot"></iframe>
+		<header>
+			<h1>Create Robots</h1>
+			<p>Make a body-less robot that lives in your browser</p>
+		</header>
+		<main id="layout">
+			<form class="robot-setup" id="robot-create-form">
+				<fieldset id="robot-settings" disabled>
+					<div class="robot-create-grid">
+						<section class="robot-card creator-identity">
+							<h2>Robot identity</h2>
+							<details class="creator-templates">
+								<summary>Choose an archetype <strong id="robot-current-template"></strong></summary>
+								<p>Each archetype comes from <a id="robot-edit-archetype" href="robot_profiles.html">Robot Profiles</a>. Customize its starting settings for this robot below.</p>
+								<div class="robot-template-list" id="robot-templates" aria-label="Robot archetypes"></div>
+							</details>
+							<div class="creator-fields">
+								<label>Robot name<input name="name" maxlength="96" required /></label>
+								<label>Robot icon<select name="wireframe" required></select></label>
+							</div>
+							<details class="creator-mind">
+								<summary>
+									<span class="mind-iris" aria-hidden="true"></span>
+									<span><strong>Inside the mind</strong><small>Instructions · Mission · Knowledge</small></span>
+								</summary>
+								<div class="mind-fields">
+									<div>
+										<label for="robot-instructions">Instructions</label>
+										<p id="instructions-hint">How should your robot think, speak, and act?</p>
+										<textarea id="robot-instructions" name="systemPrompt" rows="4" aria-describedby="instructions-hint" required></textarea>
+									</div>
+									<div>
+										<label for="robot-mission">Mission</label>
+										<p id="mission-hint">Give it a goal to pursue when it first wakes up.</p>
+										<textarea id="robot-mission" name="mission" rows="3" aria-describedby="mission-hint"></textarea>
+									</div>
+									<div>
+										<label for="robot-knowledge">Knowledge</label>
+										<p id="knowledge-hint">What should it already know when you first meet?</p>
+										<textarea id="robot-knowledge" name="knowledge" rows="3" aria-describedby="knowledge-hint"></textarea>
+									</div>
+								</div>
+							</details>
+						</section>
+						<section class="robot-card creator-blocks" aria-labelledby="block-title">
+							<h2 id="block-title">Function blocks</h2>
+							<p>Choose how your robot senses the world and communicates with you.</p>
+							<fieldset class="block-bank sensor-bank">
+								<legend>Sensors <span id="robot-count-sensors"></span></legend>
+								<div class="block-grid" id="robot-sensor-options"></div>
+							</fieldset>
+							<fieldset class="block-bank emitter-bank">
+								<legend>Emitters <span id="robot-count-emitters"></span></legend>
+								<div class="block-grid" id="robot-emitter-options"></div>
+							</fieldset>
+						</section>
+						<aside class="robot-card robot-preview" id="robot-create-preview" aria-label="Robot preview">
+							<div class="robot-portrait-head"><h2>Genesis chamber</h2><button type="button" id="robot-preview-rotation" disabled>Pause rotation</button></div>
+							<div class="robot-viewport robot-projection">
+								<span class="robot-floor" aria-hidden="true"></span><span class="robot-reticle" aria-hidden="true"></span>
+								<canvas id="robot-create-canvas" role="img" aria-label="Wireframe preview of your robot"></canvas>
+							</div>
+							<div class="robot-mesh-caption"><span id="robot-preview-file"></span><span id="robot-preview-geometry"></span></div>
+							<div class="creator-readout">
+								<h2 id="robot-preview-name">Robot preview</h2>
+								<p id="robot-preview-purpose"></p>
+								<dl class="robot-preview-details">
+									<div class="sensor-bank"><dt>Sensors</dt><dd id="robot-preview-sensors"></dd></div>
+									<div class="emitter-bank"><dt>Emitters</dt><dd id="robot-preview-emitters"></dd></div>
+								</dl>
+								<details class="robot-capabilities" id="robot-capabilities"><summary>Capability check</summary><div class="capability-body"></div></details>
+								<p class="robot-status" id="robot-preview-status" role="status"></p>
+							</div>
+						</aside>
+						<div class="robot-card creator-commit">
+							<details class="robot-customize">
+								<summary>Purpose, tools and log limits</summary>
+								<label>Purpose<input name="useCase" maxlength="500" required /></label>
+								<fieldset><legend>Additional tools</legend><p>To work in an external application, <a href="configuration_mcp.html" target="_blank" rel="noopener">discover its tools in MCP Connections</a>, then select the tool here.</p><div class="robot-options" id="robot-tool-options"></div></fieldset>
+								<fieldset class="robot-log-fields"><legend>Sensor log limits</legend>
+									<label>Idle seconds<input type="number" name="idleSeconds" min="1" max="86400" required /></label>
+									<label>Readings per log<input type="number" name="maxReadings" min="1" max="32" required /></label>
+									<label>Learned logs to keep<input type="number" name="keepLogs" min="1" max="50" required /></label>
+								</fieldset>
+							</details>
+							<button type="submit" id="create-robot-submit">Create Robot</button>
+						</div>
+					</div>
+				</fieldset>
+				<p class="robot-status" id="robot-create-status" data-vfs-open-status role="status">Loading robot archetypes…</p>
+				<p id="robot-empty-library" hidden><a href="robot_profiles.html">Open Robot Profiles</a></p>
+			</form>
+			<div id="robot-birth" role="status" hidden>
+				<div class="birth-projection">
+					<canvas id="robot-birth-portrait" aria-hidden="true"></canvas>
+					<p>Robot created</p><strong id="robot-birth-name"></strong>
+				</div>
+			</div>
+			<details class="robot-card">
+				<summary>How do I create a robot?</summary>
+				<p>Choose an archetype from <a href="robot_profiles.html">Robot Profiles</a>, such as Companion for conversation or Lookout for camera changes. In <strong>Function blocks</strong>, select the sensors and emitters you want. For example, give Lookout a Question Alert so it can ask you about a change it sees. The Genesis chamber previews your choices. Open <strong>Capability check</strong> to see which tools will reach the model and which inputs need setup. For example, Scout needs a page URL in Sensors. Switch between archetypes to compare them and return to your edits while this page stays open. Choose <strong>Create Robot</strong> to save it.</p>
+				<p>Open <strong>Inside the mind</strong> under Robot identity to edit the template’s Instructions, Mission, and Knowledge for this robot. For example, give Lookout the mission “Tell me when a parcel arrives” and the starting knowledge “Deliveries usually arrive at the side door.”</p>
+				<p>The robot is an <a href="robot_build_automation.html">Automation agent</a> in your workspace. Open its <a href="robot.html">Robot page</a> to start the agent, turn on sources and see its replies. After creation, open <a href="robot_build_wireframe.html">Wireframe Designer</a> to edit this robot’s icon.</p>
+			</details>
+		</main>
+	</body>
+</html>

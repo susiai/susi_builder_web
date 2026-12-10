@@ -37,13 +37,13 @@
 				<p><strong>No. This website is the app.</strong> SUSI Builder runs in your browser. You can build and preview apps and run AI models on your own device. You don’t need an account, a cloud service, or a server of your own.</p>
 
 				<h3 id="local-coding">Can the coding agent work without an external AI service?</h3>
-				<p>Yes. Describe a change in the <a href="build_codingagent.html">Coding Agent</a> and the coding agent can read and edit your project files. It runs an AI model directly in your browser using WebGPU and can work offline after the initial model download. To run larger models on your own computer, we recommend the <a href="configuration_chat_models.html#ollama-setup">Ollama desktop app</a>. You can also connect any local inference service with an OpenAI-compatible API and a model that supports tool calls.</p>
+				<p>Yes. Describe a change in the <a href="app_build_codingagent.html">Coding Agent</a> and the coding agent can read and edit your project files. It runs an AI model directly in your browser using WebGPU and can work offline after the initial model download. To run larger models on your own computer, we recommend the <a href="configuration_chat_models.html#ollama-setup">Ollama desktop app</a>. You can also connect any local inference service with an OpenAI-compatible API and a model that supports tool calls.</p>
 			</section>
 			<section>
 				<h2>Building and sharing apps</h2>
 
 				<h3>Do I need to know how to code?</h3>
-				<p>No. Pick a starter in <a href="template.html#template-starter-label">Create App</a> or describe what you want in the <a href="build_codingagent.html">Coding Agent</a>. Try “Make a checklist for a camping trip that I can tick off and reuse.” Open the preview, try the app, and ask for changes in your own words.</p>
+				<p>No. Pick a starter in <a href="template.html#template-starter-label">Create App</a> or describe what you want in the <a href="app_build_codingagent.html">Coding Agent</a>. Try “Make a checklist for a camping trip that I can tick off and reuse.” Open the preview, try the app, and ask for changes in your own words.</p>
 
 				<h3>What can I make?</h3>
 				<p>Build a personal site, a chatbot with its own instructions, a small browser game, or a dashboard from a spreadsheet. If you have a CSV, import it in Create App to give a data starter something to work with.</p>
@@ -79,10 +79,10 @@
 				<h2>Development and source code</h2>
 
 				<h3>Can I edit the code and run scripts myself?</h3>
-				<p>Open <a href="build_codestudio.html">Code Studio</a> to edit your app’s HTML, CSS, or JavaScript. Open <a href="build_unkernel-linux-bash.html">Linux Terminal</a> to run Bash commands and shell scripts. Your workspace files are available in <code>~/susi</code>, so edits you make there also appear in Code Studio.</p>
+				<p>Open <a href="app_build_codestudio.html">Code Studio</a> to edit your app’s HTML, CSS, or JavaScript. Open <a href="app_build_unkernel-linux-bash.html">Linux Terminal</a> to run Bash commands and shell scripts. Your workspace files are available in <code>~/susi</code>, so edits you make there also appear in Code Studio.</p>
 
 				<h3>How do I open Debian Linux and Bash in my browser?</h3>
-				<p>Open <a href="build_unkernel-linux-bash.html">Linux Terminal</a>. Unkernel runs Debian Linux in your browser, and Bash opens in your shared workspace at <code>~/susi</code>. Debian also starts when the Coding Agent first runs a Linux command. The first start downloads the kernel and Debian image over HTTPS, including when you open Builder from disk. Subsequent sessions can use the cached files. To check the workspace mount, run <code>echo hello &gt; linux-test.txt</code> and open <code>/linux-test.txt</code> in File Explorer. To provide a command, save a script in SUSI’s <code>/bin</code> and give it execute permission with <code>chmod +x</code>. Linux also mounts this folder at <code>~/.local/bin</code>.</p>
+				<p>Open <a href="app_build_unkernel-linux-bash.html">Linux Terminal</a>. Unkernel runs Debian Linux in your browser, and Bash opens in your shared workspace at <code>~/susi</code>. Debian also starts when the Coding Agent first runs a Linux command. The first start downloads the kernel and Debian image over HTTPS, including when you open Builder from disk. Subsequent sessions can use the cached files. To check the workspace mount, run <code>echo hello &gt; linux-test.txt</code> and open <code>/linux-test.txt</code> in File Explorer. To provide a command, save a script in SUSI’s <code>/bin</code> and give it execute permission with <code>chmod +x</code>. Linux also mounts this folder at <code>~/.local/bin</code>.</p>
 
 				<h3>How do I open another Bash shell?</h3>
 				<p>Type <code>exit</code>, then choose <b>Open Bash</b>. The new shell starts in <code>~/susi</code> on the running Debian system. On a hosted Builder, browsers with shared worker support can also open a second terminal tab on the same system. When a browser restricts local files to a single page, keep that page open to retain running processes.</p>

@@ -50,7 +50,7 @@ function vfsImageType(path) {
 }
 
 function tableEditorUrl(path) {
-	return (tableFileFormat(path) || /\.xlsx$/i.test(path)) ? "build_table.html?" + new URLSearchParams({ file: path }) : null;
+	return (tableFileFormat(path) || /\.xlsx$/i.test(path)) ? "app_build_table.html?" + new URLSearchParams({ file: path }) : null;
 }
 
 function decodeTableText(format, bytes) {
@@ -85,6 +85,20 @@ function createProjectPreviewLink(path) {
 	play.setAttribute("aria-label", "Preview website");
 	play.title = "Preview website (opens in a new tab)";
 	return play;
+}
+
+function createZipDownloadButton(title, label) {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = "app-download";
+	button.title = title;
+	button.setAttribute("aria-label", label);
+	const icon = document.createElement("img");
+	icon.alt = "";
+	icon.src = "icons/action-document-save-as.svg";
+	icon.width = icon.height = 18;
+	button.append(icon);
+	return button;
 }
 
 function downloadVfsBlob(blob, name) {

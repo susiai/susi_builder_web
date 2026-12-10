@@ -6,7 +6,7 @@
 		<base target="_parent" />
 		<title>Site Directory and Tool Guide · SUSI Builder</title>
 		<meta name="description" content="Browse SUSI Builder pages for creating apps, coding with AI, running Debian Linux, and using the Library and workspace settings." />
-		<meta name="keywords" content="SUSI Builder site directory, build tools, knowledge library, configuration pages" />
+		<meta name="keywords" content="SUSI Builder site directory, app build tools, knowledge library, configuration pages" />
 		<link rel="canonical" href="https://susi.ai/navigation.html" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/navigation.html" />
@@ -20,6 +20,11 @@
 			#menu-document:not([data-embedded]) { overflow: auto; background: var(--color-background); }
 			#menu-document[data-embedded] #directory-guide { display: none; }
 			#directory-guide { max-width: 64ch; margin: 2rem auto; padding-inline: var(--page-gutter); }
+			#site-nav :is(#create-app, #create-robot) > a,
+			:is(#site-page-select, .select-picker) option:is([value$="/template.html"], [value$="/create_robot.html"]) {
+				font-weight: 700;
+			}
+
 			#site-brand::before,
 			#site-brand::after {
 				width: 3.9rem;
@@ -41,16 +46,27 @@
 				<li id="index"><a href="./">Home</a></li>
 				<li id="chat"><a href="chat.html">Chat</a></li>
 				<li id="apps"><a href="apps.html">Apps</a></li>
+				<li id="robots"><a href="robot.html">Robots</a></li>
 				<li id="create-app"><a href="template.html">Create App</a></li>
+				<li id="create-robot"><a href="create_robot.html">Create Robot</a></li>
 				<li class="nav-group">
-					<button type="button" aria-expanded="false" aria-controls="build-pages">Build Tools</button>
+					<button type="button" aria-expanded="false" aria-controls="build-pages">App Build Tools</button>
 					<ul class="nav-submenu" id="build-pages" hidden>
-						<li id="coding-agent"><a href="build_codingagent.html">Coding Agent</a></li>
-						<li id="linux"><a href="build_unkernel-linux-bash.html">Linux Terminal</a></li>
-						<li id="code-studio"><a href="build_codestudio.html">Code Studio</a></li>
-						<li id="explorer"><a href="build_explorer.html">File Explorer</a></li>
-						<li id="table"><a href="build_table.html">Table editor</a></li>
-						<li id="automation"><a href="build_automation.html">Automation</a></li>
+						<li id="coding-agent"><a href="app_build_codingagent.html">Coding Agent</a></li>
+						<li id="linux"><a href="app_build_unkernel-linux-bash.html">Linux Terminal</a></li>
+						<li id="code-studio"><a href="app_build_codestudio.html">Code Studio</a></li>
+						<li id="explorer"><a href="app_build_explorer.html">File Explorer</a></li>
+						<li id="table"><a href="app_build_table.html">Table editor</a></li>
+					</ul>
+				</li>
+				<li class="nav-group">
+					<button type="button" aria-expanded="false" aria-controls="robot-pages">Robot Build Tools</button>
+					<ul class="nav-submenu" id="robot-pages" hidden>
+						<li id="automation"><a href="robot_build_automation.html">Automation</a></li>
+						<li id="agent-definitions"><a href="robot_profiles.html">Robot Profiles</a></li>
+						<li id="sensors"><a href="robot_configuration_sensors.html">Sensors</a></li>
+						<li id="emitter"><a href="robot_configuration_emitter.html">Emitter</a></li>
+						<li id="wireframe"><a href="robot_build_wireframe.html">Wireframe Designer</a></li>
 					</ul>
 				</li>
 				<li class="nav-group">
@@ -69,14 +85,12 @@
 					<ul class="nav-submenu" id="configuration-pages" hidden>
 						<li id="chat-models"><a href="configuration_chat_models.html">Chat Models</a></li>
 						<li id="voice-models"><a href="configuration_voice_models.html">Voice Models</a></li>
-						<li id="agent-definitions"><a href="configuration_agents.html">Agent Profiles</a></li>
 						<li id="tools"><a href="configuration_tools.html">Tools</a></li>
 						<li id="mcp"><a href="configuration_mcp.html">MCP</a></li>
 						<li id="browser"><a href="configuration_browser.html">Browser Connector</a></li>
 						<li id="unkernel-relay"><a href="configuration_unkernel.html">Unkernel Relay</a></li>
 						<li id="s3"><a href="configuration_s3.html">S3</a></li>
 						<li id="workspace"><a href="configuration_workspace.html">Workspace</a></li>
-						<li id="sensors"><a href="configuration_sensors.html">Sensors</a></li>
 					</ul>
 				</li>
 				<li id="quests"><a href="quests.html">Quests</a></li>
@@ -90,13 +104,17 @@
 		<main id="directory-guide">
 			<h1>SUSI Builder tool directory</h1>
 			<h2>Build and run a web app</h2>
-			<p>Choose a <a href="template.html">starter template</a> or open a project in <a href="apps.html">Apps</a>. Use the <a href="build_codingagent.html">AI Coding Agent</a> for changes across files or <a href="build_codestudio.html">Code Studio</a> for a single edit. Open the <a href="view.html">saved app preview</a> to see how to run your project.</p>
-			<p>Upload project files in <a href="build_explorer.html">File Explorer</a>, run shell scripts in the <a href="build_unkernel-linux-bash.html">Unkernel Debian Linux and Bash terminal</a>, or open a CSV in the <a href="build_table.html">spreadsheet editor</a>.</p>
+			<p>Choose a <a href="template.html">starter template</a> or open a project in <a href="apps.html">Apps</a>. Use the <a href="app_build_codingagent.html">AI Coding Agent</a> for changes across files or <a href="app_build_codestudio.html">Code Studio</a> for a single edit. Open the <a href="view.html">saved app preview</a> to see how to run your project.</p>
+			<p>Upload project files in <a href="app_build_explorer.html">File Explorer</a>, run shell scripts in the <a href="app_build_unkernel-linux-bash.html">Unkernel Debian Linux and Bash terminal</a>, or open a CSV in the <a href="app_build_table.html">spreadsheet editor</a>.</p>
+			<h2>Preview and edit a robot wireframe</h2>
+			<p>Open <a href="robot_build_wireframe.html">Wireframe Designer</a> to choose a robot and edit its 3D wireframe with File chat.</p>
+			<p>Use <a href="robot_configuration_emitter.html">Emitter</a> to give Automation agents tools for speech, sound, notifications, action logs, and multiple-choice questions.</p>
+			<p><a href="create_robot.html">Create a robot from a template</a>, then open its <a href="robot.html">Robot page</a> to turn on inputs and see its replies and emitter activity.</p>
 			<h2>Give Chat a source to consult</h2>
 			<p>The <a href="library_about.html">Library</a> holds the texts that <a href="chat.html">AI Chat</a> can search. Read instructions in the <a href="library_manual.html">Builder Manual</a>, save decisions in the <a href="library_notebook.html">Interaction Notebook</a>, or import PDFs into the <a href="library_archive.html">Document Archive</a>. Use <a href="library_skillcreator.html">Skill Creator</a> to turn a procedure into reusable instructions and the <a href="library_editor.html">Library Editor</a> to choose which files agents can find.</p>
 			<h2>Configure a model or connect a tool</h2>
-			<p>Choose <a href="configuration_chat_models.html">local or hosted chat models</a>, set up <a href="configuration_voice_models.html">dictation and spoken replies</a>, edit <a href="configuration_agents.html">Agent Profiles</a>, and edit <a href="configuration_tools.html">tool descriptions and call limits</a>. To add external functions, connect an <a href="configuration_mcp.html">MCP server</a>. To try sharing the <a href="browser-lab.html">practice checklist</a> with an agent, start in <a href="configuration_browser.html">Browser Connector</a>.</p>
-			<p>To trigger an event with terminal input, monitor a live page element or channel messages, watch web content, collect transcripts, or detect changes in a video capture, turn on <a href="configuration_sensors.html">Sensors</a>. For internet access from Bash through your computer, set up <a href="configuration_unkernel.html">Unkernel Relay</a>. To move projects and chat history to another browser, make a <a href="configuration_workspace.html">workspace backup</a>. For a walkthrough, try the <a href="quests.html">guided quests</a>. The <a href="FAQ.html">FAQ</a> covers common setup questions, and the <a href="impressum.html">imprint and privacy notice</a> explains how Builder handles your data.</p>
+			<p>Choose <a href="configuration_chat_models.html">local or hosted chat models</a>, set up <a href="configuration_voice_models.html">dictation and spoken replies</a>, edit <a href="robot_profiles.html">Robot Profiles</a>, and edit <a href="configuration_tools.html">tool descriptions and call limits</a>. To add external functions, connect an <a href="configuration_mcp.html">MCP server</a>. To try sharing the <a href="browser-lab.html">practice checklist</a> with an agent, start in <a href="configuration_browser.html">Browser Connector</a>.</p>
+			<p>To trigger an event with terminal input, monitor a live page element or channel messages, watch web content, collect transcripts, or detect changes in a video capture, turn on <a href="robot_configuration_sensors.html">Sensors</a>. For internet access from Bash through your computer, set up <a href="configuration_unkernel.html">Unkernel Relay</a>. To move projects and chat history to another browser, make a <a href="configuration_workspace.html">workspace backup</a>. For a walkthrough, try the <a href="quests.html">guided quests</a>. The <a href="FAQ.html">FAQ</a> covers common setup questions, and the <a href="impressum.html">imprint and privacy notice</a> explains how Builder handles your data.</p>
 		</main>
 	</body>
 </html>

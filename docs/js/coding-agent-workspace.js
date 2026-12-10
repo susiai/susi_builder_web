@@ -19,7 +19,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		if (!showProjectPreview || !project || file.kind === "Deleted") return;
 		try {
 			const path = createVfsProjectPathResolver(project).filePath(file.path);
-			return "build_codestudio.html?" + new URLSearchParams({ file: path });
+			return "app_build_codestudio.html?" + new URLSearchParams({ file: path });
 		} catch { /* A stored path can still be displayed when it cannot be opened. */ }
 	}
 

@@ -103,9 +103,12 @@ function createChatServices(getVfs, { modelPreferences, readApiKey = readLLMApiK
 		return "library_editor.html?" + new URLSearchParams({ file });
 	}
 
-	function watchWorkspace({ onReset, onRecovery }) {
+	function watchWorkspace({ onReset, onRecovery, onSpeechChange }) {
 		const lifetime = new AbortController();
 		const { signal } = lifetime;
+		Promise.resolve(window.vfsReady).then(vfs => {
+			if (vfs && onSpeechChange) stt.watchSettings(vfs, onSpeechChange, signal);
+		}, () => {});
 		window.addEventListener("vfs-reset", ({ detail }) => onReset(detail?.cleared), { signal });
 		window.addEventListener("storage", event => {
 			if (event.key === "webstation.recovery.active" && isWorkspaceRecovering()) onRecovery();

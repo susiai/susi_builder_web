@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Robot Profiles · SUSI Builder</title>
+		<meta name="description" content="Edit the archetypes used by Create Robot. Give each profile a mission, knowledge, sensors, emitters, tools, and a wireframe." />
+		<meta name="keywords" content="robot profiles, robot archetypes, robot mission, agent knowledge, sensors, Coding Agent" />
+		<link rel="canonical" href="https://susi.ai/robot_profiles.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/robot_profiles.html" />
+		<meta property="og:title" content="Robot Profiles · SUSI Builder" />
+		<meta property="og:description" content="Edit the archetypes used by Create Robot. Give each profile a mission, knowledge, sensors, emitters, tools, and a wireframe." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/chat-model-settings.css" />
+		<style>
+			#profile-page { display: grid; grid-template-columns: minmax(17rem, 1fr) minmax(0, 1.6fr); align-items: start; gap: var(--panel-padding, 1rem); }
+			#profile-page fieldset { min-inline-size: 0; margin: 0; }
+			#profile-page legend { padding-inline: .35rem; font-weight: 700; }
+			#profile-page [hidden] { display: none; }
+			#profile-page form { margin: 0; min-width: 0; }
+			#profile-page .field { margin-block: 0 .85rem; }
+			#profile-page textarea { display: block; min-height: 3.5rem; }
+			#profile-page .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+			#profile-library { container-type: inline-size; }
+			.profile-list-scroll { max-height: min(58vh, 36rem); overflow: auto; margin-block-end: 1rem; scrollbar-width: thin; }
+			#profile-rows tr:has(input:checked) { background: color-mix(in srgb, var(--color-accent, teal) 9%, transparent); }
+			#profile-table { table-layout: fixed; margin: 0 0 1rem; }
+			#profile-table .radio-column { width: 2rem; }
+			#profile-table td { vertical-align: top; padding: .65rem .4rem; }
+			#profile-table tbody tr:hover { background: transparent; }
+			#profile-table input[type="radio"] { display: block; margin: .25rem auto 0; }
+			.profile-row-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+			.profile-row-heading button { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; padding: .35rem; }
+			.profile-row-heading button img { width: 1rem; height: 1rem; }
+			.profile-name { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; margin: 0; cursor: pointer; }
+			.profile-type, .profile-summary { color: var(--color-muted); font-weight: normal; }
+			.profile-type { display: inline-block; padding: .08em .55em; border: 1px solid currentColor; border-radius: 1em; font-size: .78rem; white-space: nowrap; vertical-align: middle; }
+			.profile-type:empty { display: none; }
+			.profile-summary { margin: .25rem 0 0; white-space: pre-wrap; font-size: .9rem; }
+			.profile-summary:empty { margin: 0; }
+			#purpose-field { margin: 0 0 1rem; }
+			#purpose-field label { font-size: .8rem; }
+			#profile-purpose { field-sizing: content; }
+			#profile-create fieldset { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding: 0; border: 0; }
+			#profile-create fieldset legend { padding: 0; font-size: .9rem; }
+			#profile-create fieldset label { display: inline-flex; align-items: center; gap: .35rem; font-weight: normal; }
+			#profile-editor :is(textarea, select, input):disabled { opacity: .6; }
+			#profile-create { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem .5rem; align-items: stretch; }
+			#profile-create label { grid-column: 1 / -1; margin: 0; }
+			#profile-create input { min-width: 0; margin: 0; }
+			#profile-copy { grid-column: 1 / -1; }
+			#profile-sensor-field { padding: 0; border: 0; }
+			#profile-page #profile-sensor-field legend { padding: 0; margin-bottom: .3rem; font-size: .9rem; font-weight: 600; }
+			#profile-sensors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .25rem .75rem;
+				padding: .55rem .75rem; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface-inset); }
+			#profile-sensor-field:disabled #profile-sensors { border-color: color-mix(in srgb, var(--color-border) 60%, transparent); }
+			#profile-sensors label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .45rem; margin: 0; padding-block: .35rem; cursor: pointer; }
+			#profile-sensors label:has(input:disabled) { color: var(--color-muted); cursor: default; }
+			#profile-sensors input { margin: 0; }
+			#profile-sensors code { color: var(--color-muted); font-weight: normal; overflow-wrap: anywhere; min-width: 0; }
+			#profile-tools { margin-block-end: 1rem; }
+			#profile-tools summary { cursor: pointer; margin-block-end: .6rem; }
+			#tool-table { table-layout: fixed; border-spacing: 0; border-collapse: separate; margin: .5rem 0 0; border: 1px solid var(--color-border); border-radius: var(--radius); }
+			#tool-table .tool-name-column { width: 35%; }
+			#tool-table .tool-enabled-column { width: 4.8rem; }
+			#tool-table thead th { position: sticky; top: 0; z-index: 1; }
+			#tool-table :is(th, td) { padding: .4rem .5rem; vertical-align: middle; }
+			#tool-table :is(th, td):last-child { text-align: center; }
+			#tool-table label { margin: 0; cursor: pointer; }
+			#tool-table code { color: var(--color-primary); overflow-wrap: anywhere; }
+			#tool-table input { width: 1.15rem; height: 1.15rem; vertical-align: middle; }
+			.tool-description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .82rem; color: var(--color-muted); }
+			.tool-description:focus { white-space: pre-wrap; overflow-wrap: anywhere; }
+			#profile-status { grid-column: 1 / -1; margin: 0; }
+			#profile-status[data-error] { color: var(--color-accent-detail); }
+			#profile-emitters, .profile-limits { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap: .5rem; }
+			#profile-emitters label { display: flex; align-items: center; gap: .4rem; margin: 0; }
+			#profile-body .profile-limits { margin-block: .6rem; }
+			#profile-editor .actions { align-items: center; }
+			#profile-page + details { margin-top: 1rem; }
+			@container (max-width: 18rem) { #profile-create { grid-template-columns: 1fr; } }
+			@media (max-width: 44rem) { #profile-page { grid-template-columns: minmax(0,1fr); } }
+			@media (max-width: 30rem) { #profile-create { grid-template-columns: 1fr; } }
+		</style>
+		<script defer src="js/navigation-frame.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/agent-defaults.js"></script>
+		<script defer src="js/agent-definitions.js"></script>
+		<script defer src="js/llm-client.js"></script>
+		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/workstation-tools.js"></script>
+		<script defer src="js/agent-settings.js"></script>
+		<script defer src="js/agent-runtime.js"></script>
+		<script defer src="js/robot-emitters.js"></script>
+		<script defer src="js/robot-common.js"></script>
+		<script defer src="js/automation-storage.js"></script>
+		<script defer src="js/automation-history.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/page-settings.js"></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/llm-local.js"></script>
+		<script defer src="js/stt.js"></script>
+		<script defer src="js/tts.js"></script>
+		<script defer src="js/automation-runtime.js"></script>
+		<script defer src="js/robot-capabilities.js"></script>
+		<script defer src="js/agent-profiles.js"></script>
+		<link rel="stylesheet" href="css/robot-capabilities.css" />
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#agent-definitions"></iframe>
+		<header>
+			<h1>Robot Profiles</h1>
+			<p>A Robot profile is an archetype. Give it a mind, a body, and a set of abilities. Each robot created from it starts with its own copy.</p>
+		</header>
+		<div id="layout">
+			<main>
+				<div id="profile-page">
+					<fieldset id="profile-library" class="settings-panel" disabled>
+						<legend id="library-title">Profile library</legend>
+						<label for="profile-scope">Show profiles</label>
+						<select id="profile-scope"><option value="robots">Robot archetypes</option><option value="all">All profiles</option></select>
+						<div class="profile-list-scroll">
+						<table id="profile-table" aria-labelledby="library-title">
+							<colgroup><col class="radio-column" /><col /></colgroup>
+							<tbody id="profile-rows"></tbody>
+						</table>
+						</div>
+						<template id="profile-row">
+							<tr>
+								<td><input type="radio" name="selected-profile" /></td>
+								<td>
+									<div class="profile-row-heading"><label class="profile-name"><strong></strong> <small class="profile-type"></small></label></div>
+									<p class="profile-summary"></p>
+								</td>
+							</tr>
+						</template>
+						<template id="custom-profile-delete">
+							<button type="button"><img src="icons/action-edit-delete.svg" alt="" /></button>
+						</template>
+						<details id="purpose-field">
+							<summary>Edit selected purpose</summary>
+							<label for="profile-purpose">Purpose</label>
+							<textarea id="profile-purpose" form="profile-form" rows="2"></textarea>
+						</details>
+						<form id="profile-create">
+							<fieldset>
+								<legend>New profile type</legend>
+								<label><input type="radio" name="kind" value="interactive" checked /> Coding Agent</label>
+								<label><input type="radio" name="kind" value="automation" /> Robot</label>
+							</fieldset>
+							<label for="profile-name">New profile name</label>
+							<input id="profile-name" required pattern="[A-Za-z0-9_\-]+" title="Choose a unique name using letters, numbers, underscores, or hyphens." placeholder="documentation-reviewer" />
+							<button type="submit">Create</button>
+							<button type="submit" id="profile-copy">Duplicate selected profile</button>
+						</form>
+					</fieldset>
+					<form id="profile-form">
+						<fieldset id="profile-editor" class="settings-panel" disabled>
+							<legend><span id="profile-title">Profile settings</span> <small id="selected-profile-type" class="profile-type"></small></legend>
+							<div class="field"><label for="profile-prompt">Instructions</label><textarea id="profile-prompt" rows="5"></textarea></div>
+							<div id="automation-fields" role="group" aria-labelledby="automation-fields-note">
+								<p id="automation-fields-note">Mission, knowledge, and function blocks define the starting state of a <strong>Robot</strong>.</p>
+								<div class="field">
+									<label for="profile-mission">Mission</label>
+									<textarea id="profile-mission" rows="3" aria-describedby="mission-help"></textarea>
+									<small id="mission-help">The initial target. Each agent can revise its own mission.</small>
+								</div>
+								<div class="field">
+									<label for="profile-knowledge">Knowledge</label>
+									<textarea id="profile-knowledge" rows="5" aria-describedby="knowledge-help"></textarea>
+									<small id="knowledge-help">Starting documentation. Each agent can extend its own copy.</small>
+								</div>
+								<div class="field">
+									<fieldset id="profile-sensor-field" aria-describedby="sensor-help" disabled>
+										<legend>Sensors</legend>
+										<div id="profile-sensors"></div>
+									</fieldset>
+									<small id="sensor-help">Manage the sources in <a href="robot_configuration_sensors.html">Sensors</a>.</small>
+								</div>
+								<details class="robot-capabilities" id="robot-capabilities"><summary>Capability check</summary><div class="capability-body"></div></details>
+								<div id="profile-body" hidden>
+									<fieldset class="field"><legend>Emitters</legend><div id="profile-emitters"></div></fieldset>
+									<div class="field"><label for="profile-wireframe">Robot wireframe</label><select id="profile-wireframe"></select></div>
+									<details class="field"><summary>Sensor log limits</summary>
+										<div class="profile-limits">
+											<label>Idle seconds<input id="profile-idleSeconds" type="number" min="1" max="86400" required /></label>
+											<label>Readings per log<input id="profile-maxReadings" type="number" min="1" max="32" required /></label>
+											<label>Logs to keep<input id="profile-keepLogs" type="number" min="1" max="50" required /></label>
+										</div>
+									</details>
+								</div>
+							</div>
+							<div class="field"><label for="profile-selection">Selected text instructions</label><textarea id="profile-selection" rows="4"></textarea></div>
+							<details id="profile-tools" open>
+								<summary>Tools <span id="tool-count"></span></summary>
+								<p id="prompt-tool-help" hidden>This built-in task has a fixed tool set.</p>
+								<label for="tool-search">Find a tool</label><input id="tool-search" type="search" />
+								<table id="tool-table" aria-label="Tool selection for the selected profile">
+									<colgroup><col class="tool-name-column" /><col /><col class="tool-enabled-column" /></colgroup>
+									<thead><tr><th scope="col">Tool</th><th scope="col">Description</th><th scope="col">Enabled</th></tr></thead>
+									<tbody id="tool-choices"></tbody>
+								</table>
+								<template id="tool-row">
+									<tr>
+										<th scope="row"><label><code></code></label></th>
+										<td><span class="tool-description" tabindex="0"></span></td>
+										<td><input type="checkbox" /></td>
+									</tr>
+								</template>
+							</details>
+							<div class="actions">
+								<button id="profile-save" type="submit">Save profile</button>
+								<a id="profile-create-robot" href="create_robot.html" hidden>Create robot from this archetype</a>
+								<button id="profile-restore" type="button">Restore defaults</button>
+							</div>
+						</fieldset>
+					</form>
+					<p id="profile-status" role="status">Loading profiles…</p>
+				</div>
+				<details>
+					<summary>Where does a saved profile take effect?</summary>
+					<p><b>Chat</b> uses the chat profile. <b>Coding Agent</b> uses the Workspace or Coding Agent profile you select for the reply. <b>Code Studio</b>, <b>Linux Terminal</b>, and <b>Table Chat</b> use the builder profile’s instructions and the selected tools that work on the open file, terminal session, or table.</p>
+					<p>Saving a Robot profile updates the archetype in <code>/config.json</code>. Robots you create afterward inherit the saved settings. Chat and Coding Agent read their profiles for each new reply. A new Chat app copies the chat profile’s instructions and supported built-in tools when you create the app. Use <a href="create_robot.html">Create Robot</a> to choose a Robot profile and customize its instructions and sensors.</p>
+				</details>
+				<details>
+					<summary>How do I create a read-only review profile?</summary>
+					<p>Set <b>Show profiles</b> to <b>All profiles</b>, then choose the radio button beside <b>planner</b> in the profile table. The badge beside the name shows the profile type in the list and in the editor. Each user-created definition in <code>/config.json</code> declares its type as <code>"kind": "coding"</code> or <code>"kind": "automation"</code>. Choose <b>Edit selected purpose</b> below the table to change it. Coding Agent and Robot profiles have a Delete button beside the name. After you confirm, existing robots continue using their own copies. To copy planner, enter <code>documentation-reviewer</code> as the new name, and choose <b>Duplicate selected profile</b>. Give it instructions such as “Read the project documentation and list outdated examples with their file paths.” Select inspection tools such as <code>read_file</code> and <code>search_files</code>, then save. Open <a href="app_build_codingagent.html">Coding Agent</a> and choose your profile to try it.</p>
+					<p>Choose <b>Create</b> for a blank profile with no tools selected. Each name is unique across the library, regardless of capitalization. The table lists every built-in tool and the functions discovered by your MCP connectors. Hover over a description or focus it to read the full text, then use <b>Enabled</b> to grant the tool. Each page also limits tools to the files, connectors, and runtimes it supports. Edit shared tool descriptions and the call limit in <a href="configuration_tools.html">Tools</a>.</p>
+				</details>
+				<details>
+					<summary>How do I define a robot archetype?</summary>
+					<p>The library opens on <b>Robot archetypes</b>. Open an archetype’s <b>Capability check</b> to inspect its starting inputs, output and model functions. Choose <b>Robot</b> under <b>New profile type</b>, enter a name, and choose <b>Create</b>. For a documentation review, set <b>Mission</b> to “Identify examples that need updating” and put the project’s documentation paths and review criteria in <b>Knowledge</b>. Choose <b>Save profile</b> to keep these starting values for future robots.</p>
+					<p>Under <b>Sensors</b>, select sources such as <b>Terminal</b> and <b>Web page text</b>. <b>Save profile</b> stores their unique tags, <code>terminal</code> and <code>web-text</code>. Choose <b>Create robot from this archetype</b> to customize an individual robot. On its dashboard, choose <b>Activate Robot</b> to start its assigned sensors. The instance groups nearby events in a sensor log and learns from completed sessions using its own history limits.</p>
+				</details>
+				<details>
+					<summary>What happens to a Chat or Coding Agent after a reply?</summary>
+					<p>An agent has its own working state. A tool can change that state during a reply. When the reply ends, the agent’s lifetime ends. On the next turn, Chat or Coding Agent creates another agent from the profile and supplies the conversation history.</p>
+					<p>For example, saving new instructions for planner affects the next reply started with planner. Duplicating planner creates another reusable profile.</p>
+				</details>
+				<details>
+					<summary>Which instructions do Chat and Code Studio use?</summary>
+					<p>Chat uses the instructions on the <b>chat</b> profile. Coding Agent uses the profile selected for that reply. The Expert Panel uses <b>expert</b> for its independent assessments. <b>chat-title</b> names conversations and notebook entries. <b>chat-summary</b> writes the essay for the <a href="library_notebook.html">Interaction Notebook</a>.</p>
+					<p>The <b>coding</b> prompt in <a href="app_build_codestudio.html">Code Studio</a> uses <code>&lt;file&gt;</code> for the current path and <code>&lt;marked&gt;</code> for selected text. File chat uses the builder profile’s file tools.</p>
+				</details>
+			</main>
+		</div>
+	</body>
+</html>

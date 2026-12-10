@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Wireframe Designer · SUSI Builder</title>
+		<meta name="description" content="Preview and edit Wavefront OBJ files in your workspace. Choose a robot or open an OBJ from File Explorer, adjust the view, and reshape the wireframe with AI File chat." />
+		<meta name="keywords" content="wireframe designer, Wavefront OBJ viewer, 3D wireframe, rotating preview, AI geometry editing" />
+		<link rel="canonical" href="https://susi.ai/robot_build_wireframe.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/robot_build_wireframe.html" />
+		<meta property="og:title" content="Wireframe Designer · SUSI Builder" />
+		<meta property="og:description" content="Preview and edit Wavefront OBJ files in your workspace. Choose a robot or open an OBJ from File Explorer, adjust the view, and reshape the wireframe with AI File chat." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/chat-thinking.css" />
+		<link rel="stylesheet" href="css/wireframe.css" />
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/select-picker.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/chat-thinking.js"></script>
+		<script defer src="js/wireframe-obj.js"></script>
+		<script defer src="js/wireframe-preview.js"></script>
+		<script defer src="js/automation-storage.js"></script>
+		<script defer src="js/robot-common.js"></script>
+		<script defer src="js/wireframe-designer.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body>
+		<iframe id="site-menu" title="Pages" src="navigation.html#wireframe"></iframe>
+		<header>
+			<h1>Wireframe Designer</h1>
+			<p>Choose a robot or open an OBJ from File Explorer to reshape its wireframe with File chat.</p>
+		</header>
+		<main id="layout" class="wireframe-designer">
+			<div class="wireframe-workspace">
+				<aside class="wireframe-controls" aria-label="Wireframe and view controls">
+					<div class="wireframe-field" id="wireframe-picker-field">
+						<label for="wireframe-robot">Choose a robot</label>
+						<div class="wireframe-action-row">
+							<select id="wireframe-robot" disabled>
+								<option value="">Loading robots…</option>
+							</select>
+							<button type="button" class="wireframe-secondary" id="wireframe-reload" disabled>Reload</button>
+						</div>
+					</div>
+					<div id="wireframe-location" hidden><strong>OBJ file in workspace</strong><code id="wireframe-path"></code></div>
+					<div id="wireframe-file-controls" hidden><a href="app_build_explorer.html">File Explorer</a></div>
+					<a href="create_robot.html" id="wireframe-create" hidden>Create a robot</a>
+					<p class="wireframe-status" id="wireframe-source-status" role="status"></p>
+					<fieldset class="wireframe-view" id="wireframe-view" disabled>
+						<legend>View</legend>
+						<div class="wireframe-range">
+							<label for="wireframe-speed">Rotation speed</label>
+							<output for="wireframe-speed" aria-live="off">24°/s</output>
+							<input type="range" id="wireframe-speed" min="0" max="120" value="24" />
+						</div>
+						<div class="wireframe-range">
+							<label for="wireframe-azimuth">Azimuth</label>
+							<output for="wireframe-azimuth" aria-live="off">−20°</output>
+							<input type="range" id="wireframe-azimuth" min="-180" max="180" value="-20" />
+						</div>
+						<div class="wireframe-range">
+							<label for="wireframe-elevation">Elevation</label>
+							<output for="wireframe-elevation" aria-live="off">12°</output>
+							<input type="range" id="wireframe-elevation" min="-90" max="90" value="12" />
+						</div>
+					</fieldset>
+				</aside>
+				<figure class="wireframe-preview">
+					<div class="wireframe-screen">
+						<canvas id="wireframe-canvas" role="img" aria-label="Glowing 3D wireframe preview" aria-describedby="wireframe-preview-name">
+							Your browser needs canvas support to display the wireframe.
+						</canvas>
+						<p id="wireframe-empty" class="wireframe-empty">Loading preview…</p>
+					</div>
+					<figcaption>
+						<strong id="wireframe-preview-name">Wireframe preview</strong>
+						<span id="wireframe-preview-stats"></span>
+					</figcaption>
+				</figure>
+			</div>
+			<form class="wireframe-chat" id="wireframe-chat" aria-labelledby="wireframe-chat-title">
+				<h2 id="wireframe-chat-title">File chat</h2>
+				<label for="wireframe-prompt">Describe a change to the wireframe</label>
+				<div class="wireframe-action-row">
+					<textarea id="wireframe-prompt" rows="2" placeholder="Add a short antenna centered on top of the head." required disabled></textarea>
+					<button type="submit" id="wireframe-send" disabled>Apply AI edit</button>
+					<button type="button" id="wireframe-cancel" class="wireframe-secondary" hidden>Cancel edit</button>
+				</div>
+				<div class="wireframe-chat-footer">
+					<p class="wireframe-status" id="wireframe-chat-status" role="status">Choose a robot to edit its wireframe.</p>
+					<button type="button" id="wireframe-undo" class="wireframe-secondary" hidden>Undo AI edit</button>
+				</div>
+				<p id="wireframe-reply" class="wireframe-reply" hidden></p>
+			</form>
+			<details class="wireframe-help">
+				<summary>How do I edit a robot or workspace OBJ?</summary>
+				<p>Select an existing robot, or <a href="create_robot.html">create your first robot</a> and return here. In File chat, try “Add a short antenna centered on top of the head.” Choose <strong>Apply AI edit</strong> to save the new shape to that robot. Use <strong>Undo AI edit</strong> to restore its previous shape.</p>
+				<p>To edit a workspace OBJ in place, select its pencil in <a href="app_build_explorer.html">File Explorer</a>. A direct link such as <code>robot_build_wireframe.html?file=/Models/cube.obj</code> opens that exact file, including shared presets. The workspace path above the view controls identifies the source.</p>
+				<p>Set rotation speed to zero to hold the view still. Azimuth rotates around the vertical axis and elevation tilts the view up or down. The preview draws OBJ line segments and polygon edges.</p>
+				<p>See the result on the <a href="robot.html">robot dashboard</a>. After the first edit, the robot’s own <code>wireframe.obj</code> is in its folder under <code>/Agents/</code>. You can download it in <a href="app_build_explorer.html">File Explorer</a>.</p>
+			</details>
+		</main>
+	</body>
+</html>

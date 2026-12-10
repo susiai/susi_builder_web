@@ -19,7 +19,7 @@ Each file has its own switch, including plain text, nested documents, and files 
 
 A folder’s checkbox summarizes the files in it and its subfolders. A checkmark means all files are enabled, a dash means some are enabled, and an empty box means none are enabled. Click a checked folder to turn all its files off. Click an unchecked or mixed folder to turn all its files on. Empty folders have an inactive checkbox.
 
-For example, check `Skills/accessibility-review.md`, then ask Chat to review a page for keyboard accessibility. The `search_skills` tool can return up to three matching enabled skills. It ranks words in titles and filenames above body matches. Tool availability also depends on the active profile and [Agent Profiles](../07-configuration/03-configuration_agents.md). All four Library searches use the current checkboxes for each new lookup. After saving an edit or renaming a file, search again to retrieve the current text and path. In Chat or Coding Agent, expand a Library search result to read its excerpt and open the source in Library Editor. Earlier messages retain the results returned at the time.
+For example, check `Skills/accessibility-review.md`, then ask Chat to review a page for keyboard accessibility. The `search_skills` tool can return up to three matching enabled skills. It ranks words in titles and filenames above body matches. Tool availability also depends on the active profile and [Robot Profiles](../05-robot-build-tools/02-robot_profiles.md). All four Library searches use the current checkboxes for each new lookup. After saving an edit or renaming a file, search again to retrieve the current text and path. In Chat or Coding Agent, expand a Library search result to read its excerpt and open the source in Library Editor. Earlier messages retain the results returned at the time.
 
 Renaming a file or moving its folder within the Library carries its selection to the new path. Copies use the destination shelf’s default. Deleting a file clears its selection.
 
@@ -31,7 +31,7 @@ The Explorer sorts files and folders together by name at each level.
 2. Type `# Project decisions` on the first line and write the note below it. Choose **Save file**, or press Ctrl+S or Command+S.
 3. Open or reload **Library → Interaction Notebook** to read the saved note as formatted Markdown.
 
-Click or double-click a filename to open it. You can also tap it or activate it with the keyboard. You can keep several files open in tabs. File chat, selection-based edits, undo, and dictation work as described in [Code Studio](../05-build-tools/03-build_codestudio.md).
+Click or double-click a filename to open it. You can also tap it or activate it with the keyboard. You can keep several files open in tabs. File chat, selection-based edits, undo, and dictation work as described in [Code Studio](../05-build-tools/03-app_build_codestudio.md).
 
 Open the **Keyboard shortcuts** info button (ⓘ) at the right end of the toolbar for File chat, Explorer, and the full text editor reference. Ctrl+I or Command+I opens File chat for a saved text file. Press Space on a focused publishing checkbox to toggle the file or folder.
 

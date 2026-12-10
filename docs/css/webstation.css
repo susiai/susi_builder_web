@@ -353,7 +353,7 @@ a:hover {
 
 #site-page-chooser {
 	display: none;
-	align-items: center;
+	align-items: stretch;
 	flex: 1;
 	gap: 0.4rem;
 	max-width: 18rem;
@@ -372,7 +372,11 @@ a:hover {
 #site-page-select { min-width: 0; }
 #site-page-chooser button { padding-inline: 0.7rem; }
 
-@media (max-width: 53rem) {
+@media (min-width: 75rem) and (max-width: 82rem) {
+	#site-nav > ul > li > :is(a, button) { padding-inline: 0.27rem; }
+}
+
+@media (max-width: 75rem) {
 	#site-nav[data-chooser-ready] > ul { display: none; }
 	#site-nav[data-chooser-ready] form { display: flex; }
 }
@@ -388,12 +392,14 @@ body > footer,
 	margin-inline: auto;
 }
 
-body > header {
+body > header,
+.page-heading {
 	margin-bottom: var(--page-heading-gap);
 	padding-block: var(--page-heading-inset) 0;
 }
 
-body > header > p {
+body > header > p,
+.page-heading > p {
 	margin: 0.38rem 0 0;
 	color: var(--color-muted);
 	font-size: clamp(0.78rem, 2vw, 1rem);
@@ -1096,7 +1102,7 @@ details[open] > :not(summary) {
 	opacity: 0.6;
 }
 
-#finder-list :is(button:not([data-role="name"]), a[data-action="play"]) {
+#finder-list :is(button:not([data-role="name"]), a[data-action="play"], a[data-action="edit"]) {
 	display: grid;
 	place-items: center;
 	width: var(--finder-action-size);
@@ -1109,13 +1115,13 @@ details[open] > :not(summary) {
 	color: var(--color-muted);
 }
 
-#finder-list :is(button:not([data-role="name"]), a[data-action="play"]):hover {
+#finder-list :is(button:not([data-role="name"]), a[data-action="play"], a[data-action="edit"]):hover {
 	border-color: var(--color-border);
 	background: var(--color-background-box);
 	color: var(--color-primary);
 }
 
-#finder-list :is(button, a[data-action="play"]):focus-visible {
+#finder-list :is(button, a[data-action="play"], a[data-action="edit"]):focus-visible {
 	outline-offset: 0;
 }
 

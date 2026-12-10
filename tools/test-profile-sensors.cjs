@@ -13,13 +13,14 @@ test("profile sensor checkboxes store stable tags independently of tool grants a
 	t.after(() => browser.close());
 	const page = await browser.newPage();
 	const open = file => page.goto(pathToFileURL(path.resolve(__dirname, "../docs", file + ".html")).href);
-	await open("configuration_sensors");
+	await open("robot_configuration_sensors");
 	await page.waitForSelector("#terminal-toggle:enabled");
 	const tags = await page.locator("h2 .sensor-tag").allTextContents();
 	assert.equal(new Set(tags).size, 9);
-	await open("configuration_agents");
+	await open("robot_profiles");
 	const tagBox = tag => page.locator('#profile-sensors input[value="' + tag + '"]');
 	const select = async id => {
+		if (!id.startsWith("custom:Automation/")) await page.locator("#profile-scope").selectOption("all");
 		await page.locator('input[name="selected-profile"][value="' + id + '"]').check();
 		await page.waitForSelector("#profile-editor:enabled");
 	};
@@ -48,7 +49,7 @@ test("profile sensor checkboxes store stable tags independently of tool grants a
 		await page.locator('input[name="kind"][value="' + type + '"]').check();
 		await page.locator("#profile-name").fill(name);
 		await page.locator(duplicate ? "#profile-copy" : "#profile-create button[type=submit]:first-of-type").click();
-		await page.getByText(type === "automation" ? "Automation profile created." : "Profile created. Choose it in Coding Agent.", { exact: true }).waitFor();
+		await page.getByText(type === "automation" ? "Robot profile created." : "Profile created. Choose it in Coding Agent.", { exact: true }).waitFor();
 	};
 	for (const id of ["builtin:builder", "builtin:planner", "builtin:chat", "prompt:expert", "prompt:coding"]) {
 		await select(id);
@@ -61,7 +62,7 @@ test("profile sensor checkboxes store stable tags independently of tool grants a
 	await assertBadge("Coding Agent");
 	await assertDisabled();
 	await create("automation", "status-watch");
-	await assertBadge("Automation");
+	await assertBadge("Robot");
 	for (const width of [1280, 360]) {
 		await page.setViewportSize({ width, height: 900 });
 		for (const badge of await page.locator(".profile-type:visible").all()) {
@@ -107,7 +108,7 @@ test("profile sensor checkboxes store stable tags independently of tool grants a
 	}));
 	await page.reload();
 	await select("custom:Automation/status-watch");
-	await assertBadge("Automation");
+	await assertBadge("Robot");
 	assert.equal((await config()).agentDefinitions["Automation/status-watch"].kind, "automation");
 	await select("custom:reviewer");
 	await assertBadge("Coding Agent");

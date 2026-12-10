@@ -52,10 +52,9 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 		await route.fulfill({ json: { choices: [{ message: { role: "assistant", content, ...(tool_calls && { tool_calls }) },
 			finish_reason: tool_calls ? "tool_calls" : "stop" }] } });
 	});
-	const url = pathToFileURL(path.resolve(__dirname, "../docs/build_automation.html")).href;
+	const url = pathToFileURL(path.resolve(__dirname, "../docs/robot_build_automation.html")).href;
 	await page.clock.install();
 	await page.goto(url);
-	await page.waitForSelector("#chat-project-new:enabled");
 	const root = await page.evaluate(async endpoint => {
 		const vfs = await vfsReady, config = new WorkspaceConfigStore(vfs);
 		const definitions = await AgentDefinitions.open(config);
@@ -93,15 +92,17 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 		await policy.locator("[name=keepLogs]").fill("1");
 		await policy.getByRole("button").click();
 		await until(() => page.evaluate(async ({ root, idle, count }) => {
-			const data = JSON.parse(await (await vfsReady).getasync(root + "definition.json"));
+			const data = JSON.parse(await (await vfsReady).getasync(root + "agent.json"));
 			return data.sensorHistory?.idleSeconds === idle && data.sensorHistory.maxReadings === count;
 		}, { root, idle, count }));
 	}
 	await limits(300, 2);
 	await page.locator("#log-limits").filter({ hasText: "2 readings per log · 5 min pause" }).waitFor();
 	const manualLog = await page.locator("#logs").inputValue();
-	await page.getByRole("button", { name: "Start agent" }).click();
+	await page.getByRole("button", { name: "Start robot" }).click();
 	const send = async (text, time = Date.now(), sensor = "terminal") => {
+		// A reply can be on disk while its receiver is still completing the turn.
+		await until(() => page.evaluate(async tag => !(await queues[tag].busyRecipients()).agents.length, sensor));
 		await page.evaluate(async ({ text, time, sensor }) => {
 			const image = sensor === "camera" && await new Promise(resolve => document.createElement("canvas").toBlob(resolve, "image/jpeg"));
 			await queues[sensor].deliver({ text }, new Date(time).toISOString(), undefined, image);
@@ -129,6 +130,9 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 	const b = await send("Orchid blooming.", Date.now(), "camera");
 	assert.equal(a, b);
 	await until(async () => JSON.parse(await read("Log/" + a + ".json")).at(-1)?.content === "Sensor reply 2");
+	// This session closes after its second reading. Deliver the next one after the
+	// learning attempt has finished so the deliberate skip-while-busy rule does not apply.
+	await until(async () => JSON.parse(await read("sensor-history.json")).some(row => row.log === a && row.learningRetry));
 	const c = await send("Temperature stable.");
 	assert.notEqual(a, c);
 	await page.locator("#chat-status").filter({ hasText: "Learning paused." }).waitFor();
@@ -179,7 +183,75 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 	});
 	assert.equal(independent.total, 0);
 	await page.reload();
-	await page.waitForSelector("#chat-project-new:enabled");
 	assert.equal(await read("Knowledge/Experiences/" + a + ".md"), note);
+	assert.deepEqual(errors, []);
+});
+
+test("robot defers a truncated note across reloads, learns other logs and retries from the dashboard", { skip: !chromium }, async t => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
+		args: ["--disable-gpu", "--single-process", "--no-zygote"] });
+	t.after(() => browser.close());
+	const page = await browser.newPage(), requests = [], errors = [];
+	page.on("pageerror", error => errors.push(error.message));
+	const endpoint = "http://localhost:11434", url = pathToFileURL(path.resolve(__dirname, "../docs/robot.html")).href;
+	let recover = false;
+	await page.route(endpoint + "/**", route => {
+		const body = route.request().postDataJSON();
+		if (!body?.messages) return route.fulfill({ json: { data: [{ id: "test" }] } });
+		const first = body.messages.at(-1).content.includes("first observation");
+		const budget = body.max_tokens ?? body.max_completion_tokens;
+		requests.push({ first, budget });
+		const truncated = first && (!recover || budget === 700);
+		return route.fulfill({ json: { choices: [{ finish_reason: truncated ? "length" : "stop",
+			message: { role: "assistant", content: truncated ? "UNFINISHED" : "# Saved experience" } }] } });
+	});
+	await page.goto(url);
+	const logs = await page.evaluate(async endpoint => {
+		const vfs = await vfsReady, store = new AutomationStorage(vfs);
+		const robot = await store.createInstance("Automation/Learner", { sensors: [], tools: [], useCase: "", mission: "",
+			systemPrompt: "", knowledge: "" }, "Learner");
+		const root = store.root(robot.name);
+		const logs = ["2026-01-01-00-00-00", "2026-01-02-00-00-00"];
+		for (const [index, log] of logs.entries()) {
+			const text = index === 0 ? "first observation" : "second observation";
+			const row = { sensor: "terminal", id: log, capturedAt: new Date().toISOString(), text };
+			await vfs.update(root + "Log/" + log + ".json", () => JSON.stringify([
+				{ role: "user", content: text, sensorReading: row }, { role: "assistant", content: "Recorded." }
+			]));
+		}
+		await vfs.update(root + "sensor-history.json", () => JSON.stringify(logs.map(log => ({ log, closed: true }))));
+		await llmClient.createConfigStore(vfs).write({ chatProvider: "api", apihost: endpoint, model: "test", workerEdit: { action: "add" } });
+		await new WorkspaceConfigStore(vfs).update(config => {
+			const worker = config.workers[config.defaultWorker];
+			worker.models = worker.models.filter(item => item.model === "test");
+			return config;
+		});
+		await store.setAwake(robot, true);
+		store.channel?.close();
+		return logs;
+	}, endpoint);
+	await page.goto(url + "?name=Learner");
+	const paused = page.locator("#robot-learning-status").getByText(/output limit/);
+	await paused.waitFor();
+	assert.deepEqual(requests.map(r => [r.first, r.budget]), [[true, 700], [true, 2048], [false, 700]]);
+	const read = file => page.evaluate(async file => (await vfsReady).getasync("/Agents/Learner/" + file), file);
+	const state = JSON.parse(await read("sensor-history.json"));
+	assert.ok(!state[0].learned && state[0].learningRetry.at > Date.now());
+	assert.ok(state[1].learned);
+	assert.match(await read("Log/" + logs[0] + ".json"), /first observation/);
+	assert.equal(await page.locator("#robot-agent-error").textContent(), "");
+	assert.equal(await page.locator("#robot-message-input").isEnabled(), true);
+	await page.reload();
+	await paused.waitFor();
+	assert.equal(requests.length, 3);
+	recover = true;
+	await page.getByRole("button", { name: "Retry learning" }).click();
+	await until(async () => JSON.parse(await read("sensor-history.json"))[0].learned);
+	const note = await read("Knowledge/Experiences/" + logs[0] + ".md");
+	assert.match(note, /Saved experience/);
+	assert.doesNotMatch(note, /UNFINISHED/);
+	assert.deepEqual(requests.slice(3).map(r => r.budget), [700, 2048]);
+	assert.ok(!JSON.parse(await read("sensor-history.json"))[0].learningRetry);
+	assert.equal(await page.locator("#robot-learning-status").textContent(), "");
 	assert.deepEqual(errors, []);
 });

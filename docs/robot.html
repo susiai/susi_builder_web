@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Robot · SUSI Builder</title>
+		<meta name="description" content="Open a browser robot to start its Automation agent, turn on sensors, review emitter activity, and watch model replies. Use Soul extraction and Upload Soul to transfer a robot as a ZIP." />
+		<meta name="keywords" content="browser robot, robot body, automation agent, sensor dashboard, emitter activity, robot soul ZIP, import robot" />
+		<link rel="canonical" href="https://susi.ai/robot.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/robot.html" />
+		<meta property="og:title" content="Robot · SUSI Builder" />
+		<meta property="og:description" content="Open a browser robot to start its Automation agent, turn on sensors, review emitter activity, and watch model replies. Use Soul extraction and Upload Soul to transfer a robot as a ZIP." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/sensor-stack.css" />
+		<link rel="stylesheet" href="css/chat-thinking.css" />
+		<link rel="stylesheet" href="css/emitters.css" />
+		<link rel="stylesheet" href="css/projects.css" />
+		<link rel="stylesheet" href="css/robots.css" />
+		<script defer src="js/gallery-upload.js"></script>
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/page-settings.js"></script>
+		<script defer src="js/agent-defaults.js"></script>
+		<script defer src="js/agent-definitions.js"></script>
+		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/workstation-tools.js"></script>
+		<script defer src="js/agent-settings.js"></script>
+		<script defer src="js/agent-runtime.js"></script>
+		<script defer src="js/llm-client.js"></script>
+		<script defer src="js/model-progress.js"></script>
+		<script defer src="js/llm.js"></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/lfm3-webgl2.js"></script>
+		<script defer src="js/llm-local.js"></script>
+		<script defer src="js/stt.js"></script>
+		<script defer src="js/chat-services.js"></script>
+		<script defer src="js/conversation-store.js"></script>
+		<script defer src="js/document-attachments.js"></script>
+		<script defer src="js/library-search.js"></script>
+		<script defer src="js/sensors.js"></script>
+		<script defer src="js/camera-sensor.js"></script>
+		<script defer src="js/webfetch.js"></script>
+		<script defer src="js/web-change-sensor.js"></script>
+		<script defer src="js/browser-event-sensors.js"></script>
+		<script defer src="js/sensor-controls.js"></script>
+		<script defer src="js/automation-history.js"></script>
+		<script defer src="js/automation-storage.js"></script>
+		<script defer src="js/robot-emitters.js"></script>
+		<script defer src="js/emitter-activity.js"></script>
+		<script defer src="js/automation-runtime.js"></script>
+		<script defer src="js/automation-learning.js"></script>
+		<script defer src="js/wireframe-obj.js"></script>
+		<script defer src="js/wireframe-preview.js"></script>
+		<script defer src="js/robot-common.js"></script>
+		<script defer src="js/vfs-browser.js"></script>
+		<script defer src="js/robot-soul.js"></script>
+		<script defer src="js/robot-gallery.js"></script>
+		<script defer src="js/robot-sensors.js"></script>
+		<script defer src="js/robot-agent.js"></script>
+		<script defer src="js/tts.js"></script>
+		<script defer src="js/robot-capabilities.js"></script>
+		<script defer src="js/robot-page.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+		<link rel="stylesheet" href="css/robot-capabilities.css" />
+	</head>
+	<body class="robot-workspace">
+		<iframe id="site-menu" title="Pages" src="navigation.html#robots"></iframe>
+		<header class="robot-masthead">
+			<div class="robot-title-block">
+				<a href="robot.html" id="robot-gallery-link" hidden><span aria-hidden="true">←</span> Robots</a>
+				<h1 id="robot-name">Robots</h1>
+				<p id="robot-purpose">Select a robot to open its dashboard, or create one for this workspace.</p>
+			</div>
+			<div class="robot-power-panel" id="robot-power-panel" data-active="false" hidden>
+				<div>
+					<strong id="robot-power-state" role="status">Robot offline</strong>
+					<p class="robot-power-off-hint">Activate to start automatic processing and subscribed sensors. Eligible retained readings are checked on activation.</p>
+					<small id="robot-input-backlog"></small>
+					<p class="robot-power-on-hint">Automatic processing is on. Terminate to stop this robot and release its sensor requests.</p>
+				</div>
+				<button type="button" id="robot-power" disabled><span aria-hidden="true">⏻</span> <span id="robot-power-label">Activate Robot</span></button>
+			</div>
+		</header>
+		<main id="layout">
+			<template id="sensor-reading-row"><li><div><time></time><p class="sensor-reading"></p><small></small></div><button type="button">Delete reading</button></li></template>
+			<template id="robot-sensor-tile">
+				<article class="robot-sensor-card">
+					<div class="sensor-face">
+						<div class="sensor-tile-controls">
+							<span class="sensor-indicator" role="status">Off</span>
+							<button type="button" class="sensor-switch" data-compact disabled>Turn on</button>
+						</div>
+						<div class="sensor-scope" aria-hidden="true"><div class="sensor-dial"></div></div>
+						<p class="sensor-fault" role="alert"></p>
+						<div class="sensor-identity"><h3></h3><time hidden></time><span class="sensor-input-state"></span><button class="sensor-pause robot-secondary" type="button">Pause input</button></div>
+						<button class="sensor-stack-key" type="button" aria-haspopup="dialog">
+							<span>Data stack</span><strong>—</strong>
+						</button>
+					</div>
+					<dialog class="sensor-monitor">
+						<div class="sensor-monitor-head">
+							<h4></h4>
+							<form method="dialog"><button class="robot-secondary">Close</button></form>
+						</div>
+						<p class="sensor-stack-scope"></p>
+						<div class="sensor-monitor-input"></div>
+						<p class="sensor-delivery robot-port-state">Loading readings…</p>
+						<p class="robot-status" data-error role="alert"></p>
+						<div class="robot-sensor-readings" hidden>
+							<ul class="sensor-stack"></ul>
+							<button type="button" class="robot-secondary" hidden>Dismiss oldest from Chat</button>
+						</div>
+					</dialog>
+				</article>
+			</template>
+			<p id="robot-open-status" class="robot-status" role="status">Loading robots…</p>
+			<p id="robot-empty" class="robot-status" hidden>Create a robot or upload an extracted soul to get started.</p>
+			<ul id="robot-library" class="workspace-tiles" aria-label="Workspace robots" hidden>
+				<li class="workspace-new-tile"><a class="workspace-new" href="create_robot.html">Create Robot</a></li>
+				<li class="gallery-upload" id="robot-upload-tile">
+					<button type="button" class="workspace-new" aria-label="Upload Soul" disabled>Upload Soul<small>Drop a ZIP or choose a file</small></button>
+					<input type="file" accept=".zip,application/zip" hidden />
+				</li>
+			</ul>
+			<dialog id="robot-delete-dialog" aria-labelledby="robot-delete-title" aria-describedby="robot-delete-description">
+				<h2 id="robot-delete-title">Delete robot?</h2>
+				<p id="robot-delete-description">This stops the robot and permanently deletes its instance, logs, knowledge and other files in <strong></strong>.</p>
+				<form id="robot-delete-form">
+					<p role="alert"></p>
+					<div><button type="button" autofocus>Cancel</button><button type="submit" id="robot-delete-confirm">Delete robot</button></div>
+				</form>
+			</dialog>
+			<div class="robot-body" id="robot-body" hidden>
+				<nav class="robot-deck-nav" aria-label="Robot dashboard sections">
+					<a href="#robot-avatar-title">Wireframe</a>
+					<a href="#robot-inference-title">Model activity</a>
+					<a href="#robot-sensors-title">Sensors</a>
+					<a href="#robot-emitters-title">Emitters</a>
+				</nav>
+				<div class="robot-head-grid">
+					<section class="robot-card robot-avatar" aria-labelledby="robot-avatar-title">
+						<div class="robot-portrait-head">
+							<h2 id="robot-avatar-title">Wireframe</h2>
+							<button type="button" class="robot-secondary" id="robot-rotation" disabled>Pause rotation</button>
+						</div>
+						<div class="robot-viewport robot-projection">
+							<div class="robot-floor" aria-hidden="true"></div>
+							<div class="robot-reticle" aria-hidden="true"></div>
+							<canvas id="robot-canvas" role="img" aria-label="Robot wireframe"></canvas>
+						</div>
+						<div class="robot-mesh-caption"><span id="robot-mesh-file"></span><span id="robot-mesh-stats"></span><a id="robot-edit-wireframe" href="robot_build_wireframe.html">Edit wireframe</a></div>
+						<div class="robot-model-picker">
+							<label for="robot-wireframe-choice">Wireframe model</label>
+							<select id="robot-wireframe-choice" disabled></select>
+							<span id="robot-wireframe-notice" role="status"></span>
+						</div>
+						<p class="robot-status" id="robot-icon-status" role="status"></p>
+						<details class="robot-definition">
+							<summary>Robot mind definition</summary>
+							<p>Created from <strong id="robot-archetype"></strong>. Changes here belong to this robot.</p>
+							<p id="robot-capability-notes" hidden></p>
+							<form id="robot-mind">
+								<p>Shape how this robot acts, what it pursues, and what it knows. Saved changes apply to its next reply.</p>
+								<div><label for="robot-instructions">Instructions</label><textarea name="systemPrompt" id="robot-instructions" rows="4" required></textarea></div>
+								<div><label for="robot-mission">Mission</label><textarea name="mission" id="robot-mission" rows="3"></textarea></div>
+								<div><label for="robot-knowledge">Knowledge</label><textarea name="knowledge" id="robot-knowledge" rows="3"></textarea></div>
+								<div class="robot-mind-actions">
+									<button type="submit" id="robot-mind-save" disabled>Save changes</button>
+									<button type="button" class="robot-secondary" id="robot-mind-discard" disabled>Discard changes</button>
+								</div>
+								<p class="robot-status" id="robot-mind-status" role="status"></p>
+							</form>
+							<button type="button" class="robot-secondary" id="robot-extract">Soul extraction</button>
+						</details>
+					</section>
+					<section class="robot-card robot-inference" id="robot-console" data-mode="idle" aria-labelledby="robot-inference-title">
+						<div class="robot-console-head">
+							<div>
+								<h2 id="robot-inference-title">Model activity</h2>
+								<p class="robot-run-state" id="robot-run-state" role="status">Idle</p>
+							</div>
+							<div class="robot-visor" aria-hidden="true"><i></i><i></i></div>
+						</div>
+						<dl class="robot-inference-log">
+							<div class="robot-console-prompt"><dt><span aria-hidden="true">↘</span>Incoming prompt</dt><dd id="robot-latest-prompt" data-empty>Waiting for input.</dd></div>
+							<div class="robot-console-reply"><dt><span aria-hidden="true">↗</span>Robot reply</dt><dd id="robot-latest-reply" data-empty>Waiting for a reply.</dd></div>
+						</dl>
+						<form id="robot-message">
+							<label for="robot-message-input">Send a message</label>
+							<div class="robot-action-row">
+								<input id="robot-message-input" type="text" required maxlength="8000" disabled />
+								<button id="robot-message-send" type="submit" disabled>Send <span aria-hidden="true">↗</span></button>
+							</div>
+						</form>
+						<div class="robot-conversation-controls">
+							<a id="robot-manual-log" hidden></a>
+							<button type="button" class="robot-secondary" id="robot-new-conversation">New conversation</button>
+						</div>
+						<a id="robot-pending-question" href="#robot-question-output" hidden></a>
+						<details class="robot-definition"><summary>Tool calls</summary><ul id="robot-tool-log"><li>No calls in this turn.</li></ul></details>
+						<div class="robot-execution-links">
+							<a id="robot-activity-log" hidden></a>
+							<p class="robot-status" id="robot-pending-turns"></p>
+							<a id="robot-pending-log" hidden></a>
+							<button class="robot-secondary" id="robot-continue" type="button" hidden>Continue reply</button>
+						</div>
+						<p id="robot-agent-error" class="robot-status" role="status"></p>
+						<p id="robot-learning-status" class="robot-status" role="status"></p>
+						<a id="robot-learning-log" hidden></a>
+						<button id="robot-retry-learning" class="robot-secondary" type="button" hidden>Retry learning</button>
+					</section>
+				</div>
+				<div class="robot-peripherals">
+					<section class="robot-bank robot-input-bank" aria-labelledby="robot-sensors-title">
+						<header class="robot-section-heading">
+							<div class="robot-bank-title"><h2 id="robot-sensors-title">Sensors</h2><span id="robot-sensors-count"></span></div>
+							<a href="robot_configuration_sensors.html">Workspace sensor settings</a>
+						</header>
+						<details class="robot-definition"><summary>Manage robot inputs</summary>
+							<p>Choose which sensors deliver to this robot. Adding or resuming an input starts with new readings. Already queued turns finish normally.</p>
+							<div class="robot-options" id="robot-input-choices"></div>
+						</details>
+						<p class="robot-status" id="robot-input-status" role="status"></p>
+						<div id="robot-sensors" class="robot-sensor-grid"></div>
+					</section>
+					<section class="robot-bank robot-output-bank" aria-labelledby="robot-emitters-title">
+						<header class="robot-section-heading">
+							<div class="robot-bank-title"><h2 id="robot-emitters-title">Emitters</h2><span id="robot-emitters-count"></span></div>
+							<a id="robot-emitter-settings" href="robot_configuration_emitter.html">Emitter settings</a>
+						</header>
+						<details class="robot-capabilities" id="robot-capabilities"><summary>Capability check</summary><div class="capability-body"></div></details>
+						<details id="robot-tools" class="robot-definition">
+							<summary>Manage robot tools</summary>
+							<p>Choose the tools available to this robot on its next reply. Open the <a href="#robot-capabilities">capability check</a> to see which functions the model can use.</p>
+							<fieldset><legend>Emitters</legend><div class="robot-tool-choices" id="robot-emitter-choices"></div></fieldset>
+							<fieldset><legend>Additional tools</legend><p>To add an external action, <a href="configuration_mcp.html" target="_blank" rel="noopener">discover the tool in MCP Connections</a>, then select it here.</p><div class="robot-tool-choices" id="robot-tool-choices"></div></fieldset>
+						</details>
+						<p id="robot-tools-status" class="robot-status" role="status"></p>
+						<div id="robot-emitters" class="robot-card-grid"></div>
+					</section>
+				</div>
+			</div>
+			<details class="robot-card robot-help">
+				<summary>How do I run a robot?</summary>
+				<p>Each card has an <strong>Automation</strong> link for its conversations, a <strong>Soul</strong> link to edit its agent definition in Code Studio, and a <strong>Run</strong> link to its dashboard. Choose the <strong>Soul Extraction</strong> download icon to download its <code>agent.json</code> definition, wireframe, logs, knowledge, and emitter activity as a ZIP. Drop the ZIP on <strong>Upload Soul</strong> to restore it as a new, inactive robot. Both robots can answer the same saved question independently. Use Play to hear a saved audio entry again.</p>
+				<p>Use the star on a robot tile to pin it to <strong>Home</strong>. Select the star again to unpin it. The trash button opens a confirmation before deleting that robot’s workspace folder.</p>
+				<p><strong>Send a message</strong> continues the current manual conversation. Choose <strong>New conversation</strong> for a fresh log. Follow the timestamp under <strong>Model activity</strong> to open the exact conversation in Automation. When a sensor turn is interrupted, either view can finish the saved turn. Choose <strong>Continue reply</strong> to retry immediately.</p>
+				<p>If <strong>Model activity</strong> shows <strong>Learning paused</strong>, the robot is waiting to summarize a saved sensor log. You can still send messages. The robot retries automatically while active. Choose <strong>Retry learning</strong> to try again immediately.</p>
+				<p><a href="create_robot.html">Create a robot</a> or select a tile in the <a href="robot.html">robot gallery</a>. Choose <strong>Activate Robot</strong> to start automatic processing and request its subscribed, unpaused sensors. Approve microphone or camera access when prompted. For screen or window sharing, select a surface in the browser picker. If the tile shows <strong>Choose</strong>, select it to open the picker.</p>
+				<p>Open <strong>Capability check</strong> to see which assigned tools reach the model. Follow the setup link when a source needs a URL, voice method, or model change. Return to this dashboard to recheck the settings.</p>
+				<p>Each sensor tile shows its capture state and reading count. A slow ripple means the microphone is listening. A faster amber ripple marks a recording. Other live sensor icons have a rotating ring, and the side markers light up when a reading arrives. Open <strong>Data stack</strong> to monitor new readings as they arrive, inspect snapshots, or send a line from Terminal. The microphone stack shows pending speech for this robot. A delivered transcript moves to its model log. Speech skipped while busy clears from the stack. Unclaimed speech expires 60 seconds after review by default. During the 10-second review, choose <strong>Delete reading</strong> to discard an event before delivery. <strong>Terminate Robot</strong> stops this instance. Capture continues while another active dashboard uses the source. If the capturing tab closes, a remaining dashboard can take over. Screen and window capture then require a fresh selection.</p>
+				<p>Use <strong>Wireframe model</strong> beneath the preview to change this robot’s OBJ. The selection saves immediately. Choose <strong>Edit wireframe</strong> to modify the selected shape in Wireframe Designer, or <strong>Pause rotation</strong> to inspect the shape. Keep this page open while the robot runs. In <strong>Model activity</strong>, the visor and its status show when the model is working. Read the incoming prompt above the streaming robot reply, or send a message from the console. Choose <strong>Enable</strong> or <strong>Disable</strong> on an emitter card. The count updates as soon as the choice is saved. <strong>Emitter settings</strong> opens with this robot selected. Ask “Play the default sound,” then open <strong>Tool calls</strong> in Model activity to see whether the model called the tool and what it returned. The emitter cards show outputs from this instance and let you answer questions and replay audio.</p>
+			</details>
+		</main>
+	</body>
+</html>

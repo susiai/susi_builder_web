@@ -33,7 +33,7 @@ test("sensor readings enter idle Chat exactly once without exposing sensor tools
 	await sensors.evaluate(async endpoint => {
 		await llmClient.createConfigStore(await vfsReady).write({ chatProvider: "api", apihost: endpoint, model: "example", workerEdit: { action: "add" } });
 	}, endpoint);
-	await sensors.goto(url("configuration_sensors"));
+	await sensors.goto(url("robot_configuration_sensors"));
 	await sensors.waitForSelector("#terminal-toggle:enabled");
 	const editors = sensors.locator(".sensor-prompt-editor");
 	const defaults = await editors.locator("textarea").evaluateAll(fields =>

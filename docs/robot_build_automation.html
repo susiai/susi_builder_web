@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+		<meta name="color-scheme" content="dark" />
+		<title>Robot Automation and Sensor Chat Logs · SUSI Builder</title>
+		<meta name="description" content="Chat with a workspace robot, group sensor readings into conversations, and search what it learned from earlier observations." />
+		<meta name="keywords" content="robot automation, sensor events, chat logs, robot memory, workspace" />
+		<link rel="canonical" href="https://susi.ai/robot_build_automation.html" />
+		<meta property="og:site_name" content="SUSI Builder" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/robot_build_automation.html" />
+		<meta property="og:title" content="Robot Automation and Sensor Chat Logs · SUSI Builder" />
+		<meta property="og:description" content="Chat with a workspace robot, group sensor readings into conversations, and search what it learned from earlier observations." />
+		<meta property="og:image" content="https://susi.ai/assets/share/chat.jpg" />
+		<meta property="og:image:type" content="image/jpeg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Chat workbench showing a project and a sample conversation about planning a weather dashboard." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+		<link rel="stylesheet" href="css/chat-thinking.css" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<link rel="stylesheet" href="css/chat.css" />
+		<link rel="stylesheet" href="css/chat-renderer.css" />
+		<link rel="stylesheet" href="css/automation.css" />
+		<link rel="stylesheet" href="css/emitters.css" />
+		<script defer src="js/context-help.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/workspace-config-store.js"></script>
+		<script defer src="js/agent-defaults.js"></script>
+		<script defer src="js/agent-definitions.js"></script>
+		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/workstation-tools.js"></script>
+		<script defer src="js/agent-settings.js"></script>
+		<script defer src="js/agent-runtime.js"></script>
+		<script defer src="js/llm-client.js"></script>
+		<script defer src="js/model-progress.js"></script>
+		<script defer src="js/llm.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/transformer-model-assets.js"></script>
+		<script defer src="js/lfm3-webgl2.js"></script>
+		<script defer src="js/llm-local.js"></script>
+		<script defer src="js/chat-services.js"></script>
+		<script defer src="js/sensors.js"></script>
+		<script defer src="js/conversation-store.js"></script>
+		<script defer src="js/document-attachments.js"></script>
+		<script defer src="js/automation-history.js"></script>
+		<script defer src="js/automation-storage.js"></script>
+		<script defer src="js/robot-emitters.js"></script>
+		<script defer src="js/emitter-activity.js"></script>
+		<script defer src="js/library-search.js"></script>
+		<script defer src="js/automation-runtime.js"></script>
+		<script defer src="js/vendor/markdown-it-15.0.3.min.js"></script>
+		<script defer src="js/chat-thinking.js"></script>
+		<script defer src="js/chat-renderer.js"></script>
+		<script defer src="js/automation-learning.js"></script>
+		<script defer src="js/robot-common.js"></script>
+		<script defer src="js/automation-page.js"></script>
+	</head>
+	<body id="chat-page" class="susi-chat">
+		<iframe id="site-menu" title="Pages" src="navigation.html#automation"></iframe>
+		<header class="chat-page-heading">
+			<h1>Automation</h1>
+			<button class="info-button" type="button" interestfor="automation-guide"><span aria-hidden="true">ⓘ</span> Robot help</button>
+			<button class="info-button" type="button" id="show-emitters" aria-controls="automation-emitters" aria-haspopup="dialog">Emitters</button>
+			<div class="info-panel" id="automation-guide" popover="hint" role="region" aria-label="Using robot automation">
+				<strong>How do I start a conversation from a sensor?</strong>
+				<p>Choose <a href="create_robot.html">New Robot</a>, pick a template, and select Terminal under <b>Function blocks</b>. Choose <b>Create Robot</b>, then return to Automation, select your robot, and choose <b>Start robot</b>. In <a href="robot_configuration_sensors.html">Sensors</a>, start Terminal and submit a line. Each idle, awake subscriber receives the configured prompt and reading. A busy robot skips the event and resumes listening for later readings after its work finishes.</p>
+				<p><b>Start robot</b> enables automatic processing and checks eligible retained readings from subscribed inputs. A paused input resumes with new captures only. A receipt per instance prevents duplicates after a restart or rename. <b>Stop robot</b> interrupts the current reply and pauses automatic work. You can still chat manually and inspect earlier logs. New instances start stopped.</p>
+				<p>A <a href="robot.html">robot dashboard</a> can capture readings and run its agent in one tab. Choose <b>Activate Robot</b> there to request its subscribed, unpaused sensors together. Keep Automation open for replies here. An awake robot can continue using a shared source after the robot that opened it terminates. Each sensor turn ends with a model reply in its log. Reopening Automation resumes unanswered sensor turns. The awake status lists the sensors assigned to this instance. Choose <b>Open latest sensor log</b> to see a delivery while viewing another conversation. The execution status identifies the processing view and its log. Choose <b>Open processing log</b> to inspect that turn. From a sensor log, <b>Open manual conversation</b> returns to the conversation used by the dashboard composer. Choose a timestamp to revisit a conversation or <b>New chat</b> to start another. To delete the selected log and its pending replies, choose the trash button beside <b>New chat</b> and confirm its timestamp. If a model request fails, the log shows the error and the next attempt. Choose <b>Continue reply</b> to retry immediately.</p>
+				<p>For example, send two Terminal observations about a greenhouse within 15 minutes. With the default limits they share a log. After the pause, the configured model writes an experience note with the original event IDs. In a new chat, ask “Search your knowledge for the greenhouse. What changed?”</p>
+				<p>Under <code>/Agents/</code>, each instance has an <code>agent.json</code> definition, dated JSON conversations in <code>Log/</code>, and its own <code>History/</code> and <code>Knowledge/</code>. With a tool-capable <a href="configuration_chat_models.html">chat model</a>, ask the robot to save a decision in History or keep a reference in Knowledge. You can inspect these files in <a href="app_build_explorer.html">File Explorer</a>.</p>
+				<p>Enable tools in <a href="robot_configuration_emitter.html">Emitter</a> so a robot can speak, play sound, post alerts, record actions, or ask a question during a reply.</p>
+			</div>
+			<p class="chat-intro">Chat with a robot and revisit its sensor conversations.</p>
+		</header>
+		<main id="chat" data-projects-open="false">
+			<aside id="chat-projects" aria-labelledby="chat-projects-title">
+				<header><h2 id="chat-projects-title">Robots</h2></header>
+				<div id="chat-projects-scroll">
+					<p id="chat-projects-empty">No robots yet.</p>
+					<ul id="chat-project-list" aria-label="Workspace robots"></ul>
+					<div id="log-picker" hidden>
+						<label for="logs">Conversation log</label>
+						<div class="log-controls"><select id="logs" disabled></select>
+							<button type="button" id="new-log">New chat</button>
+							<button type="button" id="delete-log" title="Delete selected log" aria-label="Delete selected log" disabled><img src="icons/action-edit-delete.svg" alt="" /><span>Delete log</span></button></div>
+						<button id="learning-settings" type="button" aria-haspopup="dialog" aria-controls="experience-settings" aria-describedby="log-limits" disabled>Log settings</button>
+						<small id="log-limits"></small>
+					</div>
+				</div>
+			</aside>
+			<div id="chat-workbench">
+				<header class="chat-header">
+					<a id="chat-project-new" class="button" href="create_robot.html"><span aria-hidden="true">+</span> New Robot</a>
+					<button id="chat-project-toggle" type="button" aria-controls="chat-projects" aria-expanded="false">Robots</button>
+					<span id="chat-project-path"><span id="active-name">Select a robot</span></span>
+					<div class="chat-conversation-tools">
+						<button type="button" id="agent-power" hidden>Start robot</button>
+						<a id="open-capture" href="robot.html" hidden>Live capture status</a>
+						<button type="button" id="open-manual-log" hidden>Open manual conversation</button>
+						<button type="button" id="open-execution-log" hidden>Open processing log</button>
+						<button type="button" id="open-sensor-log" hidden>Open latest sensor log</button>
+						<button type="button" id="rename-agent" hidden>Rename</button>
+					</div>
+					<small id="execution-status"></small>
+					<span id="agent-state" hidden></span>
+					<span id="capture-status" aria-label="Workspace source activity"></span>
+					<p id="chat-status" role="status"></p>
+				</header>
+				<div class="chat-transcript">
+					<div id="chat-scroll" role="region" aria-label="Conversation" tabindex="0">
+						<div id="chat-empty"><div><h2 id="chat-empty-title">Select a robot</h2>
+							<p id="chat-empty-description">Choose New Robot to create one from a template.</p></div></div>
+						<div id="chat-log"></div>
+					</div>
+				</div>
+				<footer class="chat-footer">
+					<form id="chat-form">
+						<label class="chat-label" for="chat-input">Message</label>
+						<textarea id="chat-input" name="message" rows="1" placeholder="Message" disabled></textarea>
+						<div class="chat-composer-actions">
+							<button id="chat-send" type="submit" disabled><span>Send</span> <span aria-hidden="true">↑</span></button>
+							<button id="chat-stop" type="button" aria-label="Stop reply" hidden><span>Stop</span> <span aria-hidden="true">■</span></button>
+						</div>
+					</form>
+					<div class="chat-shortcut"><span id="chat-prompt-shortcut">Enter to send · Shift + Enter for a new line</span>
+						<div class="chat-conversation-tools">
+							<button id="continue" type="button" hidden>Continue reply</button>
+						</div>
+					</div>
+				</footer>
+			</div>
+		</main>
+		<dialog id="automation-emitters" class="emitter-dialog" aria-labelledby="automation-emitter-title">
+			<header>
+				<h2 id="automation-emitter-title">Emitter activity</h2>
+				<button type="button" id="close-emitters" class="emitter-secondary">Close</button>
+			</header>
+			<p class="emitter-status" data-emitter-status role="status"></p>
+			<button type="button" class="emitter-secondary" data-emitter-stop hidden>Stop audio</button>
+			<ul class="emitter-list" data-emitter-list aria-label="Recent emitter activity">
+				<li class="emitter-empty">Loading activity…</li>
+			</ul>
+			<a href="robot_configuration_emitter.html">Configure emitters</a>
+		</dialog>
+		<dialog id="experience-settings" aria-labelledby="learning-title">
+			<h2 id="learning-title">Log settings</h2>
+			<p>Sensor readings from all sources assigned to this robot share a log. The next reading starts a new log when the current log reaches its reading limit or the pause between readings reaches the time limit. Increase either limit to group more events together.</p>
+			<form id="history-policy" class="controls">
+				<label>Pause (seconds)<input name="idleSeconds" type="number" min="1" max="86400" required /></label>
+				<label>Readings per log<input name="maxReadings" type="number" min="1" max="32" required /></label>
+				<label>Learned logs to keep<input name="keepLogs" type="number" min="1" max="50" required /></label>
+				<button type="submit">Save limits</button>
+			</form>
+			<p>After learning, older sensor-only logs, including their snapshots, give way to text notes. Manual conversations, interrupted turns and files edited since learning stay available.</p>
+			<p id="policy-error" role="alert"></p>
+			<p id="learning-status" role="status"></p><button id="retry-learning" type="button" hidden>Retry learning</button>
+			<form method="dialog" class="actions"><button type="submit">Close</button></form>
+		</dialog>
+		<dialog id="agent-dialog" aria-labelledby="dialog-title">
+			<form id="agent-form"><h2 id="dialog-title">Rename robot</h2>
+				<label>Robot name<input id="instance-name" autocomplete="off" required /></label>
+				<p id="dialog-status" role="status"></p>
+				<div class="actions"><button id="confirm" type="submit">Save name</button>
+					<button id="cancel" type="button">Cancel</button></div>
+			</form>
+		</dialog>
+	</body>
+</html>

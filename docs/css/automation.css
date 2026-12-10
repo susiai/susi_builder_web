@@ -1,4 +1,7 @@
-#agent-state {
+#execution-status:empty { display: none; }
+#execution-status { overflow-wrap: anywhere; }
+
+#execution-status, #agent-state {
 	color: var(--color-muted);
 	font: 0.73rem/1.4 var(--font-mono);
 }

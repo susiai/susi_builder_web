@@ -4,17 +4,17 @@
 
 ## Enable a tool for the right profile
 
-Open [Agent Profiles](03-configuration_agents.md), select the profile, check the tools it should receive, and choose **Save profile**. The Workspace profiles start with these defaults.
+Open [Robot Profiles](../05-robot-build-tools/02-robot_profiles.md), select the profile, check the tools it should receive, and choose **Save profile**. The Workspace profiles start with these defaults.
 
 - **chat** serves general conversations and both chat starters. Its supported tools can include a calculator, a date and time lookup, web fetching, and, in Chat and Workbench Chat, attachments and Library searches. A generated app searches its own workspace.
 - **planner** can read and search a selected project and review it. When configured, it can read a shared browser app. Use it for inspection and planning.
 - **builder** can change project files and run enabled tools such as Bash, Python, and JavaScript. Code Studio File chat, Linux Terminal Console Chat, and Table Chat use a subset of the builder tools appropriate to their screen.
 
-A tool may also need a ready runtime, a selected project, an active connector, or approval. **Browser Connector** controls permission for interactive browser actions. **MCP connectors** discovers external tools for selection in Agent Profiles. The file and folder checkboxes in [Library Editor](../06-library/02-library_editor.md) control which documents each Library search can return.
+A tool may also need a ready runtime, a selected project, an active connector, or approval. **Browser Connector** controls permission for interactive browser actions. **MCP connectors** discovers external tools for selection in Robot Profiles. The file and folder checkboxes in [Library Editor](../06-library/02-library_editor.md) control which documents each Library search can return.
 
 ## Consult a research team with ask_experts
 
-In **Agent Profiles**, select the profile, enable `ask_experts`, and choose **Save profile**. To use the tool, mark at least two worker entries as **Expert** in **Chat Models**. Each profile starts with this tool off. To consult the team for one message in Chat or Coding Agent regardless of that preference, choose **Expert Panel** beside **Send**. Each consulted model uses the [expert agent definition](03-configuration_agents.md) to evaluate the question and conversation. The experts answer without tools before the normal worker model receives the question and their answers.
+In **Robot Profiles**, select the profile, enable `ask_experts`, and choose **Save profile**. To use the tool, mark at least two worker entries as **Expert** in **Chat Models**. Each profile starts with this tool off. To consult the team for one message in Chat or Coding Agent regardless of that preference, choose **Expert Panel** beside **Send**. Each consulted model uses the [expert agent definition](../05-robot-build-tools/02-robot_profiles.md) to evaluate the question and conversation. The experts answer without tools before the normal worker model receives the question and their answers.
 
 For example, ask “Consult the experts about the two storage designs we discussed. Which trade-offs matter most?” The tool takes one argument, `prompt`. Each idle expert receives the conversation context and that prompt as its next user message. This includes earlier tool results and attachments present in the context. For API experts, this information goes to their configured endpoints.
 
@@ -22,7 +22,7 @@ The experts answer independently and concurrently. The live progress panel shows
 
 ## Sensor input tools
 
-Choosing **Sensor input** in [Chat](../02-chat.md) lets a queued [sensor reading](10-configuration_sensors.md) start a turn with the prompt saved for that sensor. For a text reading, the first model request includes the completed sensor tool call and its result. For example, `sensor_microphone` supplies a transcript. Camera, Screen, and Window attach their captures and change measurements directly to the user message. The **Sensors** checkboxes on an Automation profile select which events can wake the instance.
+Choosing **Sensor input** in [Chat](../02-chat.md) lets a queued [sensor reading](../05-robot-build-tools/03-robot_configuration_sensors.md) start a turn with the prompt saved for that sensor. For a text reading, the first model request includes the completed sensor tool call and its result. For example, `sensor_microphone` supplies a transcript. Camera, Screen, and Window attach their captures and change measurements directly to the user message. The **Sensors** checkboxes on a Robot profile select which events can wake the instance.
 
 ## Search the Library in Chat and Coding Agent
 

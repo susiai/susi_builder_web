@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+		<meta name="color-scheme" content="dark" />
+		<title>Unkernel Debian Linux and Bash Terminal · SUSI Builder</title>
+		<meta name="description" content="Open an Unkernel Debian Linux terminal in your browser. Run Bash scripts, install packages with APT, and edit shared workspace files under ~/susi." />
+		<meta name="keywords" content="Unkernel, Debian Linux, browser Bash terminal, WebAssembly, APT packages, shell scripts" />
+		<link rel="canonical" href="https://susi.ai/app_build_unkernel-linux-bash.html" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="https://susi.ai/app_build_unkernel-linux-bash.html" />
+		<meta property="og:title" content="Unkernel Debian Linux and Bash Terminal · SUSI Builder" />
+		<meta property="og:description" content="Open an Unkernel Debian Linux terminal in your browser. Run Bash scripts, install packages with APT, and edit shared workspace files under ~/susi." />
+		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
+
+		<link rel="stylesheet" href="css/chat-thinking.css" />
+		<link rel="stylesheet" href="css/webstation.css" />
+		<link rel="stylesheet" href="css/select.css" />
+		<link rel="stylesheet" href="css/context-help.css" />
+		<link rel="stylesheet" href="js/vendor/xterm-6.0.0.css" />
+		<link rel="stylesheet" href="css/prompt-chat.css" />
+		<link rel="stylesheet" href="css/console.css" />
+		<script defer src="js/chat-thinking.js"></script>
+		<script defer src="js/quest-journal.js"></script>
+		<script defer src="js/context-help.js"></script>
+		<script defer src="js/script-loader.js"></script>
+		<script defer src="js/vfs.js" data-vfs-workspace></script>
+		<script defer src="js/vendor/xterm-6.0.0.js"></script>
+		<script defer src="js/vendor/xterm-addon-fit-0.11.0.js"></script>
+		<script defer src="js/linux-client.js"></script>
+		<script defer src="js/console-chat.js"></script>
+		<script defer src="js/console-terminal.js"></script>
+		<script defer src="js/linux-scrollback.js"></script>
+		<script defer src="js/unkernel-relay-probe.js"></script>
+		<script defer src="js/linux.js"></script>
+		<script defer src="js/navigation-frame.js"></script>
+	</head>
+	<body id="console-page">
+		<iframe id="site-menu" title="Pages" src="navigation.html#linux"></iframe>
+		<main id="console">
+			<header>
+				<div class="with-info">
+					<h1>Debian Linux Terminal</h1>
+					<button class="info-button" type="button" interestfor="debian-info" aria-label="About Debian Linux and the shared workspace"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<div id="debian-info" class="info-panel" popover="hint" role="region" aria-labelledby="debian-info-title">
+					<strong id="debian-info-title">Debian Linux in your browser</strong>
+					<p>Unkernel runs a Debian Linux system in your browser with WebAssembly. Its Bash shell opens in <code>~/susi</code>,
+						where the SUSI Builder virtual file system is mounted in your Linux home directory. Files you edit
+						there are also available in Builder.</p>
+					<p>Builder’s <code>/bin</code> directory is also mounted at <code>~/.local/bin</code>, which is on
+						your <code>$PATH</code>. You can run executable scripts from that directory by name.</p>
+				</div>
+				<span id="console-cwd" aria-label="Shared workspace">~/susi</span>
+				<button id="console-chat-toggle" class="prompt-chat-toggle" type="button" aria-controls="console-chat"
+					aria-expanded="false" aria-keyshortcuts="Control+I Meta+I" title="Console chat (Ctrl+I / Command+I)" disabled>
+					<span aria-hidden="true">✦</span> Chat
+				</button>
+				<button id="linux-open-shell" type="button" hidden>Open Bash</button>
+				<button id="linux-help" type="button" aria-haspopup="dialog">Help</button>
+			</header>
+			<section id="console-shell" aria-label="Bash terminal">
+				<p id="console-status" role="status" data-vfs-open-status>Opening workspace…</p>
+				<div id="console-output"></div>
+			</section>
+			<form id="console-chat" class="prompt-chat" aria-label="Console chat" hidden>
+				<div class="with-info">
+					<label for="console-chat-prompt"><span aria-hidden="true">✦</span> Console chat <small class="prompt-chat-profile">builder</small></label>
+					<button type="button" class="info-button" interestfor="console-chat-profile" aria-label="About the builder profile"><span aria-hidden="true">ⓘ</span></button>
+				</div>
+				<button class="prompt-chat-close" type="button" aria-label="Close console chat" title="Close (Esc)">×</button>
+				<div id="console-chat-profile" class="info-panel" popover="hint" role="region" aria-label="builder profile">
+					<p>Console chat uses the <b>builder</b> profile’s Bash tool. Change its availability in <a href="robot_profiles.html">Robot Profiles</a>. Running commands also requires the checkbox below.</p>
+				</div>
+				<textarea id="console-chat-prompt" class="prompt-chat-input" rows="2" required placeholder="Describe what you want to do in Bash…"></textarea>
+				<label><input id="linux-chat-execute" type="checkbox">Allow chat to run commands in this Debian session</label>
+				<div class="prompt-chat-actions">
+					<span class="prompt-chat-status" role="status"></span>
+					<button class="prompt-chat-send" type="submit" disabled>Send <span aria-hidden="true">↑</span></button>
+				</div>
+			</form>
+
+			<p id="console-history-status" role="status" hidden></p>
+			<p id="console-keys"><kbd>Tab</kbd> Complete path <span>·</span> <kbd>↑</kbd> <kbd>↓</kbd> History <span>·</span> <kbd>Ctrl+C</kbd> Interrupt</p>
+		</main>
+		<dialog id="linux-guide" aria-labelledby="linux-guide-title">
+			<h2 id="linux-guide-title">Working with Linux</h2>
+			<p>Opening this page requests a Bash shell. Builder starts Debian on the first request and reuses it for later shells. Bash opens in <code>~/susi</code>. Try <code>ls</code> or <code>mkdir -p Apps/linux-test</code>.
+				Files you write here appear in <a href="app_build_explorer.html">File Explorer</a> and <a href="app_build_codestudio.html">Code Studio</a>. Use <code>pwd</code> to see your current directory.</p>
+			<p>When you return, scroll up above “New Bash session” to read the previous terminal output.
+				Builder saves recent terminal text in <code>/.webstation/linux-terminal.txt</code> in the shared workspace.
+				This includes commands and values shown on screen. When multiple terminals are open, one saves the shared history.</p>
+			<p>Save a script with a Linux shebang in SUSI’s <code>/bin</code> and run <code>chmod +x ~/susi/bin/hello</code>.
+				Type <code>hello</code> to run it. Both <code>~/susi/bin</code> and <code>~/.local/bin</code> show SUSI’s bin directory.
+				This mount hides native files in <code>~/.local/bin</code> during the session.</p>
+			<p>Shared files belong to Linux user 1000. Use a native Linux directory for links, ownership changes, cross-mount locking, or tools that keep files open across renames.
+				Reopen a shared file if Linux reports a stale file handle.</p>
+			<p>Debian uses native WebAssembly stack switching (JSPI) when available. In browsers such as Firefox that support WebAssembly multi-memory, Builder can automatically load a compatibility kernel. Both open the same Bash shell and workspace.
+				Linux needs browser storage and HTTPS, localhost or a compatible local-file browser.
+				Even when you open this page from disk, it downloads the current Builder Linux release over HTTPS.
+				The first download includes the Debian image and the kernel for your browser. Builder verifies the files and caches them for later sessions. Type <code>exit</code> to finish your Bash session. Choose <b>Open Bash</b> to start another shell on the running system.</p>
+			<p>For internet access through your host, open <a href="configuration_unkernel.html">Configuration → Unkernel Relay</a>. Start the relay, select <b>Activate &amp; Test</b>, then exit other Bash shells and open a new one. The status above Bash shows <b>Relay 127.0.0.1:6680</b> when the default local relay can reach example.com. If the relay is disabled or the check fails, select <b>Configure Unkernel Relay</b> in the status line for setup instructions.</p>
+			<p>To install Debian packages, run <code>sudo apt-get update</code>, then <code>sudo apt-get install git</code>.
+				APT uses your selected relay when enabled. With the relay off, Builder fetches packages over HTTPS from the Debian mirror at Shandong University. APT verifies downloads against Debian’s signed package indexes. If the mirror returns 503, enable a running relay and start a new shell.</p>
+			<p>In this terminal’s Chat, select “Allow chat to run commands in this Debian session” to run tasks on the live system.
+				Coding Agent’s <code>run_bash</code> tool uses the same Linux disk and starts in <code>/home/user/susi</code>
+				(<code>~/susi</code>), where the selected project root is mounted. Use <code>./index.html</code> to access
+				the project’s index file.
+				Packages, native files and shell startup scripts are shared across projects and later terminal sessions.
+				A project command waits for active terminal shells to exit before using the shared disk with its own file and network permissions.</p>
+			<form method="dialog"><button autofocus>Back to terminal</button></form>
+			<hr>
+			<button id="linux-reset" type="button" disabled>Reset Linux system disk…</button>
+		</dialog>
+		<dialog id="console-chat-result" class="prompt-chat-result" aria-labelledby="console-chat-result-title">
+			<h2 id="console-chat-result-title">Console chat</h2>
+			<div class="prompt-chat-output"></div>
+			<p id="console-chat-inserted" hidden>Copy a suggested command into the terminal to run it.</p>
+			<form method="dialog"><button autofocus>Continue to console</button></form>
+		</dialog>
+	</body>
+</html>

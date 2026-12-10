@@ -156,7 +156,7 @@ test("Workbench Chat is a standalone starter and supports optional page content"
 	assert.match(starter.get("index.html"), /id="timeline-guide"/);
 	assert.match(starter.get("index.html"), /href="agent-chat-config.html">Chat Models/);
 	assert.match(starter.get("js/chat-app.js"), /mountTimelineChat\(/);
-	assert.doesNotMatch(starter.get("index.html"), /build_explorer\.html|configuration_chat_models\.html|configuration_voice_models\.html/);
+	assert.doesNotMatch(starter.get("index.html"), /app_build_explorer\.html|configuration_chat_models\.html|configuration_voice_models\.html/);
 	for (const { 1: icon } of starter.get("js/chat-workbench.js").matchAll(/"(icons\/[\w-]+\.svg)"/g)) {
 		assert.ok(starter.has(icon), icon);
 	}
