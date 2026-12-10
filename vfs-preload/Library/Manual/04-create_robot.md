@@ -2,6 +2,8 @@
 
 Open [Create Robot](https://susi.ai/create_robot.html) in the main menu immediately after [Create App](03-template.md). On smaller screens, choose **Create Robot** from **Go to page**.
 
+On first use, Builder installs the starter archetypes and their wireframes automatically. If you have removed the available models, you can still explore the archetypes. Add an OBJ to `/Library/Wireframe/` in File Explorer and reload the creator to use it.
+
 1. Expand **Choose an archetype** under **Robot identity**. Choose an archetype to load its wireframe, behavior, and function blocks. **Companion** listens for conversation, **Scout** watches for interesting updates, and **Lookout** notices camera changes. Other archetypes help organize knowledge, monitor resources, work on authorized tasks, investigate observations, discover leads, present findings, or reflect on experiences.
 2. Enter a unique **Robot name**. Choose a **Robot icon** from the Library OBJ presets or previously saved copies. The **Companion** profile uses **headroom**, a portrait with sunglasses and a raised eyebrow. After creation, use [Wireframe Designer](05-robot-build-tools/05-robot_build_wireframe.md) to edit the icon for this robot.
 3. Under the name and icon, open **Inside the mind** to shape this robot’s starting behavior. **Instructions** guide how it acts. **Mission** gives it a goal, such as “Tell me when a parcel arrives.” **Knowledge** gives it context, such as “Deliveries usually arrive at the side door.” All three start with the archetype’s text. Close the panel when you finish, or skip it to use the defaults. You can switch archetypes and return to your draft, including a field you deliberately cleared. Reloading or leaving the creator discards these unsaved drafts.

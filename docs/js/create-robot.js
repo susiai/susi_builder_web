@@ -59,7 +59,7 @@
 	}
 
 	await populateRobotWireframes(vfs, fields.wireframe);
-	if (!fields.wireframe.options.length) throw new Error("Add an OBJ to /Library/Wireframe/ in File Explorer before creating a robot.");
+	const hasWireframeChoices = fields.wireframe.options.length > 0;
 
 	const drafts = new Map();
 	const report = mountRobotCapabilityReport(document.getElementById("robot-capabilities"), vfs, saved => {
@@ -120,7 +120,8 @@
 		}).catch(error => {
 			if (request !== iconRequest) return;
 			render(undefined);
-			previewStatus.textContent = error.message || String(error);
+			previewStatus.textContent = hasWireframeChoices ? error.message || String(error) :
+				"Add an OBJ to /Library/Wireframe/ in File Explorer, then reload to choose it.";
 		});
 	}
 

@@ -67,9 +67,10 @@
   const vfsSkillsSeed = 'bundled-skills';
   // Install the ordered chapter tree in workspaces that already received the flat manual.
   const vfsLibrarySeed = 'bundled-library-chapters';
+  const vfsWireframesSeed = 'bundled-robot-wireframes';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 267; // Set by tools/sync-vfs-preload.py.
+  const bundledManualEdition = 268; // Set by tools/sync-vfs-preload.py.
   const manualRoutesMigration = 'manual-page-names-v25';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
@@ -146,6 +147,7 @@
   const vfsPythonExamplesSeed = 'bundled-python-examples';
   const isVfsLibraryEntry = path => path.startsWith('/Library/') && !path.startsWith(skillDirectory) && !path.startsWith('/Library/Wireframe/');
   const isVfsPythonExample = path => /^\/bin\/python_example_[^/]+\.py$/.test(path);
+  const isWireframeDefault = path => path.startsWith('/Library/Wireframe/');
   const vfsStandaloneApp = typeof document !== 'undefined' &&
     document.currentScript?.hasAttribute('data-vfs-standalone');
   const vfsSkipPreload = typeof document !== 'undefined' &&
@@ -335,6 +337,9 @@
           if (loadDefaults === loadVfsPreload && defaults.some(({ path }) => isVfsPythonExample(path))) {
             await vfsRequest(metadata.put(true, vfsPythonExamplesSeed));
           }
+          if (loadDefaults === loadVfsPreload && defaults.some(({ path }) => isWireframeDefault(path))) {
+            await vfsRequest(metadata.put(true, vfsWireframesSeed));
+          }
           if (packagedWorkspace && defaults.some(entry => entry.path === vfsChatTerminalRoot + 'index.html')) {
             await vfsRequest(metadata.put(vfsChatTerminalVersion, vfsChatTerminalSeed));
           }
@@ -353,6 +358,7 @@
         ['skills', vfsSkillsSeed, path => path === '/Library/' || path.startsWith(skillDirectory)],
         ['Library editor', editorLibrarySeed, isEditorDefault],
         ['Library', vfsLibrarySeed, isVfsLibraryEntry],
+        ['robot wireframes', vfsWireframesSeed, path => path === '/Library/' || isWireframeDefault(path)],
         // Add the new chapter to existing Libraries without restoring other deleted chapters.
         ['Archive manual', archiveChapterSeed, path => path === archiveChapter || (path.endsWith('/') && archiveChapter.startsWith(path))],
         ['Python examples', vfsPythonExamplesSeed, isVfsPythonExample]

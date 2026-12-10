@@ -117,3 +117,62 @@ test("a saved Robot archetype supplies the creator and each robot owns its mind 
 	assert.match(operator.useCase, /asks for a decision/);
 	assert.equal(operator.mission, "Keep my edited mission.");
 });
+
+test("hosted first use installs archetypes and their models, including in an already opened workspace", { skip: !chromium }, async t => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
+		args: ["--disable-gpu", "--single-process", "--no-zygote"] });
+	t.after(() => browser.close());
+	const context = await browser.newContext({ reducedMotion: "reduce" });
+	const docs = path.resolve(__dirname, "../docs");
+	for (const alreadyOpened of [false, true]) {
+		const origin = alreadyOpened ? "https://existing.builder.test" : "https://fresh.builder.test";
+		await context.route(origin + "/**", async route => {
+			const file = decodeURIComponent(new URL(route.request().url()).pathname);
+			if (file === "/workspace-client") return route.fulfill({ contentType: "text/html", body: '<script src="/js/vfs.js"></script>' });
+			await route.fulfill({ path: path.join(docs, file === "/" ? "index.html" : file) });
+		});
+		const page = await context.newPage();
+		if (alreadyOpened) {
+			await page.goto(origin + "/workspace-client");
+			await page.evaluate(async () => {
+				const vfs = await VirtualFileSystem.open();
+				await vfs.put("/config.json", JSON.stringify({ model: "my-saved-model" }));
+				await vfs.put("/notes.txt", "keep this file");
+				vfs.close();
+			});
+		}
+		await page.goto(origin + "/");
+		await page.goto(origin + "/create_robot.html");
+		const status = page.locator("#robot-create-status");
+		await page.waitForFunction(() => document.getElementById("robot-create-status").textContent !== "Loading robot archetypes…");
+		assert.equal(await status.textContent(), "");
+		assert.equal(await page.locator(".robot-template").count(), 10);
+		const selectedModels = await page.evaluate(async () => {
+			const vfs = await vfsReady, config = await new WorkspaceConfigStore(vfs).read();
+			const paths = Object.values(config.agentDefinitions).filter(record => record.robot).map(record => record.robot.wireframe);
+			for (const path of paths) await readRobotWireframe(vfs, path);
+			return paths;
+		});
+		assert.equal(selectedModels.length, 10);
+		if (alreadyOpened) {
+			assert.deepEqual(await page.evaluate(async () => {
+				const vfs = await vfsReady;
+				return [(await new WorkspaceConfigStore(vfs).read()).model, await vfs.getasync("/notes.txt")];
+			}), ["my-saved-model", "keep this file"]);
+		}
+		await page.locator(".creator-templates summary").click();
+		await page.locator(".robot-template").filter({ hasText: "Lookout" }).click();
+		await page.locator("#create-robot-submit").click();
+		await page.waitForURL(/robot\.html\?name=Lookout$/);
+		await page.waitForFunction(() => document.getElementById("robot-mesh-stats").textContent.includes("edges"));
+		if (alreadyOpened) {
+			// A later, deliberate removal must neither reinstall models nor hide the archetypes.
+			await page.evaluate(async () => (await vfsReady).fileSystem.rm("/Library/Wireframe/", { recursive: true }));
+			await page.goto(origin + "/create_robot.html");
+			await page.getByText("Add an OBJ to /Library/Wireframe/ in File Explorer, then reload to choose it.").waitFor();
+			assert.equal(await page.locator(".robot-template").count(), 10);
+			assert.deepEqual(await page.evaluate(async () => (await vfsReady).ls("/Library/Wireframe/")), []);
+		}
+		await page.close();
+	}
+});
