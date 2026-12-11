@@ -344,7 +344,7 @@ const susiLinux = (() => {
     }
 
     function scopeKey(vfs, project, guard) {
-        return JSON.stringify([vfs.databaseName, project, guard?.path, guard?.owner, guard?.runId]);
+        return JSON.stringify([vfs.databaseName, project, guard?.path, guard?.owner, guard?.runId, guard?.robotId, guard?.stopVersion]);
     }
 
     async function finishRun(vfs, project, guard) {

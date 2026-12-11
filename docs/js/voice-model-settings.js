@@ -1,5 +1,40 @@
 "use strict";
 
+async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
+	const url = new URL(endpoint);
+	const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+	if (url.username || url.password || url.search || url.hash ||
+		(url.protocol !== "https:" && !(loopback && url.protocol === "http:"))) {
+		throw new Error("Use an HTTPS endpoint or HTTP on localhost.");
+	}
+	const path = url.pathname.replace(/\/+$/, "");
+	const suffix = "/" + servicePath;
+	const base = path.endsWith(suffix) ? path.slice(0, -suffix.length) : path.slice(0, path.lastIndexOf("/"));
+	const paths = [base + "/models"];
+	if (base.endsWith("/v1") && url.hostname !== "api.openai.com") {
+		const service = servicePath === "realtime" ? "tts" : "stt";
+		paths.unshift(base.slice(0, -3) + "/api/v1/compute/" + service + "/models");
+		if (loopback && url.port === "8042") paths.pop();
+	}
+	for (const [index, catalogPath] of paths.entries()) {
+		url.pathname = catalogPath;
+		const response = await fetch(url, { signal, headers: key ? { Authorization: "Bearer " + key } : {},
+			credentials: "omit", redirect: "error", cache: "no-store" });
+		if ([404, 405].includes(response.status) && index + 1 < paths.length) continue;
+		if (!response.ok) throw new Error("Model list request failed (HTTP " + response.status + ").");
+		const catalog = await response.json();
+		if (!Array.isArray(catalog?.data)) throw new Error("The server returned an invalid model list.");
+		const models = new Map();
+		for (const item of catalog.data) {
+			if (typeof item?.id !== "string" || !item.id || item.id.trim() !== item.id) continue;
+			const voices = item.voices ?? (catalogPath.endsWith("/compute/tts/models") ? {} : undefined);
+			models.set(item.id, { voices, defaultVoice: item.default_voice });
+		}
+		if (!models.size) throw new Error("The server listed no models.");
+		return models;
+	}
+}
+
 (() => {
 	const get = id => document.getElementById(id);
 	const formatMiB = bytes => `${(bytes / 1048576).toFixed(1)} MiB`;
@@ -27,6 +62,16 @@
 		const runTest = field("test-run"), stopTest = field("test-stop");
 		const systemAvailable = prefix === "speech" ? Boolean(stt.systemRecognizer()) : tts.systemAvailable();
 		let testController;
+		const apiModel = field("api-model"), endpoint = field("api-endpoint"), key = field("api-key");
+		const catalogStatus = field("api-catalog-status");
+		let catalogRequest, catalogEndpoint, catalogKey, preferredModel;
+		let models = new Map();
+		const apiVoice = field("api-voice");
+
+		function listedModel() {
+			if (endpoint.value !== catalogEndpoint || key.value !== catalogKey || !models.has(apiModel.value)) return "";
+			return apiModel.value;
+		}
 
 		function renderProvider(savedProvider, { locked, downloading, checking = false }) {
 			const local = method.value === "browser";
@@ -48,27 +93,98 @@
 			cancel.hidden = progress.hidden = !local || !downloading;
 			submit.hidden = method.value === "off" && savedProvider === "off";
 			submit.disabled = locked || submit.hidden || (system && !systemAvailable);
+			if (api) {
+				submit.disabled ||= !listedModel() || (apiVoice && !apiVoice.value);
+				runTest.disabled ||= !listedModel() || (apiVoice && !apiVoice.value);
+			}
 			if (!local) {
 				submit.textContent = api ? "Save API settings" : system ? (prefix === "speech" ? "Save recognition settings" : "Save system voice") : offLabel;
 			}
 			return local && !testController;
 		}
 
-		function bindApiPresets(service, brainPath) {
+		function bindApiCatalog(service, brainPath, render) {
+			let preferredVoice;
+			function updateVoices() {
+				if (!apiVoice) return;
+				const model = models.get(listedModel());
+				const entries = !model ? [] : model.voices === undefined
+					? service.apiVoices.map(id => [id, id])
+					: Object.entries(model.voices).filter(([id, label]) => id && typeof label === "string");
+				apiVoice.replaceChildren(...entries.map(([id, label]) => new Option(label || id, id)));
+				apiVoice.disabled = !entries.length;
+				if (!entries.length) {
+					apiVoice.add(new Option(model ? "No voices available" : "Choose a model first", ""));
+					return;
+				}
+				const available = new Set(entries.map(([id]) => id));
+				apiVoice.value = [preferredVoice, model.defaultVoice, service.apiDefaults.voice].find(id => available.has(id)) ?? entries[0][0];
+			}
+			apiVoice?.addEventListener("change", () => { preferredVoice = apiVoice.value; });
+			function invalidate() {
+				catalogRequest?.abort();
+				catalogRequest = undefined;
+				models.clear();
+				updateVoices();
+				apiModel.replaceChildren(new Option("Load models first", ""));
+				apiModel.disabled = true;
+				field("api-load").disabled = false;
+				notice(catalogStatus, "");
+				render();
+			}
+
+			async function load() {
+				const previous = listedModel() || preferredModel;
+				invalidate();
+				const controller = catalogRequest = new AbortController();
+				try {
+					const requestedEndpoint = endpoint.value, requestedKey = key.value;
+					field("api-load").disabled = true;
+					notice(catalogStatus, "Loading models…");
+					const catalog = await fetchVoiceModelCatalog(requestedEndpoint, requestedKey.trim(), brainPath,
+						AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+					if (controller.signal.aborted || endpoint.value !== requestedEndpoint || key.value !== requestedKey) return;
+					models = catalog;
+					catalogEndpoint = requestedEndpoint;
+					catalogKey = requestedKey;
+					apiModel.replaceChildren(new Option("Choose a model", ""), ...[...models.keys()].sort().map(id => new Option(id, id)));
+					apiModel.disabled = false;
+					apiModel.value = models.has(previous) ? previous : "";
+					updateVoices();
+					notice(catalogStatus, models.size + (models.size === 1 ? " model available." : " models available."));
+				} catch (error) {
+					if (!controller.signal.aborted) notice(catalogStatus, error.message + " Check the endpoint and API key, then load models again.", true);
+				} finally {
+					if (catalogRequest === controller) {
+						catalogRequest = undefined;
+						field("api-load").disabled = false;
+						render();
+					}
+				}
+			}
+
+			field("api-load").addEventListener("click", load);
+			apiModel.addEventListener("change", () => { preferredModel = apiModel.value; preferredVoice = undefined; updateVoices(); render(); });
+			endpoint.addEventListener("input", () => { preferredModel = ""; preferredVoice = undefined; invalidate(); });
+			key.addEventListener("input", invalidate);
+			provider.addEventListener("change", invalidate);
+			window.addEventListener("pagehide", invalidate);
 			const presets = {
 				openai: service.apiDefaults,
-				"susi-brain": { endpoint: "http://127.0.0.1:8042/v1/" + brainPath, model: "small" }
+				"susi-brain": { endpoint: "http://127.0.0.1:8042/v1/" + brainPath }
 			};
 			for (const [id, preset] of Object.entries(presets)) {
 				field("api-" + id).addEventListener("click", () => {
 					field("api-endpoint").value = preset.endpoint;
-					field("api-model").value = preset.model;
-					if (preset.voice) field("api-voice").value = preset.voice;
+					preferredModel = "";
+					preferredVoice = undefined;
 					field("api-key").value = service.readApiKey(preset.endpoint);
 					showStatus("");
 					notice(testStatus, "");
+					invalidate();
 				});
 			}
+			return (savedModel, savedVoice) => { preferredModel = savedModel; preferredVoice = savedVoice; };
 		}
 
 		function bindTest(render, run, release) {
@@ -105,7 +221,7 @@
 		}
 
 		return { field, form, method, provider, submit, cancel, progress, renderProvider, showStatus, reportDownload,
-			bindApiPresets, bindTest, testInput };
+			bindApiCatalog, listedModel, bindTest, testInput };
 	}
 
 	async function detectSpeechWebGPU() {
@@ -154,11 +270,11 @@
 	}
 
 	async function initSpeechToText(webgpuAvailable) {
-		const { field, form, method, provider, submit: download, cancel, progress, renderProvider, showStatus, reportDownload, bindApiPresets, bindTest, testInput } =
+		const { field, form, method, provider, submit: download, cancel, progress, renderProvider, showStatus, reportDownload, bindApiCatalog, listedModel, bindTest, testInput } =
 			speechForm("speech", "download", "Turn off speech to text");
 		const model = field("model"), device = field("device"), language = field("language");
 		const info = field("model-info"), filePermission = field("file-permission");
-		const endpoint = field("api-endpoint"), apiModel = field("api-model"), apiKey = field("api-key");
+		const endpoint = field("api-endpoint"), apiKey = field("api-key");
 		let vfs;
 		let active;
 		let savedProvider = "off";
@@ -192,7 +308,7 @@
 				return "Transcript: " + transcript;
 			}
 			const settings = method.value === "system" ? { provider: "system", language: systemLanguage.value || navigator.language } :
-				method.value === "api" ? stt.apiFormSettings(endpoint.value, apiModel.value, apiKey.value) :
+				method.value === "api" ? stt.apiFormSettings(endpoint.value, listedModel(), apiKey.value) :
 				{ provider: "browser", model: selection(), device: device.value, language: language.value };
 			const audio = testInput.files[0] || await loadTranscriptionSample();
 			const transcript = await stt.transcribe(vfs, settings, audio, report, signal);
@@ -258,7 +374,7 @@
 		});
 		testInput.addEventListener("change", render);
 		endpoint.addEventListener("input", () => { apiKey.value = ""; });
-		bindApiPresets(stt, "audio/transcriptions");
+		const rememberModel = bindApiCatalog(stt, "audio/transcriptions", render);
 
 		model.addEventListener("change", () => {
 			modelChanged = true;
@@ -301,7 +417,7 @@
 					return;
 				}
 				if (mode === "api") {
-					await stt.saveApiSettings(endpoint.value, apiModel.value, apiKey.value);
+					await stt.saveApiSettings(endpoint.value, listedModel(), apiKey.value);
 					savedProvider = "api";
 					showStatus("Transcription API settings saved.");
 					return;
@@ -334,7 +450,7 @@
 			systemLanguage.value = settings.systemLanguage ?? settings.robotMicrophoneLanguage ?? "";
 			method.value = savedProvider;
 			endpoint.value = settings.apiEndpoint || stt.apiDefaults.endpoint;
-			apiModel.value = settings.apiModel || stt.apiDefaults.model;
+			rememberModel(settings.apiModel);
 			apiKey.value = stt.readApiKey(endpoint.value);
 			if (stt.languages.has(settings.language)) preferredLanguage = settings.language;
 			if (!modelChanged && [...model.options].some(option => option.value === settings.model)) {
@@ -351,10 +467,10 @@
 	}
 
 	async function initSpeechOutput(webgpuAvailable) {
-		const { field, form, method, provider, submit: enable, cancel, progress, renderProvider, showStatus, reportDownload, bindApiPresets, bindTest, testInput } =
+		const { field, form, method, provider, submit: enable, cancel, progress, renderProvider, showStatus, reportDownload, bindApiCatalog, listedModel, bindTest, testInput } =
 			speechForm("speech-output", "enable", "Turn off speech output");
 		const language = field("language"), voice = field("voice"), device = field("device");
-		const apiEndpoint = field("api-endpoint"), apiModel = field("api-model"), apiVoice = field("api-voice"), apiKey = field("api-key");
+		const apiEndpoint = field("api-endpoint"), apiVoice = field("api-voice"), apiKey = field("api-key");
 		const info = field("info");
 		let vfs;
 		let saved = { provider: "off" };
@@ -364,7 +480,6 @@
 
 		for (const [id, name] of Object.entries(tts.languages)) language.add(new Option(name, id));
 		for (const [id, name] of Object.entries(tts.voices)) voice.add(new Option(name, id));
-		for (const id of tts.apiVoices) apiVoice.add(new Option(id[0].toUpperCase() + id.slice(1), id));
 		const browserLanguage = tts.languageCode(navigator.language);
 		language.value = Object.hasOwn(tts.languages, browserLanguage) ? browserLanguage : "en";
 		const systemLanguage = field("system-language"), systemVoice = field("system-voice");
@@ -396,7 +511,7 @@
 		bindTest(render, async (signal, report) => {
 			const text = testInput.value.trim();
 			if (!text) throw new Error("Enter some text to read aloud.");
-			const settings = method.value === "api" ? tts.apiFormSettings(apiEndpoint.value, apiModel.value, apiVoice.value, apiKey.value) :
+			const settings = method.value === "api" ? tts.apiFormSettings(apiEndpoint.value, listedModel(), apiVoice.value, apiKey.value) :
 				method.value === "system" ? systemSelection() : { provider: "browser", device: device.value, language: language.value, voice: voice.value };
 			await tts.play(vfs, settings, text, signal, report);
 			return "Speech output test finished.";
@@ -444,7 +559,7 @@
 			apiKey.value = "";
 			showStatus("");
 		});
-		bindApiPresets(tts, "realtime");
+		const rememberModel = bindApiCatalog(tts, "realtime", render);
 		device.addEventListener("change", checkLocalAssets);
 		cancel.addEventListener("click", () => operation?.abort());
 		window.addEventListener("pagehide", () => operation?.abort());
@@ -472,9 +587,8 @@
 					return;
 				}
 				if (mode === "api") {
-					const settings = await tts.saveApiSettings(apiEndpoint.value, apiModel.value, apiVoice.value, apiKey.value);
-					apiEndpoint.value = settings.endpoint;
-					apiModel.value = settings.model;
+					const settings = await tts.saveApiSettings(apiEndpoint.value, listedModel(), apiVoice.value, apiKey.value);
+					rememberModel(settings.model, settings.voice);
 					saved.provider = "api";
 					showStatus("Speech output API settings saved.");
 					return;
@@ -511,8 +625,7 @@
 			}
 			selectSpeechDevice(device, saved.device, webgpuAvailable);
 			apiEndpoint.value = saved.apiEndpoint || tts.apiDefaults.endpoint;
-			apiModel.value = saved.apiModel || tts.apiDefaults.model;
-			apiVoice.value = tts.apiVoices.includes(saved.apiVoice) ? saved.apiVoice : tts.apiDefaults.voice;
+			rememberModel(saved.apiModel, saved.apiVoice);
 			apiKey.value = saved.apiRequiresKey === false ? "" : tts.readApiKey(apiEndpoint.value);
 			vfs = ready;
 			updateSample();

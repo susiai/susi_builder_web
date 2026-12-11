@@ -57,7 +57,8 @@ test("a saved Robot archetype supplies the creator and each robot owns its mind 
 	});
 	const robot = await page.evaluate(async () => JSON.parse(await (await vfsReady).getasync("/Agents/Courier/agent.json")));
 	assert.equal(robot.source, "Automation/ParcelWatch");
-	assert.equal(robot.mission, "Watch the side door.");
+	assert.equal(robot.mission, undefined);
+	assert.equal(await page.evaluate(async () => (await vfsReady).getasync("/Agents/Courier/Mind/mission.md")), "Watch the side door.");
 	assert.ok(!robot.sensors.includes("camera"));
 	assert.ok(robot.robot.emitters.includes("question"));
 	assert.ok(robot.tools.includes("calculator"));

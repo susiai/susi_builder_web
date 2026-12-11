@@ -93,7 +93,7 @@ globalThis.llmClient = (() => {
 
     const DEFAULT_OLLAMA_PORT = "11434";
     const apiEnginePorts = Object.freeze({
-        ollama: DEFAULT_OLLAMA_PORT, "lm-studio": "1234", "llama-cpp": "9931", vllm: "8000", jan: "1337"
+        ollama: DEFAULT_OLLAMA_PORT, "susi-brain": "8042", "lm-studio": "1234", "llama-cpp": "9931", vllm: "8000", jan: "1337"
     });
     const hostedApiEndpoints = Object.freeze({
         openai: "https://api.openai.com", openrouter: "https://openrouter.ai/api"

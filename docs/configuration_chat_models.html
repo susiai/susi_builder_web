@@ -6,7 +6,7 @@
 		<meta name="color-scheme" content="dark" />
 		<title>Chat Models, Ollama, OpenAI and OpenRouter Setup · SUSI Builder</title>
 		<meta name="description" content="Configure and prioritize browser and API models for Chat and Coding Agent. Add Ollama, OpenAI or OpenRouter to your worker and test each model." />
-		<meta name="keywords" content="local language models, Ollama setup, OpenAI API, OpenRouter, WebGPU inference, worker model priority" />
+		<meta name="keywords" content="local language models, SUSI Brain, Ollama setup, OpenAI API, OpenRouter, WebGPU inference, worker model priority" />
 		<link rel="canonical" href="https://susi.ai/configuration_chat_models.html" />
 		<meta property="og:site_name" content="SUSI Builder" />
 		<meta property="og:type" content="website" />
@@ -92,6 +92,7 @@
 										</div>
 									<select id="api-engine" name="api-engine" data-reselect>
 											<option value="ollama" selected>Ollama (recommended)</option>
+											<option value="susi-brain">SUSI Brain</option>
 											<option value="lm-studio">LM Studio</option>
 											<option value="llama-cpp">llama.cpp</option>
 											<option value="vllm">vLLM</option>
@@ -104,6 +105,10 @@
 											<strong id="ollama-engine-title">Ollama (recommended)</strong>
 											<p>Install Ollama and download a model to serve locally on port <code>11434</code>.</p>
 											<a href="#ollama-setup" data-engine-setup-link>Desktop and Docker setup</a>
+										</div>
+										<div class="info-panel" id="susi-brain-engine-guide" popover="hint" role="region" aria-labelledby="susi-brain-engine-title">
+											<strong id="susi-brain-engine-title">SUSI Brain</strong>
+											<p>Start SUSI Brain on your computer. Builder connects to <code>http://localhost:8042</code> by default. Choose a model under <b>Available models</b> and select <b>Run test</b>.</p>
 										</div>
 										<div class="info-panel" id="lm-studio-engine-guide" popover="hint" role="region" aria-labelledby="lm-studio-engine-title">
 											<strong id="lm-studio-engine-title">LM Studio</strong>

@@ -39,13 +39,14 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 			rounds.push(body.messages);
 			if (rounds.length === 1) { first.resolve(); await release.promise; }
 			if (last.content === "Recall the orchid.") {
-				assert.ok(body.tools.some(tool => tool.function.name === "search_agent_knowledge"));
-				tool_calls = [{ id: "call_lookup", type: "function", function: { name: "search_agent_knowledge", arguments: '{"query":"ORCHID"}' } }];
+				assert.ok(body.tools.some(tool => tool.function.name === "search_files"));
+				tool_calls = [{ id: "call_lookup", type: "function", function: { name: "search_files", arguments: '{"pattern":"orchid","path":"knowledge","ignore_case":true,"glob":null,"context_lines":null,"max_results":null,"fixed_strings":true}' } }];
 				content = "";
 			}
 			if (last.tool_call_id === "call_lookup") {
 				const result = JSON.parse(last.content);
-				assert.ok(result.matches.every(match => match.path.startsWith("Knowledge/Experiences/")));
+				assert.equal(result.exit_code, 0);
+				assert.match(result.output, /knowledge\//);
 				content = "Found the orchid experience.";
 			}
 		}
@@ -101,8 +102,6 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 	const manualLog = await page.locator("#logs").inputValue();
 	await page.getByRole("button", { name: "Start robot" }).click();
 	const send = async (text, time = Date.now(), sensor = "terminal") => {
-		// A reply can be on disk while its receiver is still completing the turn.
-		await until(() => page.evaluate(async tag => !(await queues[tag].busyRecipients()).agents.length, sensor));
 		await page.evaluate(async ({ text, time, sensor }) => {
 			const image = sensor === "camera" && await new Promise(resolve => document.createElement("canvas").toBlob(resolve, "image/jpeg"));
 			await queues[sensor].deliver({ text }, new Date(time).toISOString(), undefined, image);
@@ -121,17 +120,12 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 	}, root + file);
 	const a = await send("Orchid watered.");
 	await first.promise;
-	await page.evaluate(() => queues.terminal.deliver("Missed while busy", new Date().toISOString()));
-	release.resolve();
-	await until(async () => JSON.parse(await read("Log/" + a + ".json")).at(-1)?.content === "Sensor reply 1");
-	await page.clock.fastForward(10001);
-	const skipped = await page.evaluate(async () => (await queues.terminal.retained()).find(row => row.text === "Missed while busy"));
-	assert.equal(skipped.agentReceipts[0].skipped, "busy");
 	const b = await send("Orchid blooming.", Date.now(), "camera");
+	release.resolve();
 	assert.equal(a, b);
 	await until(async () => JSON.parse(await read("Log/" + a + ".json")).at(-1)?.content === "Sensor reply 2");
 	// This session closes after its second reading. Deliver the next one after the
-	// learning attempt has finished so the deliberate skip-while-busy rule does not apply.
+	// learning attempt has finished.
 	await until(async () => JSON.parse(await read("sensor-history.json")).some(row => row.log === a && row.learningRetry));
 	const c = await send("Temperature stable.");
 	assert.notEqual(a, c);
@@ -139,11 +133,11 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 	await page.click("#learning-settings");
 	await page.locator("#learning-status").filter({ hasText: "Learning paused." }).waitFor();
 	assert.ok(await read("Log/" + a + ".json"));
-	assert.equal(await read("Knowledge/Experiences/" + a + ".md"), null);
+	assert.equal(await read("Mind/knowledge/" + a + ".md"), null);
 	assert.ok(lessons[0].includes("Orchid watered.") && lessons[0].includes("Orchid blooming."));
 	failLearning = false;
 	await page.click("#retry-learning");
-	const note = await until(() => read("Knowledge/Experiences/" + a + ".md"));
+	const note = await until(() => read("Mind/knowledge/" + a + ".md"));
 	assert.ok(note.includes("## Sources") && note.includes(a) && note.includes(" · terminal · ") && note.includes(" · camera · "));
 	const transcript = JSON.parse(await read("Log/" + a + ".json"));
 	assert.deepEqual(transcript.map(m => m.role), ["system", "user", "assistant", "tool", "assistant", "user", "assistant"]);
@@ -152,7 +146,7 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 	assert.ok(!rounds[0].some(m => m.content?.includes?.("Orchid blooming.")));
 	assert.ok(!JSON.stringify(rounds).includes("Missed while busy"));
 	await limits(1, 8);
-	await until(() => read("Knowledge/Experiences/" + c + ".md"));
+	await until(() => read("Mind/knowledge/" + c + ".md"));
 	await until(async () => (await read("Log/" + a + ".json")) === null);
 	assert.ok(await read("Log/" + manualLog + ".json"));
 	assert.ok(await read("Log/" + c + ".json"));
@@ -161,7 +155,7 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 	await page.click("#chat-send");
 	await page.getByText("Found the orchid experience.", { exact: true }).waitFor();
 	// An edited note protects the raw log when the next clean session is learned.
-	const cNote = "Knowledge/Experiences/" + c + ".md";
+	const cNote = "Mind/knowledge/" + c + ".md";
 	await page.evaluate(async path => (await vfsReady).update(path, value => value + "\nUser annotation"), root + cNote);
 	await limits(300, 8);
 	const tomorrow = Date.now() + 86400000;
@@ -170,20 +164,20 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 	await until(async () => JSON.parse(await read("Log/" + d + ".json")).at(-1)?.role === "assistant");
 	const e = await send("Evening reading", tomorrow + 3600000);
 	assert.notEqual(e, d, "capture-time gaps rotate sessions even when delivered consecutively");
-	await until(() => read("Knowledge/Experiences/" + d + ".md"));
+	await until(() => read("Mind/knowledge/" + d + ".md"));
 	await until(async () => JSON.parse(await read("sensor-history.json")).some(record => record.log === c && record.learned?.keep));
 	assert.ok(await read("Log/" + c + ".json"));
 	assert.ok((await read(cNote)).endsWith("User annotation"));
 	const independent = await page.evaluate(async () => {
 		const vfs = await vfsReady, store = new AutomationStorage(vfs);
 		const other = await store.create("Automation/Grower");
-		const result = await searchLibraryDocuments.agentKnowledge(vfs, store.root(other.name) + "Knowledge/", "orchid");
+		const result = await searchLibraryDocuments.agentKnowledge(vfs, store.root(other.name) + "Mind/knowledge/", "orchid");
 		store.channel?.close();
 		return result;
 	});
 	assert.equal(independent.total, 0);
 	await page.reload();
-	assert.equal(await read("Knowledge/Experiences/" + a + ".md"), note);
+	assert.equal(await read("Mind/knowledge/" + a + ".md"), note);
 	assert.deepEqual(errors, []);
 });
 
@@ -247,7 +241,7 @@ test("robot defers a truncated note across reloads, learns other logs and retrie
 	recover = true;
 	await page.getByRole("button", { name: "Retry learning" }).click();
 	await until(async () => JSON.parse(await read("sensor-history.json"))[0].learned);
-	const note = await read("Knowledge/Experiences/" + logs[0] + ".md");
+	const note = await read("Mind/knowledge/" + logs[0] + ".md");
 	assert.match(note, /Saved experience/);
 	assert.doesNotMatch(note, /UNFINISHED/);
 	assert.deepEqual(requests.slice(3).map(r => r.budget), [700, 2048]);

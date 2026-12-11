@@ -71,7 +71,7 @@ test("gallery ZIP uploads validate before saving and restore apps and independen
 			kind: "automation", useCase: "Archive test", systemPrompt: "Listen.", mission: "Remember.", knowledge: "Garden",
 			sensors: ["terminal"], tools: [], robot: { emitters: ["question"], wireframe: "/Library/Wireframe/headroom.obj" }
 		}, "Nova");
-		await vfs.update("/Agents/Nova/Knowledge/seed.md", () => "Lemon tree");
+		await vfs.update("/Agents/Nova/Mind/knowledge/seed.md", () => "Lemon tree");
 		await vfs.fileSystem.write("/Agents/Nova/History/record.bin", new Uint8Array([0, 255, 254]));
 		await store.setAwake(robot, true);
 		store.channel?.close();
@@ -85,13 +85,13 @@ test("gallery ZIP uploads validate before saving and restore apps and independen
 	}, Array.from(soul.buffer));
 	assert.ok(archivedPaths.includes("agent.json") && !archivedPaths.includes("definition.json"));
 	const legacy = await archive(robots, [
-		{ path: "Old folder/definition.json", value: await fileValue(robots, "/Agents/Nova/agent.json") },
+		{ path: "Old folder/definition.json", value: JSON.stringify({ ...JSON.parse(await fileValue(robots, "/Agents/Nova/agent.json")), mindVersion: undefined, systemPrompt: "Listen." }) },
 		{ path: "Old folder/Knowledge/definition.json", value: "A knowledge file" }
 	]);
 	await upload(robots, "Upload Soul", { name: "Legacy.zip", mimeType: "application/zip", buffer: legacy });
 	await robots.getByText("Imported Legacy.", { exact: true }).waitFor();
 	assert.equal(JSON.parse(await fileValue(robots, "/Agents/Legacy/agent.json")).source, "Automation/Companion");
-	assert.equal(await fileValue(robots, "/Agents/Legacy/Knowledge/definition.json"), "A knowledge file");
+	assert.equal(await fileValue(robots, "/Agents/Legacy/Mind/knowledge/definition.json"), "A knowledge file");
 	assert.ok(!await robots.evaluate(async () => (await (await vfsReady).fileSystem.readdir("/Agents/Legacy")).includes("definition.json")));
 	await upload(robots, "Upload Soul", soul);
 	await robots.getByText("Imported Nova (2).", { exact: true }).waitFor();
@@ -101,7 +101,7 @@ test("gallery ZIP uploads validate before saving and restore apps and independen
 	assert.deepEqual(imported.robot.emitters, ["question"]);
 	assert.equal(imported.robot.wireframe, "wireframe.obj");
 	assert.equal(await fileValue(robots, "/Agents/Nova (2)/wireframe.obj"), await fileValue(robots, "/Library/Wireframe/headroom.obj"));
-	assert.equal(await fileValue(robots, "/Agents/Nova (2)/Knowledge/seed.md"), "Lemon tree");
+	assert.equal(await fileValue(robots, "/Agents/Nova (2)/Mind/knowledge/seed.md"), "Lemon tree");
 	assert.deepEqual(await robots.evaluate(async () => Array.from((await (await vfsReady).fileSystem.readFile("/Agents/Nova (2)/History/record.bin")).bytes)), [0, 255, 254]);
 	await drop(robots.locator("#robot-upload-tile"), { ...soul, name: "Restored.zip" });
 	await robots.getByText("Imported Restored.", { exact: true }).waitFor();

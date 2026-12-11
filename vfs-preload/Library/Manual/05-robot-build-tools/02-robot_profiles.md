@@ -22,7 +22,7 @@ Choose **Robot** under **New profile type**, enter a name such as `manual-review
 
 | Field | Starting state for each agent |
 | --- | --- |
-| **Mission** | The initial target. For example, “Find manual examples that reference retired controls.” An agent may overwrite its own mission as its target changes. |
+| **Mission** | The initial target. For example, “Find manual examples that reference retired controls.” The default Mind instructions reserve mission changes for an invalid, unethical, unwanted, or contradictory objective. The robot tracks nearer-term targets in `plan.md`. |
 | **Sensors** | The sensor tags associated with the definition. A new blank profile starts with an empty selection. |
 | **Emitters** | Select the tools the robot uses to speak, play sound, show a message, write to its log, or ask a question. |
 | **Robot wireframe** | Choose the OBJ that gives new robots their appearance. |
@@ -46,7 +46,7 @@ To prepare another definition, enter a new name and choose **Duplicate selected 
 
 Select a built-in tool or discovered [MCP connector function](../07-configuration/05-configuration_mcp.md) and choose **Save profile**. The profiles builder, planner, and chat start with their previous tool selections, including any workspace overrides. A blank custom or Robot profile starts with every tool unchecked.
 
-Robot profiles offer the additional tools and MCP connector functions available to the robot. Older grants remain visible for review. The **Tools** table expands to show every available tool on the page. Each row shows the tool’s name, a one-line description preview, and an **Enabled** checkbox. Hover over the description to see the complete text, or move keyboard focus to it to expand the text in the row. **Find a tool** searches names and full descriptions. Filtering keeps your selections, including tools in rows outside the search results.
+Every robot also receives Builder’s project file tools and script runners, rooted in its own Mind folder. Find these tools by name in the **Tools** table, for example `list_files`, `read_file`, or `write_file`. Their checked boxes are fixed because every robot inherits them. Robot profiles offer the additional tools and MCP connector functions available to the robot. Older grants remain visible for review. Every profile shows the full tool catalog. **Always on** identifies inherited robot tools, and **Unavailable** identifies tools the robot cannot run. Each row shows the tool’s name, a one-line description preview, and an **Enabled** checkbox. Hover over the description to see the complete text, or move keyboard focus to it to expand the text in the row. **Find a tool** searches names and full descriptions. Filtering keeps your selections, including tools in rows outside the search results.
 
 A page can run the selected tools it supports. For example, enabling `edit_file` for planner lets it edit the selected project in Coding Agent. Code Studio file chat, Linux Terminal chat, and Table Chat use the builder profile’s instructions on every reply and its selected tools for the open file, terminal session, or table. A new Basic Chat or Workbench Chat app copies the chat profile’s instructions and applicable built-in tool selections when you create it. Browser actions require a connected browser. You can select `ask_experts` before setting up the two expert workers it needs to run. Edit shared built-in tool descriptions and the call limit in [Tools](../07-configuration/04-configuration_tools.md).
 

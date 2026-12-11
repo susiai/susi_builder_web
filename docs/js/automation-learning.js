@@ -1,7 +1,7 @@
 "use strict";
 
 const automationLearning = (() => {
-	const notePath = log => "Knowledge/Experiences/" + log + ".md";
+	const notePath = (log, legacy = false) => "Mind/knowledge/" + (legacy ? "Experiences/" : "") + log + ".md";
 
 	async function hash(text) {
 		const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -94,7 +94,7 @@ const automationLearning = (() => {
 		const summary = summaries.join("\n\n");
 		const note = (/^#{1,6}\s/.test(summary) ? summary : "# Sensor experience " + session.log + "\n\n" + summary) +
 			"\n\n## Sources\n\nLog/" + session.log + ".json\n\n" + provenance.join("\n") + "\n";
-		const learned = { sourceHash: await hash(source), noteHash: await hash(note), keep: !completeSensorLog(messages, observations) };
+		const learned = { noteInKnowledgeRoot: true, sourceHash: await hash(source), noteHash: await hash(note), keep: !completeSensorLog(messages, observations) };
 		await store.fs.updateWithFiles(history.path, previous => {
 			signal.throwIfAborted();
 			const sessions = JSON.parse(previous);
@@ -108,7 +108,7 @@ const automationLearning = (() => {
 
 	async function prune(history, state, session, signal) {
 		const { store } = history;
-		const path = store.logPath(history.agent, session.log), note = history.root + notePath(session.log);
+		const path = store.logPath(history.agent, session.log), note = history.root + notePath(session.log, !session.learned.noteInKnowledgeRoot);
 		const files = [history.policyGuard()];
 		let unchanged = false;
 		try {

@@ -35,34 +35,22 @@ const chatSensorInput = {
 						entry,
 						// The queue head and the destination conversation change in one transaction.
 						async commit(path, updateChat) {
-							try {
-								return await vfs.fileSystem.updateWithFile(path, previous => {
-									if (chatKey && sensorLogUnfinished(JSON.parse(previous ?? "[]"))) {
-										throw Object.assign(new Error("Conversation is busy."), { code: "ESENSORBUSY" });
+							return await vfs.fileSystem.updateWithFile(path, previous => {
+								if (chatKey && sensorLogUnfinished(JSON.parse(previous ?? "[]"))) {
+									throw Object.assign(new Error("Conversation is busy."), { code: "ESENSORBUSY" });
+								}
+								return updateChat(previous);
+							}, { action: "update", path: queue.path,
+								update(source) {
+									signal.throwIfAborted();
+									const rows = JSON.parse(source ?? "[]");
+									const first = rows.find(eligible);
+									if (first?.id !== id) {
+										throw Object.assign(new Error("Reading already handled."), { code: "ESTALE" });
 									}
-									return updateChat(previous);
-								}, { action: "update", path: queue.path,
-									update(source) {
-										signal.throwIfAborted();
-										const rows = JSON.parse(source ?? "[]");
-										const first = rows.find(eligible);
-										if (first?.id !== id) {
-											throw Object.assign(new Error("Reading already handled."), { code: "ESTALE" });
-										}
-										first.deliveredTo = path;
-										return JSON.stringify(rows);
-									} });
-							} catch (error) {
-								if (error.code !== "ESENSORBUSY") throw error;
-								await vfs.update(queue.path, previous => {
-									const rows = JSON.parse(previous ?? "[]");
-									const row = rows.find(item => item.id === id);
-									if (row) queue.markBusy(row, { chats: [chatKey], agents: [] });
+									first.deliveredTo = path;
 									return JSON.stringify(rows);
-								});
-								queue.changed();
-								throw Object.assign(error, { code: "ESTALE" });
-							}
+								} });
 						},
 						acknowledge: () => queue.changed()
 					};

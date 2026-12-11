@@ -70,7 +70,7 @@
   const vfsWireframesSeed = 'bundled-robot-wireframes';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 268; // Set by tools/sync-vfs-preload.py.
+  const bundledManualEdition = 283; // Set by tools/sync-vfs-preload.py.
   const manualRoutesMigration = 'manual-page-names-v25';
   // Only for old bookmarks and stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
@@ -1047,10 +1047,20 @@
   }
 
   // Run filesystem operations against a single committed view of the shared VFS.
+  async function vfsWritePermission(guard) {
+    if (!guard?.robotId) return guard && (await loadVfsRunStore()).writeGuard(guard);
+    if (!/^\/Agents\/[^/]+\/agent\.json$/.test(guard.path)) throw new Error("Invalid robot permission.");
+    return { path: guard.path, instructions: guard.path.replace(/agent\.json$/, "Mind/instructions.md"), check(source) {
+      guard.signal?.throwIfAborted();
+      const robot = JSON.parse(source ?? "null");
+      if (robot?.instanceId !== guard.robotId || (robot.stopVersion ?? 0) !== guard.stopVersion) throw new Error("The robot was stopped or replaced.");
+    } };
+  }
+
   async function vfsTransaction(database, mode, operation, guard, signal = guard?.signal, updatedGuardPath) {
     // Resolve the policy before opening IndexedDB so loading a script cannot suspend an active transaction.
     signal?.throwIfAborted();
-    const permission = guard && (await loadVfsRunStore()).writeGuard(guard);
+    const permission = await vfsWritePermission(guard);
     return new Promise((resolve, reject) => {
       signal?.throwIfAborted();
       const transaction = database.transaction(['keyValueStore', 'metadata'], mode);
@@ -1068,7 +1078,15 @@
         const store = transaction.objectStore('keyValueStore');
         const initial = permission && (await vfsRequest(store.get(permission.path)))?.value;
         if (permission) permission.check(initial);
+        const protectedPath = mode === "readwrite" && permission?.instructions;
+        const instructions = protectedPath && await vfsRequest(store.get(protectedPath));
         const value = await operation(store, metadata);
+        if (protectedPath) {
+          const after = await vfsRequest(store.get(protectedPath));
+          if (after?.value !== instructions?.value || after?.mode !== instructions?.mode) {
+            throw new Error("Only the human operator can change instructions.md.");
+          }
+        }
         if (mode === 'readwrite') {
           const state = await vfsRequest(metadata.get('state'));
           if (state) await vfsRequest(metadata.put({ ...state, revision: (state.revision || 0) + 1 }, 'state'));
@@ -1686,10 +1704,10 @@
     }
 
     async function transfer(src, dest, { move = false, recursive = false, overwrite = true, guard,
-      implicitParents = false, mergeDirectories = false, fileOnly = false } = {}) {
+      implicitParents = false, mergeDirectories = false, fileOnly = false } = {}, transactionStore) {
       const source = resolvePath('/', src);
       const target = resolvePath('/', dest);
-      return write(async store => {
+      const copyEntries = async store => {
         const original = await requireEntry(store, source);
         const isDirectory = original.id.endsWith('/');
         if (fileOnly && isDirectory) fail('EISDIR', source);
@@ -1739,7 +1757,8 @@
             }
           });
         }
-      }, guard);
+      };
+      return transactionStore ? copyEntries(transactionStore) : write(copyEntries, guard);
     }
 
     async function changeEntry(store, key, updater, { exclusive = false, expectedFile, expectedValue, directory = false,
@@ -1992,6 +2011,61 @@
             });
             return updated ? JSON.stringify(updated, null, 2) : source ?? '{}';
           }, { skipUnchanged: true });
+        });
+      },
+
+      // Read the manifest and its text documents from one revision, including during human edits.
+      readRobotMind(root, filenames) {
+        return read(store => Promise.all(['agent.json', ...filenames.map(file => 'Mind/' + file)].map(async file =>
+          (await vfsRequest(store.get(root + file)))?.value)));
+      },
+
+      renameRobotMindFolders(root, previous, manifest, planChanges, updateInstructions) {
+        const path = root + 'agent.json', mind = root + 'Mind/';
+        return write(async store => {
+          if ((await requireFile(store, path)).value !== previous) fail('ESTALE', path);
+          const paths = await vfsRequest(store.getAllKeys(directoryRange(mind, true)));
+          const changes = planChanges(paths.map(key => key.slice(root.length)));
+          // Read the moved records before reusing a path occupied by a conflicting file.
+          const records = [];
+          for (const [source, destination] of changes) {
+            if (destination) {
+              const record = await vfsRequest(store.get(root + source));
+              records.push({ ...record, id: root + destination });
+            }
+            await vfsRequest(store.delete(root + source));
+          }
+          for (const record of records) await vfsRequest(store.add(record));
+          for (const folder of ['knowledge', 'workspace']) await makeDirectories(store, mind + folder, { recursive: true });
+          await requireFile(store, mind + 'instructions.md');
+          await changeEntry(store, mind + 'instructions.md', updateInstructions, { skipUnchanged: true });
+          await changeEntry(store, path, () => manifest);
+        });
+      },
+
+      // Move the existing notes and publish the file-backed definition in one commit.
+      migrateRobotMind(root, previous, manifest, entries) {
+        const path = root + 'agent.json', mind = root + 'Mind/';
+        return write(async store => {
+          if ((await requireFile(store, path)).value !== previous) fail('ESTALE', path);
+          // Legacy robots could already have arbitrary files with the new reserved names.
+          async function preserve(path, numberedName) {
+            if (!await lookup(store, path)) return;
+            let suffix = 1, destination;
+            do { destination = numberedName(suffix++); } while (await lookup(store, destination));
+            await transfer(path, destination, { move: true, recursive: true, overwrite: false }, store);
+          }
+          await preserve(root + 'Mind', n => root + 'Mind (' + n + ')');
+          await makeDirectories(store, mind + 'workspace', { recursive: true });
+          if (await lookup(store, root + 'Knowledge')) {
+            await transfer(root + 'Knowledge/', mind + 'knowledge/', { move: true, recursive: true, overwrite: false }, store);
+          }
+          await makeDirectories(store, mind + 'knowledge', { recursive: true });
+          await preserve(mind + 'knowledge/knowledge.md', n => mind + 'knowledge/knowledge (' + n + ').md');
+          for (const entry of entries) {
+            if (!entry.path.endsWith('/')) await changeEntry(store, root + entry.path, () => entry.value, { exclusive: true });
+          }
+          await changeEntry(store, path, () => manifest);
         });
       },
 
@@ -2561,7 +2635,7 @@
 
     async checkRun(guard) {
       if (!guard) return;
-      const permission = (await loadVfsRunStore()).writeGuard(guard);
+      const permission = await vfsWritePermission(guard);
       return vfsTransaction(this.#database, 'readonly', async store =>
         permission.check((await vfsRequest(store.get(permission.path)))?.value));
     }

@@ -46,6 +46,10 @@ function legacyProfileTool(id, tool) {
 	return toolInScope(tool);
 }
 
+function robotMindTools() {
+	return resolveAgentProfile("builder").tools.filter(WorkstationToolRegistry.isProjectTool);
+}
+
 function agentEnabledTools(profile, scope) {
 	return new Set(scope ? profile.tools.filter(name => toolInScope(name, scope)) : profile.tools);
 }

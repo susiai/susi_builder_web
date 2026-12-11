@@ -14,7 +14,7 @@ async function mountRobotSensors(container, store, agent, onDelivery, signal) {
 	container.append(empty);
 	function showBacklog() {
 		const count = [...tiles.values()].reduce((sum, tile) => sum + tile.readings.filter(row =>
-			AutomationStorage.acceptsInput(definition, row.sensor, row) &&
+			sensorGraceEnd(row) > Date.now() && AutomationStorage.acceptsInput(definition, row.sensor, row) &&
 			!row.agentReceipts?.some(receipt => receipt.instanceId === definition.instanceId)).length, 0);
 		backlog.textContent = count + " retained reading" + (count === 1 ? "" : "s") + " awaiting delivery or review";
 	}

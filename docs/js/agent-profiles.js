@@ -9,6 +9,7 @@
 	const sensorList = el("profile-sensors"), sensorSources = WorkstationToolRegistry.sensorSources();
 	let shownSensors = [];
 	const builtins = WorkstationToolRegistry.configurableTools().map(tool => tool.function);
+	const mindTools = new Set(robotMindTools());
 	const drafts = new Map();
 	const profiles = new Map();
 	const typeLabels = { automation: "Robot", builtin: "Workspace", coding: "Coding Agent", prompt: "Built-in" };
@@ -69,7 +70,7 @@
 		rows.append(...sorted.map(profile => profile.row));
 	}
 	function selectedTools() {
-		return [...toolList.querySelectorAll("input")].filter(check => check.checked).map(check => check.value);
+		return [...toolList.querySelectorAll("input")].filter(check => check.disabled ? check.defaultChecked : check.checked).map(check => check.value);
 	}
 	function drawSensors(tags) {
 		shownSensors = tags;
@@ -121,7 +122,8 @@
 		const changed = Object.keys(changes(data)).length > 0;
 		save.disabled = !changed;
 		el("profile-create-robot").hidden = changed || active.type !== "automation";
-		el("tool-count").textContent = data.tools ? "(" + data.tools.length + " selected)" : "";
+		const checkedCount = toolList.querySelectorAll("input:checked").length;
+		el("tool-count").textContent = data.tools ? "(" + checkedCount + " enabled)" : "";
 		const coding = active.id === "prompt:coding";
 		const needsPrompt = ["prompt:chat-title", "prompt:chat-summary"].includes(active.id);
 		prompt.setCustomValidity(coding && !prompt.value.includes("<file>") ? "Include <file> for the current path." :
@@ -141,7 +143,16 @@
 			const check = row.querySelector("input");
 			check.id = "profile-tool-" + schema.name;
 			check.value = schema.name;
-			check.checked = tools?.includes(schema.name) ?? false;
+			check.defaultChecked = tools?.includes(schema.name) ?? false;
+			const inherited = active.type === "automation" && mindTools.has(schema.name);
+			const unavailable = active.type === "automation" && !inherited && !schema.name.startsWith("mcp_") && !toolInScope(schema.name, "conversation");
+			check.disabled = inherited || (unavailable && !check.defaultChecked);
+			check.checked = inherited || check.defaultChecked;
+			if (inherited || unavailable) {
+				const status = document.createElement("small");
+				status.textContent = inherited ? "Always on" : "Unavailable";
+				check.after(status);
+			}
 			check.hidden = !tools;
 			row.querySelector("label").htmlFor = check.id;
 			row.querySelector("code").textContent = schema.label ?? schema.name;
@@ -184,6 +195,7 @@
 		prompt.value = data.systemPrompt;
 		selection.value = data.selectedTextInstructions ?? "";
 		selection.disabled = data.selectedTextInstructions === undefined;
+		el("mind-tool-help").hidden = !automation;
 		el("prompt-tool-help").hidden = active.type !== "prompt";
 		drawTools(data.tools);
 		el("profile-restore").hidden = !defaults;
@@ -226,10 +238,6 @@
 			if (selectedTextInstructions !== undefined) baseline.selectedTextInstructions = selectedTextInstructions;
 			if (active.custom) {
 				const profile = customAgentProfile(original);
-				if (original.kind === "automation") {
-					const choices = robotToolChoices(config);
-					schemas = schemas.filter(tool => choices.has(tool.name) || profile.tools.includes(tool.name));
-				}
 				for (const tool of profile.tools) {
 					if (!schemas.some(schema => schema.name === tool)) schemas = [...schemas, { name: tool, description: "Unavailable in this workspace." }];
 				}

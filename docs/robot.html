@@ -53,6 +53,7 @@
 		<script defer src="js/automation-storage.js"></script>
 		<script defer src="js/robot-emitters.js"></script>
 		<script defer src="js/emitter-activity.js"></script>
+		<script defer src="js/vfs-projects.js"></script>
 		<script defer src="js/automation-runtime.js"></script>
 		<script defer src="js/automation-learning.js"></script>
 		<script defer src="js/wireframe-obj.js"></script>
@@ -166,7 +167,7 @@
 							<p>Created from <strong id="robot-archetype"></strong>. Changes here belong to this robot.</p>
 							<p id="robot-capability-notes" hidden></p>
 							<form id="robot-mind">
-								<p>Shape how this robot acts, what it pursues, and what it knows. Saved changes apply to its next reply.</p>
+								<p>These fields edit <code>Mind/instructions.md</code>, <code>Mind/mission.md</code>, and <code>Mind/knowledge/knowledge.md</code>. The robot keeps its next steps in <code>plan.md</code>, organizes learned notes in <code>knowledge/</code>, and writes programs in <code>workspace/</code>. Saved changes apply to its next reply.</p>
 								<div><label for="robot-instructions">Instructions</label><textarea name="systemPrompt" id="robot-instructions" rows="4" required></textarea></div>
 								<div><label for="robot-mission">Mission</label><textarea name="mission" id="robot-mission" rows="3"></textarea></div>
 								<div><label for="robot-knowledge">Knowledge</label><textarea name="knowledge" id="robot-knowledge" rows="3"></textarea></div>
@@ -193,11 +194,20 @@
 						</dl>
 						<form id="robot-message">
 							<label for="robot-message-input">Send a message</label>
-							<div class="robot-action-row">
+							<div class="robot-action-row robot-message-row">
 								<input id="robot-message-input" type="text" required maxlength="8000" disabled />
 								<button id="robot-message-send" type="submit" disabled>Send <span aria-hidden="true">↗</span></button>
+								<button type="button" id="robot-activation-help" aria-label="Why is messaging disabled?" aria-haspopup="dialog" aria-controls="robot-activation-dialog" hidden></button>
 							</div>
 						</form>
+						<dialog id="robot-activation-dialog" aria-labelledby="robot-activation-title" aria-describedby="robot-activation-description">
+							<h2 id="robot-activation-title">Activate your robot to send a message</h2>
+							<p id="robot-activation-description">This robot is offline. Choose Activate Robot to start it, then enter your message.</p>
+							<form method="dialog">
+								<button type="submit" class="robot-secondary" autofocus>Cancel</button>
+								<button type="button" id="robot-activate-for-message">Activate Robot</button>
+							</form>
+						</dialog>
 						<div class="robot-conversation-controls">
 							<a id="robot-manual-log" hidden></a>
 							<button type="button" class="robot-secondary" id="robot-new-conversation">New conversation</button>
@@ -248,13 +258,13 @@
 			</div>
 			<details class="robot-card robot-help">
 				<summary>How do I run a robot?</summary>
-				<p>Each card has an <strong>Automation</strong> link for its conversations, a <strong>Soul</strong> link to edit its agent definition in Code Studio, and a <strong>Run</strong> link to its dashboard. Choose the <strong>Soul Extraction</strong> download icon to download its <code>agent.json</code> definition, wireframe, logs, knowledge, and emitter activity as a ZIP. Drop the ZIP on <strong>Upload Soul</strong> to restore it as a new, inactive robot. Both robots can answer the same saved question independently. Use Play to hear a saved audio entry again.</p>
+				<p>Each card has an <strong>Automation</strong> link for its conversations, a <strong>Soul</strong> link to edit its Mind instructions in Code Studio, and a <strong>Run</strong> link to its dashboard. Choose the <strong>Soul Extraction</strong> download icon to download its <code>agent.json</code> definition, wireframe, logs, knowledge, and emitter activity as a ZIP. Drop the ZIP on <strong>Upload Soul</strong> to restore it as a new, inactive robot. Both robots can answer the same saved question independently. Use Play to hear a saved audio entry again.</p>
 				<p>Use the star on a robot tile to pin it to <strong>Home</strong>. Select the star again to unpin it. The trash button opens a confirmation before deleting that robot’s workspace folder.</p>
 				<p><strong>Send a message</strong> continues the current manual conversation. Choose <strong>New conversation</strong> for a fresh log. Follow the timestamp under <strong>Model activity</strong> to open the exact conversation in Automation. When a sensor turn is interrupted, either view can finish the saved turn. Choose <strong>Continue reply</strong> to retry immediately.</p>
 				<p>If <strong>Model activity</strong> shows <strong>Learning paused</strong>, the robot is waiting to summarize a saved sensor log. You can still send messages. The robot retries automatically while active. Choose <strong>Retry learning</strong> to try again immediately.</p>
 				<p><a href="create_robot.html">Create a robot</a> or select a tile in the <a href="robot.html">robot gallery</a>. Choose <strong>Activate Robot</strong> to start automatic processing and request its subscribed, unpaused sensors. Approve microphone or camera access when prompted. For screen or window sharing, select a surface in the browser picker. If the tile shows <strong>Choose</strong>, select it to open the picker.</p>
 				<p>Open <strong>Capability check</strong> to see which assigned tools reach the model. Follow the setup link when a source needs a URL, voice method, or model change. Return to this dashboard to recheck the settings.</p>
-				<p>Each sensor tile shows its capture state and reading count. A slow ripple means the microphone is listening. A faster amber ripple marks a recording. Other live sensor icons have a rotating ring, and the side markers light up when a reading arrives. Open <strong>Data stack</strong> to monitor new readings as they arrive, inspect snapshots, or send a line from Terminal. The microphone stack shows pending speech for this robot. A delivered transcript moves to its model log. Speech skipped while busy clears from the stack. Unclaimed speech expires 60 seconds after review by default. During the 10-second review, choose <strong>Delete reading</strong> to discard an event before delivery. <strong>Terminate Robot</strong> stops this instance. Capture continues while another active dashboard uses the source. If the capturing tab closes, a remaining dashboard can take over. Screen and window capture then require a fresh selection.</p>
+				<p>Each sensor tile shows its capture state and reading count. A slow ripple means the microphone is listening. A faster amber ripple marks a recording. Other live sensor icons have a rotating ring, and the side markers light up when a reading arrives. Open <strong>Data stack</strong> to monitor new readings as they arrive, inspect snapshots, or send a line from Terminal. The microphone stack shows pending speech for this robot. A delivered transcript moves to its model log. You can type and send messages while the model answers. Unclaimed speech expires 60 seconds after review by default. During the 10-second review, choose <strong>Delete reading</strong> to discard an event before delivery. <strong>Terminate Robot</strong> stops this instance. Capture continues while another active dashboard uses the source. If the capturing tab closes, a remaining dashboard can take over. Screen and window capture then require a fresh selection.</p>
 				<p>Use <strong>Wireframe model</strong> beneath the preview to change this robot’s OBJ. The selection saves immediately. Choose <strong>Edit wireframe</strong> to modify the selected shape in Wireframe Designer, or <strong>Pause rotation</strong> to inspect the shape. Keep this page open while the robot runs. In <strong>Model activity</strong>, the visor and its status show when the model is working. Read the incoming prompt above the streaming robot reply, or send a message from the console. Choose <strong>Enable</strong> or <strong>Disable</strong> on an emitter card. The count updates as soon as the choice is saved. <strong>Emitter settings</strong> opens with this robot selected. Ask “Play the default sound,” then open <strong>Tool calls</strong> in Model activity to see whether the model called the tool and what it returned. The emitter cards show outputs from this instance and let you answer questions and replay audio.</p>
 			</details>
 		</main>

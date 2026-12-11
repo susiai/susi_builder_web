@@ -332,7 +332,7 @@ function mountSensorStack(field, queue, label, signal, onReadings, robotId, acce
 		const request = ++refreshId;
 		try {
 			const shared = await queue.retained();
-			const retained = robotId ? shared.filter(row => (!acceptsReading || acceptsReading(row)) && !row.agentReceipts?.some(receipt => receipt.instanceId === robotId)) : shared;
+			const retained = robotId ? shared.filter(row => sensorGraceEnd(row) > Date.now() && (!acceptsReading || acceptsReading(row)) && !row.agentReceipts?.some(receipt => receipt.instanceId === robotId)) : shared;
 			if (request !== refreshId || signal.aborted) return;
 			onReadings?.(retained, shared);
 			const readings = retained.filter(row => chatReadingAvailable(row));

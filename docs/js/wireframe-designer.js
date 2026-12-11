@@ -156,7 +156,7 @@
 			return path === target ? source : value;
 		} }];
 		if (target !== path) files.push({ action: "create", path: target, value: source });
-		const data = await vfs.fileSystem.updateWithFiles(store.definitionPath(agent.name), raw => {
+		await vfs.fileSystem.updateWithFiles(store.definitionPath(agent.name), raw => {
 			if (!raw) throw stale();
 			const current = AutomationStorage.readDefinition(raw);
 			if (current.instanceId !== agent.data.instanceId || robotWireframePath({ name: agent.name, data: current }) !== path ||
@@ -166,7 +166,7 @@
 			current.robot.wireframeRevision = (current.robot.wireframeRevision ?? 0) + 1;
 			return JSON.stringify(current, null, 2);
 		}, files);
-		show({ agent: { name: agent.name, data: JSON.parse(data) }, path: target, mesh, source });
+		show({ agent: { name: agent.name, data: await store.definition(agent) }, path: target, mesh, source });
 		store.changed({ type: "robot-wireframe", id: agent.data.instanceId });
 	}
 

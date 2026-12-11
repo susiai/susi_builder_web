@@ -26,7 +26,7 @@ test("robot pins survive renames and deletion removes only the confirmed instanc
 		const definition = { useCase: "", mission: "", systemPrompt: "", knowledge: "", sensors: [], tools: [] };
 		await store.createInstance("Automation/Scout", definition, "Scout & Co");
 		await store.createInstance("Automation/Scout", definition, "Other");
-		await vfs.update("/Agents/Scout & Co/Knowledge/note.md", () => "Remember this.");
+		await vfs.update("/Agents/Scout & Co/Mind/knowledge/note.md", () => "Remember this.");
 		await vfs.addFolderTree("Keep", [{ path: "index.html", value: "<h1>Keep</h1>" },
 			{ path: "app.json", value: '{"pinned":true}' }], { parent: "/Apps/" });
 		store.channel?.close();
@@ -59,7 +59,7 @@ test("robot pins survive renames and deletion removes only the confirmed instanc
 	await gallery.locator("#active-name").getByText("Scout & Co", { exact: true }).waitFor();
 	await gallery.goBack();
 	await footer.getByRole("link", { name: "Soul", exact: true }).click();
-	await gallery.locator("#studio-path").getByText("/Agents/Scout & Co/agent.json", { exact: true }).waitFor();
+	await gallery.locator("#studio-path").getByText("/Agents/Scout & Co/Mind/instructions.md", { exact: true }).waitFor();
 	assert.ok(await gallery.locator('details[open][data-path="/Agents/Scout & Co/"]').count());
 	await gallery.goBack();
 	await footer.getByRole("link", { name: "Run", exact: true }).click();
@@ -82,7 +82,7 @@ test("robot pins survive renames and deletion removes only the confirmed instanc
 	const dialog = gallery.getByRole("dialog", { name: "Delete robot?" });
 	await dialog.getByText("/Agents/Renamed/", { exact: true }).waitFor();
 	await dialog.getByRole("button", { name: "Cancel" }).click();
-	assert.equal(await gallery.evaluate(async () => (await vfsReady).getasync("/Agents/Renamed/Knowledge/note.md")), "Remember this.");
+	assert.equal(await gallery.evaluate(async () => (await vfsReady).getasync("/Agents/Renamed/Mind/knowledge/note.md")), "Remember this.");
 	await dashboard.getByRole("button", { name: "Terminate Robot" }).waitFor();
 	await remove("Renamed").click();
 	await dialog.getByRole("button", { name: "Delete robot", exact: true }).click();
@@ -127,8 +127,8 @@ test("opening and restoring an older workspace renames only agent instance defin
 		async function inspect() {
 			const [agent] = await AutomationStorage.instances(vfs);
 			const config = JSON.parse(await vfs.getasync("/config.json"));
-			return { agent: agent.name, id: agent.data.instanceId, exact: await vfs.getasync(next) === value,
-				note: await vfs.getasync("/Agents/Automation/Knowledge/definition.json"), old: (await vfs.fileSystem.readdir("/Agents/Automation")).includes("definition.json"),
+			return { agent: agent.name, id: agent.data.instanceId, extra: JSON.parse(await vfs.getasync(next)).extra,
+				note: await vfs.getasync("/Agents/Automation/Mind/knowledge/definition.json"), old: (await vfs.fileSystem.readdir("/Agents/Automation")).includes("definition.json"),
 				active: config.codeStudio.activePath, tab: config.codeStudio.tabs[0].path };
 		}
 		const first = await inspect();
@@ -141,7 +141,7 @@ test("opening and restoring an older workspace renames only agent instance defin
 		vfs.close();
 		return { first, restored };
 	});
-	assert.deepEqual(result.first, { agent: "Automation", id: "retained", exact: true, note: "My notes", old: false,
+	assert.deepEqual(result.first, { agent: "Automation", id: "retained", extra: "Preserved", note: "My notes", old: false,
 		active: "/Agents/Automation/agent.json", tab: "/Agents/Automation/agent.json" });
 	assert.deepEqual(result.restored, result.first);
 });

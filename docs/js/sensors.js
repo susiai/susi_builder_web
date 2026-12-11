@@ -49,7 +49,7 @@ function sensorPrompt(source, overrides) {
 
 // Chat and Automation use the same event format, including older single-frame captures.
 async function sensorInputEntry(reading, prompt, signal) {
-	const { sensor, imagePath, beforeImagePath, expiresAt, retentionSeconds, agentReceipts, skippedChats, automationPrompt, deliveredTo, dismissedAt, ...details } = reading;
+	const { sensor, imagePath, beforeImagePath, expiresAt, graceUntil, retentionSeconds, agentReceipts, skippedChats, automationPrompt, deliveredTo, dismissedAt, ...details } = reading;
 	if (["camera", "screen", "window"].includes(sensor)) {
 		return { prompt, sensorReading: { sensor, ...details }, messages: [] };
 	}
@@ -73,19 +73,20 @@ function sensorRetention(value, sensor) {
 }
 
 // Legacy rows used ISO capture timestamps and did not store an explicit deadline.
+function sensorGraceEnd(row) {
+	return row.graceUntil ?? (Date.parse(row.capturedAt) || 0) + 60000;
+}
+
 function sensorExpiry(reading) {
-	return Number.isFinite(reading.expiresAt) ? reading.expiresAt : (Date.parse(reading.capturedAt) || 0) + defaultSensorRetention * 1000;
+	return Math.max(sensorGraceEnd(reading), Number.isFinite(reading.expiresAt) ? reading.expiresAt : (Date.parse(reading.capturedAt) || 0) + defaultSensorRetention * 1000);
 }
 
 function chatReadingAvailable(reading, now = Date.now()) {
-	return !reading.reviewUntil && !reading.deliveredTo && !reading.dismissedAt && sensorExpiry(reading) > now;
+	return sensorGraceEnd(reading) > now && !reading.reviewUntil && !reading.deliveredTo && !reading.dismissedAt && sensorExpiry(reading) > now;
 }
 
 function readyForSensorCleanup(row) {
-	if (row.sensor === "microphone") {
-		return !row.reviewUntil && (row.deliveredTo || row.dismissedAt || row.agentReceipts?.length || row.skippedChats?.length);
-	}
-	return row.imagePath && !row.reviewUntil && (row.deliveredTo || row.agentReceipts?.some(receipt => !receipt.skipped));
+	return !row.reviewUntil && sensorGraceEnd(row) <= Date.now();
 }
 
 function sensorLogUnfinished(messages) {
@@ -176,11 +177,9 @@ class SensorDeliveryQueue extends EventTarget {
 	// Shared reservations let several Chat tabs listen while retaining a single Chat cursor.
 	reserveForChat(signal, chatKey) {
 		if (signal.aborted) return;
-		const reserveCopy = ["microphone", "camera", "screen", "window"].includes(this.sensor);
 		const released = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
-		const reserve = () => reserveCopy ? sensorProcessing.hold(this.chatLock, () => released) : released;
+		const reserve = () => sensorProcessing.hold(this.chatLock, () => released);
 		sensorProcessing.run(this.vfs, "receiver/" + this.sensor + "/" + (chatKey ?? "*"), reserve).then(async () => {
-			if (!reserveCopy) return;
 			// The receiving tab's original queue channel closes when its signal aborts.
 			const queue = new SensorDeliveryQueue(this.vfs, this.sensor);
 			try { await queue.retained(); } finally { queue.channel?.close(); }
@@ -239,34 +238,13 @@ class SensorDeliveryQueue extends EventTarget {
 		return [...active].filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length));
 	}
 
-	async busyRecipients() {
-		const active = await sensorProcessing.active(this.vfs);
-		const agents = (await AutomationStorage.instances(this.vfs)).filter(({ data }) =>
-			AutomationStorage.awake(data) && AutomationStorage.acceptsInput(data, this.sensor));
-		const busy = await Promise.all(agents.map(async agent =>
-			active.has("agent/" + agent.data.instanceId) || await AutomationStorage.hasPending(this.vfs, agent)));
-		return { chats: this.connectedChats(active).filter(key => active.has("chat/" + key)),
-			agents: agents.filter((agent, index) => busy[index]) };
-	}
-
-	markBusy(row, busy) {
-		if (busy.chats.length) row.skippedChats = [...new Set([...(row.skippedChats ?? []), ...busy.chats])];
-		for (const { name, data } of busy.agents) {
-			if (!AutomationStorage.acceptsInput(data, this.sensor, row)) continue;
-			const receipts = row.agentReceipts ??= [];
-			if (!receipts.some(r => r.instanceId === data.instanceId)) receipts.push({ name, instanceId: data.instanceId, skipped: "busy" });
-		}
-	}
-
 	async releaseReviewed() {
 		const released = [];
-		const busy = await this.busyRecipients();
 		await this.vfs.update(this.path, source => {
 			const rows = JSON.parse(source ?? "[]"), now = Date.now();
 			for (const row of rows) {
 				if (row.reviewUntil && row.reviewUntil <= now && sensorExpiry(row) > now) {
 					delete row.reviewUntil;
-					this.markBusy(row, busy);
 					released.push(row);
 				}
 			}
@@ -289,7 +267,7 @@ class SensorDeliveryQueue extends EventTarget {
 					await this.releaseReviewed();
 					return schedule();
 				}
-				const next = rows.reduce((time, row) => Math.min(time, row.reviewUntil || Infinity, sensorExpiry(row)), Infinity);
+				const next = rows.reduce((time, row) => Math.min(time, row.reviewUntil || Infinity, sensorGraceEnd(row) > Date.now() ? sensorGraceEnd(row) : Infinity, sensorExpiry(row)), Infinity);
 				if (Number.isFinite(next) || !this.channel) {
 					// Recheck reservations if a receiver tab crashed or an instance was removed.
 					const delay = Math.min(next - Date.now(), this.channel && !rows.some(readyForSensorCleanup) ? 2147483647 : 30000);
@@ -351,16 +329,16 @@ class SensorDeliveryQueue extends EventTarget {
 		const data = typeof payload === "string" ? { text: payload } : payload;
 		const text = data.text.trim();
 		if (!text) return;
-		const [config, busy] = await Promise.all([new WorkspaceConfigStore(this.vfs).read(), this.busyRecipients()]);
+		const config = await new WorkspaceConfigStore(this.vfs).read();
 		const retentionSeconds = sensorRetention(config.pages?.sensorRetention?.[this.sensor], this.sensor);
 		const reading = { ...data, id: crypto.randomUUID(), sensor: this.sensor, capturedAt, text,
 			automationPrompt: sensorPrompt(this.sensor, config.pages?.sensorPrompts), agentReceipts: [] };
 		if (this.sensor === "microphone") reading.retentionSeconds = retentionSeconds;
-		this.markBusy(reading, busy);
 		const enqueue = source => {
 			signal?.throwIfAborted();
 			const readings = JSON.parse(source ?? "[]");
 			const now = Date.now();
+			reading.graceUntil = now + 60000;
 			reading.reviewUntil = now + 10000;
 			reading.expiresAt = reading.reviewUntil + retentionSeconds * 1000;
 			readings.push(reading);

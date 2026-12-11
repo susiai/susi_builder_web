@@ -7,6 +7,7 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 	const prompt = byId("latest-prompt"), reply = byId("latest-reply"), error = byId("agent-error");
 	const learningStatus = byId("learning-status"), retryLearning = byId("retry-learning");
 	const form = byId("message"), input = byId("message-input"), send = byId("message-send");
+	const activationHelp = byId("activation-help"), activationDialog = byId("activation-dialog");
 	const id = item.data.instanceId;
 	const content = message => Array.isArray(message?.content)
 		? message.content.filter(part => part.type === "text").map(part => part.text).join("\n") : message?.content ?? "";
@@ -35,7 +36,10 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 		retryLearning.hidden = !awake || !execution.learning.has(id) || Boolean(running) || externalBusy;
 		byId("new-conversation").disabled = switching || submitting || !!running || externalBusy;
 		byId("continue").hidden = !awake || !resumeLog || switching || submitting || !!running || externalBusy;
-		input.disabled = send.disabled = !view || !awake || switching || Boolean(running) || externalBusy || submitting;
+		activationHelp.hidden = awake || switching;
+		input.placeholder = awake ? "" : "Activate Robot to send a message";
+		if (activationHelp.hidden && activationDialog.open) activationDialog.close();
+		input.disabled = send.disabled = !view || !awake || switching;
 		if (running?.learning) showState("learning", "Learning from sensor history…");
 		else if (!running) {
 			if (externalBusy) showState("shared", view.active.host + " · " + view.active.kind + " in another tab");
@@ -180,6 +184,14 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 		finally { switching = activating = false; controls(); }
 	};
 
+	activationHelp.onclick = () => {
+		if (!activationHelp.hidden && !activationDialog.open) activationDialog.showModal();
+	};
+	byId("activate-for-message").onclick = () => {
+		activationDialog.close();
+		if (!AutomationStorage.awake(current.data) && !switching) power.click();
+	};
+
 	async function conversationAction(action) {
 		if (switching || execution.runs.has(id) || view?.active || submitting) return;
 		submitting = true;
@@ -199,8 +211,13 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 		const text = input.value.trim();
 		if (!text || !AutomationStorage.awake(current.data)) return;
 		const log = view?.manualLog;
-		void conversationAction(() => execution.manual(current, log, { prompt: text,
-			expected: log && log === stamp ? loaded : undefined, onPromptSaved() { input.value = ""; } }, { requireAwake: true }));
+		input.value = "";
+		let saved = false;
+		void execution.manual(current, log, { prompt: text, onPromptSaved() { saved = true; } }, { requireAwake: true })
+			.catch(failure => { if (!signal.aborted) error.textContent = failure.message || String(failure); })
+			.finally(() => {
+				if (!saved && !signal.aborted) input.value = [text, input.value].filter(Boolean).join("\n");
+			});
 	};
 	byId("new-conversation").onclick = () => conversationAction(() => store.newLog(current));
 	byId("continue").onclick = () => {

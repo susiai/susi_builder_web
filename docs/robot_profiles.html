@@ -72,6 +72,7 @@
 			#tool-table :is(th, td):last-child { text-align: center; }
 			#tool-table label { margin: 0; cursor: pointer; }
 			#tool-table code { color: var(--color-primary); overflow-wrap: anywhere; }
+			#tool-table td small { display: block; }
 			#tool-table input { width: 1.15rem; height: 1.15rem; vertical-align: middle; }
 			.tool-description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .82rem; color: var(--color-muted); }
 			.tool-description:focus { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -106,6 +107,7 @@
 		<script defer src="js/llm-local.js"></script>
 		<script defer src="js/stt.js"></script>
 		<script defer src="js/tts.js"></script>
+		<script defer src="js/vfs-projects.js"></script>
 		<script defer src="js/automation-runtime.js"></script>
 		<script defer src="js/robot-capabilities.js"></script>
 		<script defer src="js/agent-profiles.js"></script>
@@ -168,7 +170,7 @@
 								<div class="field">
 									<label for="profile-mission">Mission</label>
 									<textarea id="profile-mission" rows="3" aria-describedby="mission-help"></textarea>
-									<small id="mission-help">The initial target. Each agent can revise its own mission.</small>
+									<small id="mission-help">The long-term objective. Each robot tracks its next steps in Mind/plan.md.</small>
 								</div>
 								<div class="field">
 									<label for="profile-knowledge">Knowledge</label>
@@ -198,6 +200,7 @@
 							<div class="field"><label for="profile-selection">Selected text instructions</label><textarea id="profile-selection" rows="4"></textarea></div>
 							<details id="profile-tools" open>
 								<summary>Tools <span id="tool-count"></span></summary>
+								<p id="mind-tool-help" hidden>The table shows the full tool catalog. Every robot has Builder’s file tools and script runners. Their paths start in the robot’s Mind folder. These tools are always enabled for tool-capable models.</p>
 								<p id="prompt-tool-help" hidden>This built-in task has a fixed tool set.</p>
 								<label for="tool-search">Find a tool</label><input id="tool-search" type="search" />
 								<table id="tool-table" aria-label="Tool selection for the selected profile">

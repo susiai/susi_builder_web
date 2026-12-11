@@ -14,8 +14,10 @@ test("speech tests submit the displayed model and credentials without changing s
 	const page = await browser.newPage();
 	const calls = [];
 	const endpoint = "https://brain.example/v1";
+	await page.route("https://brain.example/api/v1/compute/*/models", route => route.fulfill({ status: 404 }));
 	await page.route(endpoint + "/**", async route => {
 		const request = route.request();
+		if (request.url().endsWith("/models")) return route.fulfill({ json: { data: [{ id: "small" }, { id: "smart" }] } });
 		calls.push({ url: request.url(), auth: await request.headerValue("authorization"), body: request.postDataBuffer() });
 		const json = request.url().endsWith("/client_secrets") ? { value: "temporary-token" } : { text: "My fellow Americans." };
 		await route.fulfill({ json, headers: { "Access-Control-Allow-Origin": "*" } });
@@ -36,13 +38,18 @@ test("speech tests submit the displayed model and credentials without changing s
 		const field = name => page.locator("#" + prefix + "-" + name);
 		await field("form").getByLabel("Via API").check();
 		await field("api-endpoint").fill(endpoint + apiPath);
-		await field("api-model").fill("small");
+		assert.ok(await field("api-model").isDisabled());
 		await field("api-key").fill("saved-key");
+		await field("api-load").click();
+		await field("api-model").selectOption("small");
 		await field("form").getByRole("button", { name: "Save API settings" }).click();
 		await field("status").filter({ hasText: "settings saved" }).waitFor();
 
-		await field("api-model").fill("smart");
+
 		await field("api-key").fill(prefix === "speech" ? "" : "trial-key");
+		assert.ok(await field("test-run").isDisabled());
+		await field("api-load").click();
+		await field("api-model").selectOption("smart");
 		if (prefix === "speech-output") await field("test-input").fill("Read this sentence.");
 		await field("test-run").click();
 		await field("test-status").filter({ hasText: prefix === "speech" ? "My fellow Americans." : "test finished" }).waitFor();
@@ -59,18 +66,22 @@ test("speech tests submit the displayed model and credentials without changing s
 	for (const prefix of ["speech", "speech-output"]) {
 		await page.locator("#" + prefix + "-provider-options:enabled").waitFor();
 		assert.equal(await page.locator("#" + prefix + "-api-key").inputValue(), "saved-key");
+		await page.locator("#" + prefix + "-api-load").click();
+		await page.locator("#" + prefix + "-api-model:enabled").waitFor();
 		assert.equal(await page.locator("#" + prefix + "-api-model").inputValue(), "small");
 	}
 
 	const form = page.locator("#speech-form");
+	await page.route("http://127.0.0.1:8042/api/v1/compute/*/models", route => route.fulfill({ json: { data: [{ id: "small", voices: { "0": "First speaker", "1": "Second speaker" }, default_voice: "1" }, { id: "pocket", voices: { alba: "Alba" } }] } }));
 	const brainUrl = "http://127.0.0.1:8042/v1/audio/transcriptions";
 	await form.getByRole("button", { name: "Use OpenAI" }).click();
 	assert.equal(await form.getByLabel("Endpoint URL").inputValue(), "https://api.openai.com/v1/audio/transcriptions");
-	assert.equal(await form.getByLabel("Model ID").inputValue(), "gpt-transcribe");
+	assert.ok(await form.getByLabel("Model ID").isDisabled());
 	await form.getByLabel("API key", { exact: true }).fill("openai-trial-key");
 	await form.getByRole("button", { name: "Use SUSI Brain" }).click();
 	assert.equal(await form.getByLabel("Endpoint URL").inputValue(), brainUrl);
-	assert.equal(await form.getByLabel("Model ID").inputValue(), "small");
+	await form.getByRole("button", { name: "Load models" }).click();
+	await form.getByLabel("Model ID").selectOption("small");
 	assert.equal(await form.getByLabel("API key", { exact: true }).inputValue(), "");
 	await page.route(brainUrl, route => route.fulfill({ json: { text: "Local transcript." }, headers: { "Access-Control-Allow-Origin": "*" } }));
 	const request = page.waitForRequest(brainUrl);
@@ -87,10 +98,13 @@ test("speech tests submit the displayed model and credentials without changing s
 	await output.getByRole("button", { name: "Use OpenAI" }).click();
 	assert.equal(await output.getByLabel("Realtime endpoint URL").inputValue(), "https://api.openai.com/v1/realtime");
 	await output.getByLabel("API key", { exact: true }).fill("openai-trial-key");
-	await output.getByRole("combobox", { name: "Voice", exact: true }).selectOption("echo");
+	assert.ok(await output.getByLabel("Voice", { exact: true }).isDisabled());
 	await output.getByRole("button", { name: "Use SUSI Brain" }).click();
 	assert.equal(await output.getByLabel("Realtime endpoint URL").inputValue(), realtimeUrl);
-	assert.equal(await output.getByLabel("Model ID").inputValue(), "small");
+	await output.getByRole("button", { name: "Load models" }).click();
+	await output.getByLabel("Model ID").selectOption("pocket");
+	assert.equal(await output.getByLabel("Voice", { exact: true }).inputValue(), "alba");
+	await output.getByLabel("Model ID").selectOption("small");
 	assert.equal(await output.getByLabel("API key", { exact: true }).inputValue(), "");
 	const secretUrl = realtimeUrl + "/client_secrets";
 	await page.route(secretUrl, route => route.fulfill({ json: { value: "temporary-token" }, headers: { "Access-Control-Allow-Origin": "*" } }));
@@ -99,16 +113,20 @@ test("speech tests submit the displayed model and credentials without changing s
 	const secret = await sessionRequest;
 	assert.equal(await secret.headerValue("authorization"), null);
 	assert.equal(secret.postDataJSON().session.model, "small");
-	assert.equal(secret.postDataJSON().session.audio.output.voice, "echo");
+	assert.equal(secret.postDataJSON().session.audio.output.voice, "1");
 	await page.locator("#speech-output-test-status").filter({ hasText: "test finished" }).waitFor();
 	await output.getByRole("button", { name: "Save API settings" }).click();
 	await page.locator("#speech-output-status").filter({ hasText: "settings saved" }).waitFor();
 	await page.reload();
 	await page.locator("#speech-provider-options:enabled").waitFor();
 	assert.equal(await form.getByLabel("Endpoint URL").inputValue(), brainUrl);
+	await form.getByRole("button", { name: "Load models" }).click();
+	await form.locator("select[id$='-api-model']:enabled").waitFor();
 	assert.equal(await form.getByLabel("Model ID").inputValue(), "small");
 	await page.locator("#speech-output-provider-options:enabled").waitFor();
 	assert.equal(await output.getByLabel("Realtime endpoint URL").inputValue(), realtimeUrl);
+	await output.getByRole("button", { name: "Load models" }).click();
+	await output.locator("select[id$='-api-model']:enabled").waitFor();
 	assert.equal(await output.getByLabel("Model ID").inputValue(), "small");
 });
 
@@ -182,4 +200,32 @@ test("Voice Models and robot speech share the selected German system voice and r
 	await emitter.getByRole("button", { name: "Play", exact: true }).click();
 	await emitter.locator("[data-emitter-status]").getByText(/Voice Models/).waitFor();
 	assert.equal(await emitter.evaluate(() => spoken.length), 1);
+});
+
+test("voice model discovery uses the service catalog and only returns advertised IDs", async () => {
+	const vm = require("node:vm");
+	const requests = [];
+	let response = { data: [{ id: "piper/de", voices: { "0": "Speaker A" }, default_voice: "0" },
+		{ id: "pocket", voices: { alba: "Alba" }, default_voice: "alba" }, {}, { id: "" }] };
+	const context = vm.createContext({ URL, navigator: { gpu: { requestAdapter: () => new Promise(() => {}) } },
+		fetch: async (url, options) => {
+			requests.push([url.href, options.headers.Authorization]);
+			if (url.hostname === "proxy.example" && url.pathname.includes("/compute/")) return new Response(null, { status: 404 });
+			return Response.json(response);
+		} });
+	vm.runInContext(require("node:fs").readFileSync(path.resolve(__dirname, "../docs/js/voice-model-settings.js"), "utf8"), context);
+	const list = context.fetchVoiceModelCatalog;
+	for (const [service, expected] of [["realtime", "tts"], ["audio/transcriptions", "stt"]]) {
+		const ids = await list("http://127.0.0.1:8042/v1/" + service, "", service);
+		assert.deepEqual([...ids.keys()], ["piper/de", "pocket"]);
+		assert.equal(ids.get("piper/de").voices["0"], "Speaker A");
+		assert.equal(ids.get("pocket").defaultVoice, "alba");
+		assert.deepEqual(requests.at(-1), ["http://127.0.0.1:8042/api/v1/compute/" + expected + "/models", undefined]);
+	}
+	await list("https://proxy.example/stack/v1/realtime", "token", "realtime");
+	assert.deepEqual(requests.at(-1), ["https://proxy.example/stack/v1/models", "Bearer token"]);
+	response = { data: [] };
+	await assert.rejects(list("https://api.openai.com/v1/realtime", "key", "realtime"), /no models/);
+	response = {};
+	await assert.rejects(list("https://api.openai.com/v1/realtime", "key", "realtime"), /invalid model list/);
 });

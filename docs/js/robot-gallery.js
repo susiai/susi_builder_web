@@ -86,8 +86,8 @@ async function mountRobotGallery(store, list, { home, dialog, empty, signal, not
 			automation.href = "robot_build_automation.html?" + new URLSearchParams({ name: agent.name });
 			automation.title = "Open Automation for " + agent.name;
 			const soul = robotElement("a", "Soul");
-			soul.href = "app_build_codestudio.html?" + new URLSearchParams({ file: store.definitionPath(agent.name) });
-			soul.title = "Edit the agent definition in Code Studio";
+			soul.href = "app_build_codestudio.html?" + new URLSearchParams({ file: store.root(agent.name) + "Mind/instructions.md" });
+			soul.title = "Open the robot’s Mind instructions in Code Studio";
 			const run = robotElement("a", "Run");
 			run.href = robotUrl(agent.name);
 			run.title = "Open the dashboard for " + agent.name;

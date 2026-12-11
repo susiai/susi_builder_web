@@ -57,7 +57,7 @@ const tts = (() => {
 		}
 		model = model.trim();
 		if (!model) throw new Error("Enter the Realtime model ID.");
-		if (!apiVoices.includes(voice)) throw new Error("Choose a Realtime voice.");
+		if (typeof voice !== "string" || !voice.trim()) throw new Error("Choose a Realtime voice.");
 		return { provider: "api", endpoint: url.href.replace(/\/+$/, ""), model, voice,
 			keyRequired: url.hostname === "api.openai.com" || requiresKey };
 	}

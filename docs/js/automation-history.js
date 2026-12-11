@@ -91,18 +91,15 @@ class AutomationHistory {
 		active.lastDelivery = now;
 		if (active.count >= policy.maxReadings) active.closed = true;
 		const path = this.store.logPath(this.agent, active.log);
-		if (!create && sensorLogUnfinished(JSON.parse(await this.store.vfs.getasync(path)))) return;
 		const write = create ? { action: "create", path, value: JSON.stringify(messages) } :
 			{ action: "update", path, update: previous => {
 				const history = JSON.parse(previous);
-				if (sensorLogUnfinished(history)) throw Object.assign(new Error("Conversation is busy."), { code: "ESTALE" });
 				return JSON.stringify([...history, ...messages]);
 			} };
 		const ticket = { log: active.log, id: messages[0].sensorReading?.id ?? messages[1].tool_calls[0].id };
 		return { log: active.log, files: [this.edit(state), write, { action: "update", path: this.root + "pending.json",
 			update: previous => {
-				if (JSON.parse(previous ?? "[]").length) throw Object.assign(new Error("Agent already has a pending reply."), { code: "ESTALE" });
-				return JSON.stringify([ticket]);
+				return JSON.stringify([...JSON.parse(previous ?? "[]"), ticket]);
 			} }] };
 	}
 }

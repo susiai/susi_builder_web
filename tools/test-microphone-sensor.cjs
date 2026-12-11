@@ -190,7 +190,7 @@ test("robot microphone stacks expire old speech and drain separately for each su
 		await queue.releaseReviewed();
 		await store.setAwake(first, true);
 		await store.collect(queue, new AbortController().signal);
-		// The first robot now owns a pending turn, so only the second can take the next transcript.
+		// The first robot still has a pending turn when the next transcript arrives.
 		await queue.deliver("Speech while busy", new Date().toISOString());
 		await vfs.update(queue.path, source => {
 			const rows = JSON.parse(source);
@@ -207,7 +207,7 @@ test("robot microphone stacks expire old speech and drain separately for each su
 	});
 	assert.deepEqual(logCopies, ["Recent speech"]);
 	await page.goto(url + "?name=First");
-	await page.getByRole("button", { name: "Microphone data stack, 0 readings" }).waitFor();
+	await page.getByRole("button", { name: "Microphone data stack, 1 reading" }).waitFor();
 	await page.goto(url + "?name=Second");
 	await page.getByRole("button", { name: "Microphone data stack, 2 readings" }).click();
 	await page.getByText("Recent speech", { exact: true }).waitFor();

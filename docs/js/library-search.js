@@ -92,7 +92,7 @@ globalThis.searchLibraryDocuments = (() => {
 		const terms = searchTerms(query);
 		const paths = (await vfs.ls(root)).filter(path => path && !path.endsWith("/")).map(path => root + path);
 		const matches = await passages(vfs, root, paths, terms, false, signal);
-		for (const match of matches) match.path = "Knowledge/" + match.path.slice(root.length);
+		for (const match of matches) match.path = "knowledge/" + match.path.slice(root.length);
 		return ranked(query, matches);
 	};
 	return searchLibraryDocuments;

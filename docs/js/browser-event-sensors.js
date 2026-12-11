@@ -61,13 +61,16 @@ function listenToTerminal({ form, input, send }, { signal, deliver, status }) {
 	form.addEventListener("submit", async event => {
 		event.preventDefault();
 		const text = input.value.trim();
-		if (!text || input.readOnly) return;
-		input.focus();
-		input.readOnly = send.disabled = true;
-		await deliver(text);
-		if (signal.aborted) return;
+		if (!text) return;
 		input.value = "";
-		input.readOnly = send.disabled = false;
+		input.focus();
+		try { await deliver(text); }
+		catch (error) {
+			if (!signal.aborted) {
+				input.value = [text, input.value].filter(Boolean).join(" ");
+				status(error.message || String(error));
+			}
+		}
 	}, { signal });
 	status("Listening");
 	input.focus();

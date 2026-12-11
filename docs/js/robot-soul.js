@@ -4,6 +4,7 @@ async function extractRobotSoul(store, agent) {
 	if ((await RobotEmitterStore.rows(store.vfs, emitterActivityPath)).some(row => row.instanceId === agent.data.instanceId)) {
 		await RobotEmitterStore.migrate(store.vfs, agent);
 	}
+	await store.definition(agent);
 	const entries = await store.vfs.readFolderTree(store.root(agent.name));
 	const definition = entries.find(entry => entry.path === AutomationStorage.definitionFile);
 	if (!definition) throw new Error("This robot is no longer available.");
@@ -84,7 +85,9 @@ function soulImportNotes(data, events, config) {
 
 async function importRobotSoul(store, file, notes = []) {
 	const filename = AutomationStorage.definitionFile;
-	const { name, entries } = await store.vfs.archive.readFolder(file, filename, "definition.json");
+	const archive = await store.vfs.archive.readFolder(file, filename, "definition.json");
+	const { name } = archive;
+	let { entries } = archive;
 	const definition = entries.find(entry => entry.path === filename) ?? entries.find(entry => entry.path === "definition.json");
 	if (!definition) throw new Error("This ZIP needs an agent.json from Soul extraction.");
 	if (entries.some(entry => entry.path === "definition.json" && entry !== definition)) throw new Error("The ZIP contains two robot definitions.");
@@ -108,8 +111,41 @@ async function importRobotSoul(store, file, notes = []) {
 	if (journal) journal.value = JSON.stringify(events.map(entry => ({ ...entry, instanceId: data.instanceId, imported: true })));
 	data.awake = false;
 	data.stopVersion = 0;
-	definition.value = JSON.stringify(data, null, 2);
-	for (const path of ["Log/", "History/", "Knowledge/"]) {
+	if (!data.mindVersion) {
+		data.systemPrompt = AutomationStorage.initialInstructions(data.systemPrompt);
+		function preserve(path, numberedName) {
+			const matches = name => entries.filter(entry => entry.path === name || entry.path.startsWith(name + "/"));
+			const original = matches(path);
+			if (!original.length) return;
+			let suffix = 1, destination;
+			do { destination = numberedName(suffix++); } while (matches(destination).length);
+			for (const entry of original) entry.path = destination + entry.path.slice(path.length);
+		}
+		preserve("Mind", n => "Mind (" + n + ")");
+		preserve("Knowledge/knowledge.md", n => "Knowledge/knowledge (" + n + ").md");
+		for (const entry of entries) if (entry.path.startsWith("Knowledge/")) entry.path = "Mind/knowledge/" + entry.path.slice("Knowledge/".length);
+		for (const entry of AutomationStorage.mindEntries(data)) {
+			if (!entries.some(other => other.path === entry.path)) entries.push(entry);
+		}
+	} else if (data.mindVersion === 1) {
+		const changes = AutomationStorage.mindPathChanges(entries.map(entry => entry.path));
+		entries = entries.filter(entry => changes.get(entry.path) !== null);
+		for (const entry of entries) {
+			entry.path = changes.get(entry.path) ?? entry.path;
+			if (entry.path === "Mind/instructions.md" && typeof entry.value === "string") {
+				entry.value = AutomationStorage.updateMindInstructions(entry.value);
+			}
+		}
+	}
+	for (const [field, file] of Object.entries(AutomationStorage.mindFiles)) {
+		const path = "Mind/" + file;
+		const entry = entries.find(item => item.path === path || item.path === path + "/");
+		if ((!entry && field === "systemPrompt") || (entry && (entry.path !== path || typeof entry.value !== "string"))) {
+			throw new Error("The soul needs a readable " + path + ".");
+		}
+	}
+	definition.value = AutomationStorage.manifest(data);
+	for (const path of ["Log/", "History/", "Mind/workspace/", "Mind/knowledge/"]) {
 		if (!entries.some(entry => entry.path === path)) entries.push({ path, value: "" });
 	}
 	const folder = await store.vfs.addFolderTree(name, entries, { parent: "/Agents/" });

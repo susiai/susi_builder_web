@@ -113,6 +113,11 @@
 	align-items: stretch;
 }
 .robot-action-row :is(input, select) { min-width: 0; margin: 0; }
+.robot-message-row { position: relative; }
+#robot-activation-help { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; border: 0; box-shadow: none; cursor: help; }
+#robot-activation-dialog { max-width: min(26rem, 85vw); }
+#robot-activation-dialog::backdrop { background: #040a12c9; }
+#robot-activation-dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .robot-workspace {
 	background:
 		radial-gradient(ellipse at 2% 5%, #18484f36, transparent 40rem),

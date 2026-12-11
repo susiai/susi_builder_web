@@ -29,18 +29,18 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 		const body = route.request().postDataJSON();
 		if (!body?.messages) return route.fulfill({ json: { data: [{ id: "example" }] } });
 		const last = body.messages.at(-1), names = body.tools.map(t => t.function.name);
-		assert.ok(names.includes("write_agent_file") && !names.includes("sensor_terminal"));
+		assert.ok(names.includes("write_file") && !names.includes("sensor_terminal"));
 		if (last.content === "Wait for stop.") {
 			requested.resolve();
 			await delayed.promise;
 		}
 		const calls = last.content === "Remember green." ? [
-			["write_agent_file", { path: "Knowledge/colors/leaf.txt", content: "green" }],
-			["write_agent_file", { path: "History/day.txt", content: "first" }],
-			["read_agent_file", { path: "Knowledge/colors/leaf.txt" }],
-			["list_agent_files", { path: "History" }],
-			["write_agent_file", { path: "History/../agent.json", content: "bad" }],
-			["update_agent_definition", { field: "mission", value: "Evolved mission" }]
+			["write_file", { path: "knowledge/colors/leaf.txt", content: "green" }],
+			["write_file", { path: "workspace/day.txt", content: "first" }],
+			["read_file", { path: "knowledge/colors/leaf.txt" }],
+			["list_files", { path: "workspace" }],
+			["write_file", { path: "../agent.json", content: "bad" }],
+			["write_file", { path: "mission.md", content: "Evolved mission" }]
 		].map(([name, args], index) => ({ id: "call_" + index, type: "function", function: { name, arguments: JSON.stringify(args) } })) : undefined;
 		if ((last.role === "tool" && body.messages.at(-2)?.tool_calls?.[0]?.function.name === "sensor_terminal") ||
 			(last.role === "user" && Array.isArray(last.content))) {
@@ -94,14 +94,15 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	const state = await page.evaluate(async key => {
 		const vfs = await vfsReady;
 		const read = name => vfs.getasync("/Agents/Garden/" + name);
-		return { log: JSON.parse(await read("Log/" + key + ".json")), memory: await read("Knowledge/colors/leaf.txt"),
-			definition: JSON.parse(await read("agent.json")), original: (await new WorkspaceConfigStore(vfs).read()).agentDefinitions["Automation/Watch"] };
+		return { log: JSON.parse(await read("Log/" + key + ".json")), memory: await read("Mind/knowledge/colors/leaf.txt"),
+			mission: await read("Mind/mission.md"), definition: JSON.parse(await read("agent.json")), original: (await new WorkspaceConfigStore(vfs).read()).agentDefinitions["Automation/Watch"] };
 	}, firstLog);
 	assert.equal(state.memory, "green");
 	assert.equal(state.definition.kind, "automation");
-	assert.equal(state.definition.mission, "Evolved mission");
+	assert.equal(state.definition.mission, undefined);
+	assert.equal(state.mission, "Evolved mission");
 	assert.equal(state.original.mission, "Original mission");
-	assert.ok(state.log.some(m => m.role === "tool" && m.content.includes("relative path")));
+	assert.ok(state.log.some(m => m.role === "tool" && m.content.includes("Unable to write file")));
 	assert.equal(state.log.filter(m => m.role === "user").length, 2);
 	await page.click("#new-log");
 	await page.waitForFunction(key => document.getElementById("logs").value !== key, firstLog);
@@ -296,7 +297,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	await page.fill("#chat-input", "Wait for stop.");
 	await page.click("#chat-send");
 	await requested.promise;
-	const busyReading = "Delivered only to the idle instance";
+	const busyReading = "Delivered to both instances";
 	await sensors.evaluate(async text => {
 		const vfs = await vfsReady, queue = new SensorDeliveryQueue(vfs, "terminal");
 		try {
@@ -313,7 +314,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 		.find(row => row.text === text).agentReceipts, busyReading);
 	await waitFor(async () => (await busyDecisions()).length === 2);
 	const decisions = await busyDecisions();
-	assert.equal(decisions.find(r => r.name === "Garden").skipped, "busy");
+	assert.ok(decisions.find(r => r.name === "Garden").log);
 	assert.ok(decisions.find(r => r.name === otherName).log);
 	await power(second, "Garden", false);
 	await page.waitForFunction(() => document.getElementById("chat-stop").hidden && document.getElementById("agent-power").textContent === "Start robot");
@@ -450,7 +451,7 @@ test("delete one Automation log, its pending replies and session record", { skip
 			const agent = await store.create("Automation/Journal"), root = store.root(agent.name);
 			const [first] = await store.logs(agent), second = await store.newLog(agent);
 			await vfs.fileSystem.write(store.logPath(agent, second), JSON.stringify([{ role: "user", content: "Review the camera." }]));
-			await vfs.fileSystem.write(root + "Knowledge/learned.md", "A saved observation.");
+			await vfs.fileSystem.write(root + "Mind/knowledge/learned.md", "A saved observation.");
 			await vfs.fileSystem.write(root + "sensor-history.json", JSON.stringify([{ log: second, closed: true }]));
 			await vfs.fileSystem.write(root + "pending.json", JSON.stringify([{ log: second, id: "waiting" }, first]));
 			try { await store.deleteLog(agent, second, "[]"); throw new Error("Accepted stale content"); }
@@ -487,7 +488,7 @@ test("delete one Automation log, its pending replies and session record", { skip
 	const saved = await page.evaluate(async root => {
 		const vfs = await vfsReady;
 		return { files: await vfs.fileSystem.readdir(root + "Log"), pending: JSON.parse(await vfs.getasync(root + "pending.json")),
-			sessions: JSON.parse(await vfs.getasync(root + "sensor-history.json")), knowledge: await vfs.getasync(root + "Knowledge/learned.md"),
+			sessions: JSON.parse(await vfs.getasync(root + "sensor-history.json")), knowledge: await vfs.getasync(root + "Mind/knowledge/learned.md"),
 			sensors: JSON.parse(await vfs.getasync(root + "agent.json")).sensors };
 	}, root);
 	assert.deepEqual(saved, { files: [first + ".json"], pending: [first], sessions: [], knowledge: "A saved observation.", sensors: ["camera"] });

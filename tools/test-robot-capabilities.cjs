@@ -42,7 +42,7 @@ test("all starters explain their grants and setup; a creator draft survives comp
 		}, { sensors: preset.sensors, emitters });
 		const functions = (await panel.locator("code").textContent()).split(", ");
 		assert.deepEqual(functions.filter(name => name.startsWith("emit_")).sort(), emitters.map(key => "emit_" + key).sort());
-		assert.ok(functions.includes("search_agent_knowledge"));
+		assert.ok(functions.includes("search_files"));
 		if (preset.sensors.includes("web-text")) await panel.getByRole("link", { name: "Add a page address in Sensors." }).waitFor();
 		if (preset.sensors.includes("camera")) await panel.getByText(/Allow camera access in the browser’s site settings/).waitFor();
 		for (const item of await panel.locator("li").all()) assert.ok((await item.locator(":scope > :last-child").textContent()).trim());
@@ -81,7 +81,7 @@ test("all starters explain their grants and setup; a creator draft survives comp
 	const data = await page.evaluate(async () => JSON.parse(await (await vfsReady).getasync("/Agents/Field Scout/agent.json")));
 	assert.deepEqual(data.robot.emitters, ["action_log"]);
 	assert.deepEqual(data.sensors, ["web-text"]);
-	assert.equal(data.mission, "");
+	assert.equal(data.mission, undefined);
 	const checks = await page.evaluate(async () => {
 		const vfs = await vfsReady, context = await readRobotRequirements(vfs);
 		const data = { sensors: [], robot: { emitters: ["speech"] }, tools: ["calculator", "mcp_retired", "read_file"] };
@@ -98,7 +98,18 @@ test("all starters explain their grants and setup; a creator draft survives comp
 	assert.ok(checks.noVoice.functions.includes("emit_speech"));
 	assert.match(checks.noVoice.rows.find(row => row.title === "Speech Emitter").help[0], /Turn on speech output/);
 	assert.match(checks.noVoice.rows.find(row => row.title === "mcp_retired").help[0], /MCP Connections/);
-	assert.ok(!checks.noVoice.functions.includes("read_file"));
+	for (const name of ["read_file", "write_file", "run_bash", "run_python", "run_javascript"]) assert.ok(checks.noVoice.functions.includes(name));
+	await page.goto(url("robot_profiles") + "?archetype=companion");
+	for (const name of ["read_file", "write_file", "list_files", "search_files"]) {
+		const box = page.locator("#profile-tool-" + name);
+		await box.waitFor();
+		assert.ok(await box.isChecked());
+		assert.ok(await box.isDisabled());
+	}
+	const catalog = await page.evaluate(() => WorkstationToolRegistry.configurableTools().map(tool => tool.function.name));
+	for (const name of catalog) assert.ok(await page.locator("#profile-tool-" + name).isVisible(), name);
+	const checked = await page.locator("#tool-choices input:visible:checked").count();
+	assert.equal(await page.locator("#tool-count").textContent(), "(" + checked + " enabled)");
 	await page.goto(url("robot_profiles") + "?archetype=scout");
 	await page.waitForSelector(".capability-body code", { state: "attached" });
 	assert.equal(await page.locator("#profile-scope").inputValue(), "robots");

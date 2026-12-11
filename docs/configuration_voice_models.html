@@ -30,7 +30,7 @@
 			.speech-test .model-actions { margin-block-start: 0.75rem; }
 			.speech-test [role="status"] { white-space: pre-wrap; overflow-wrap: anywhere; }
 			@media (max-width: 40rem) {
-				:is(#speech-api-settings, #speech-output-api-settings) .model-key-entry { grid-template-columns: minmax(0, 1fr); }
+				:is(#speech-api-settings, #speech-output-api-settings) :is(.model-key-entry, .model-actions) { display: grid; grid-template-columns: minmax(0, 1fr); }
 			}
 			:is(#speech-progress, #speech-output-progress) { width: 100%; accent-color: var(--color-primary); }
 		</style>
@@ -108,6 +108,7 @@
 							<div class="model-key-entry">
 								<input id="speech-api-endpoint" type="url" required spellcheck="false" />
 								<div class="model-actions">
+									<button id="speech-api-load" type="button">Load models</button>
 									<button id="speech-api-openai" type="button">Use OpenAI</button>
 									<button id="speech-api-susi-brain" type="button">Use SUSI Brain</button>
 								</div>
@@ -115,7 +116,7 @@
 							<div class="model-fields">
 								<div>
 									<label for="speech-api-model">Model ID</label>
-									<input id="speech-api-model" required autocomplete="off" spellcheck="false" />
+									<select id="speech-api-model" required disabled><option value="">Load models first</option></select>
 								</div>
 								<div>
 									<label for="speech-api-key">API key</label>
@@ -123,10 +124,10 @@
 										aria-describedby="speech-api-help" />
 								</div>
 							</div>
-							<p id="speech-api-help">Audio is sent to this endpoint. <b>Use SUSI Brain</b> selects model <code>small</code>
-								on your local server. Leave the key blank unless your server requires one. OpenAI requires a key.
+							<p id="speech-api-catalog-status" role="status"></p>
+							<p id="speech-api-help">Audio is sent to this endpoint. Choose <b>Load models</b> and select a transcription model listed by the server. Leave the key blank unless your server requires one. OpenAI requires a key.
 								Any key you enter is stored in this tab when you save.</p>
-							<p>OpenAI uses <code>gpt-transcribe</code> for audio attachments and completed microphone recordings.
+							<p>For audio attachments and completed microphone recordings, choose a model that supports transcription.
 								<a href="https://developers.openai.com/api/docs/guides/transcription" target="_blank"
 									rel="noopener noreferrer">OpenAI transcription guide</a></p>
 						</fieldset>
@@ -202,6 +203,7 @@
 							<div class="model-key-entry">
 								<input id="speech-output-api-endpoint" type="url" required spellcheck="false" />
 								<div class="model-actions">
+									<button id="speech-output-api-load" type="button">Load models</button>
 									<button id="speech-output-api-openai" type="button">Use OpenAI</button>
 									<button id="speech-output-api-susi-brain" type="button">Use SUSI Brain</button>
 								</div>
@@ -209,11 +211,11 @@
 							<div class="model-fields">
 								<div>
 									<label for="speech-output-api-model">Model ID</label>
-									<input id="speech-output-api-model" required autocomplete="off" spellcheck="false" />
+									<select id="speech-output-api-model" required disabled><option value="">Load models first</option></select>
 								</div>
 								<div>
 									<label for="speech-output-api-voice">Voice</label>
-									<select id="speech-output-api-voice"></select>
+									<select id="speech-output-api-voice" required disabled><option value="">Choose a model first</option></select>
 								</div>
 								<div>
 									<label for="speech-output-api-key">API key</label>
@@ -221,14 +223,15 @@
 										aria-describedby="speech-output-api-help" />
 								</div>
 							</div>
+							<p id="speech-output-api-catalog-status" role="status"></p>
 							<p id="speech-output-api-help"><b>Use SUSI Brain</b> selects <code>http://127.0.0.1:8042/v1/realtime</code>
-								and model ID <code>small</code>. Leave the key blank unless your server requires one. OpenAI requires a key.</p>
+								as the endpoint. Choose <b>Load models</b> and select a Realtime model. The Voice list shows the voices advertised for that model. Leave the key blank unless your server requires one. OpenAI requires a key.</p>
 							<details>
 								<summary>Why does SUSI Brain say “No synthesis model is enabled”?</summary>
 								<p>Open the local <a href="http://127.0.0.1:8042/tts-configuration.html" target="_blank" rel="noopener noreferrer">Text-to-speech Configuration</a>.
 									Add your synthesis endpoint and switch an installed speech model to <b>On</b>.
 									For local Ollama, the endpoint is <code>http://127.0.0.1:11434/v1</code>.
-									Keep <code>small</code> as the model ID in Builder and choose <b>Test speech output</b> again.</p>
+									Reload the model list in Builder, select the model, and choose <b>Test speech output</b> again.</p>
 							</details>
 							<p>Chat and robot speech send the text to this endpoint. Any key you enter is stored in this tab.</p>
 							<p><a href="https://developers.openai.com/api/docs/guides/voice-agents#build-a-chained-voice-workflow"

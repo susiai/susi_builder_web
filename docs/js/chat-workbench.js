@@ -158,7 +158,13 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			current.pending = true;
 		} catch (error) {
 			if (receiver !== current) return;
-			if (error.code === "ESTALE") current.pending = true;
+			if (error.code === "ESENSORBUSY") {
+				setTimeout(() => {
+					if (receiver !== current) return;
+					current.pending = true;
+					void checkSensor();
+				}, 500);
+			} else if (error.code === "ESTALE") current.pending = true;
 			else {
 				disconnectSensor();
 				setStatus("Sensor delivery stopped. " + (error.message || error), true);

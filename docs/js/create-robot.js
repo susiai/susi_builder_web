@@ -133,7 +133,7 @@
 		setRobotPageSelection({ archetype: next.id });
 		document.getElementById("robot-current-template").textContent = next.name;
 		fields.name.value = draft?.get("name") ?? next.name;
-		for (const key of ["useCase", "systemPrompt", "mission", "knowledge"]) fields[key].value = draft?.get(key) ?? next[key];
+		for (const key of ["useCase", "systemPrompt", "mission", "knowledge"]) fields[key].value = draft?.get(key) ?? (key === "systemPrompt" ? AutomationStorage.initialInstructions(next[key]) : next[key]);
 		for (const key of Object.keys(groups)) {
 			const selected = draft?.getAll(key) ?? next[key] ?? [];
 			for (const control of form.querySelectorAll(`input[name="${key}"]`)) control.checked = selected.includes(control.value);
@@ -170,14 +170,14 @@
 		let instance;
 		try {
 			const name = trimmed("name");
-			const useCase = trimmed("useCase"), systemPrompt = trimmed("systemPrompt");
-			if (!useCase || !systemPrompt) throw new Error("Enter a purpose and instructions for the robot.");
+			const useCase = trimmed("useCase"), systemPrompt = data.get("systemPrompt");
+			if (!useCase || !systemPrompt.trim()) throw new Error("Enter a purpose and instructions for the robot.");
 			const wireframe = data.get("wireframe");
 			await readRobotWireframe(vfs, wireframe);
 			const sensorHistory = sensorHistoryPolicy({ sensorHistory:
 				Object.fromEntries(Object.keys(sensorHistoryDefaults).map(key => [key, Number(data.get(key))])) });
 			instance = await storage.create(template.source, name, {
-				kind: "automation", useCase, systemPrompt, mission: trimmed("mission"), knowledge: trimmed("knowledge"),
+				kind: "automation", useCase, systemPrompt, mission: data.get("mission"), knowledge: data.get("knowledge"),
 				sensors: [...data.getAll("sensors"), ...template.sensors.filter(tag => typeof tag !== "string")], tools: data.getAll("tools"), sensorHistory,
 				robot: { ...template.robot, displayName: template.name, wireframe, emitters: data.getAll("emitters") }
 			});

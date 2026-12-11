@@ -6,10 +6,10 @@ On first use, Builder installs the starter archetypes and their wireframes autom
 
 1. Expand **Choose an archetype** under **Robot identity**. Choose an archetype to load its wireframe, behavior, and function blocks. **Companion** listens for conversation, **Scout** watches for interesting updates, and **Lookout** notices camera changes. Other archetypes help organize knowledge, monitor resources, work on authorized tasks, investigate observations, discover leads, present findings, or reflect on experiences.
 2. Enter a unique **Robot name**. Choose a **Robot icon** from the Library OBJ presets or previously saved copies. The **Companion** profile uses **headroom**, a portrait with sunglasses and a raised eyebrow. After creation, use [Wireframe Designer](05-robot-build-tools/05-robot_build_wireframe.md) to edit the icon for this robot.
-3. Under the name and icon, open **Inside the mind** to shape this robot’s starting behavior. **Instructions** guide how it acts. **Mission** gives it a goal, such as “Tell me when a parcel arrives.” **Knowledge** gives it context, such as “Deliveries usually arrive at the side door.” All three start with the archetype’s text. Close the panel when you finish, or skip it to use the defaults. You can switch archetypes and return to your draft, including a field you deliberately cleared. Reloading or leaving the creator discards these unsaved drafts.
+3. Under the name and icon, open **Inside the mind** to shape this robot’s starting behavior. **Instructions** guide how it acts. **Mission** gives it a goal, such as “Tell me when a parcel arrives.” **Knowledge** gives it context, such as “Deliveries usually arrive at the side door.” The creator adds editable guidance about the Mind files to the archetype’s instructions. Mission supplies the long-term objective and Knowledge supplies the first note. The short-term plan starts empty. Close the panel when you finish, or skip it to use the defaults. You can switch archetypes and return to your draft, including a field you deliberately cleared. Reloading or leaving the creator discards these unsaved drafts.
 4. In **Function blocks**, select a tile to add its sensor or emitter. Select it again to remove it. For example, give **Lookout** a microphone and a **Question Alert** alongside its camera. The checkboxes and counts show your selection. You can leave either group empty.
 5. The **Genesis chamber** previews the selected wireframe, robot name, purpose, and function blocks as you edit. Choose **Pause rotation** to inspect the model. Open **Purpose, tools and log limits** to edit its short description, choose additional tools, or adjust the limits for grouping and learning from sensor logs.
-6. Choose **Create Robot**. Builder saves a stopped Automation instance with its definition at `/Agents/<name>/agent.json` and opens its [Robot page](03-robot.md) with the saved name in the address, for example `robot.html?name=Scout`. Choose **Activate Robot** on the dashboard to start it with its assigned sensors.
+6. Choose **Create Robot**. Builder saves a stopped Automation instance with its Mind files under `/Agents/<name>/Mind/` and settings in the adjacent `agent.json` and opens its [Robot page](03-robot.md) with the saved name in the address, for example `robot.html?name=Scout`. Choose **Activate Robot** on the dashboard to start it with its assigned sensors.
 
 Each tile is a saved [Robot profile](05-robot-build-tools/02-robot_profiles.md) in `agentDefinitions` in the workspace’s `/config.json`. Follow **Robot Profiles** inside the archetype picker to edit the reusable parent. Use the creator fields to personalize one robot. Its `agent.json` stores its source profile key and a copy of the starting settings. Editing or deleting the parent later leaves the robot’s abilities, logs, and learned knowledge intact.
 
@@ -19,7 +19,7 @@ For a **Robot icon**, choose **light cycle** for an enclosed racing bike, **crab
 
 Choose **bird of prey** for a ship with lowered wings and a long neck (`bird_of_prey.obj`). Rotate the model to see the overlapping feather-shaped plates on the wings and the horseshoe collar around the bridge.
 
-The **Scout** profile uses **viper**, a wedge-shaped space fighter. **Explorer** uses **grid**, a corridor lined with geometric towers.
+The **Scout** profile uses **viper**, a wedge-shaped space fighter. **Screen Coach** uses **grid**, a corridor lined with geometric towers.
 
 Choose **recognizer** for the grid patrol vehicle. The front view shows the inward-facing feet. Rotate it slightly to see the gaps between the hovering shoulder blocks and the faceted cockpit.
 
@@ -60,7 +60,7 @@ Open **Capability check** in the Genesis chamber to inspect assignments and foll
 | Caretaker | Send a resource status such as “Coolant is below minimum” in Terminal and ask for a warning. |
 | Operator | Send a task request in Terminal and ask for a choice between two options. Answer the Question Alert and ask Operator to log the decision. For an external application action, discover its tool in MCP Connections and select that specific tool before use. |
 | Scientist | Send two measurements in Terminal and ask for a hypothesis and one follow-up question. |
-| Explorer | Send a lead in Terminal. To follow future changes to a source, add its page URL in Sensors. |
+| Screen Coach | Use a chat model with image input and tool calls. Enable spoken playback in Voice Models, activate the robot, and share a monitor with the Screen sensor. It compares snapshots and speaks a short, actionable hint when one would help. During routine work it stays quiet. |
 | Broadcaster | Send a short bulletin in Terminal and ask for a notification or chime. For a spoken bulletin, configure speech output in Voice Models. |
 | Philosopher | Send an observation in Terminal and ask for an alternative interpretation. Configure microphone transcription if you prefer to speak. |
 

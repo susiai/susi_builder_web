@@ -84,21 +84,18 @@ test("sensor readings enter idle Chat exactly once without exposing sensor tools
 	await source.selectOption("terminal");
 	await page.waitForSelector(".chat-tool");
 	await submit("Arrived during the first reply");
-	await sensors.locator("#terminal-readings li").filter({ hasText: "Arrived during the first reply" }).filter({ hasText: "Skipped by 1 busy receiver" }).waitFor();
+	await sensors.locator("#terminal-readings li").filter({ hasText: "Arrived during the first reply" }).waitFor();
 	await saveTerminalPrompt(instructions[1]);
 	release.resolve();
 	await page.locator(".chat-reply-model").first().waitFor();
-	await submit("Second");
 	await page.locator(".chat-reply-model").nth(1).waitFor();
 	assert.equal(rounds.length, 2);
-	assert.ok(!JSON.stringify(rounds).includes("Arrived during the first reply"));
-	await sensors.locator("#terminal-readings li").filter({ hasText: "Arrived during the first reply" }).getByRole("button").click();
 	for (const [index, round] of rounds.entries()) {
 		assert.deepEqual(round.messages.at(-3), { role: "user", content: instructions[index] });
 		const call = round.messages.at(-2).tool_calls[0], result = round.messages.at(-1);
 		assert.equal(call.function.name, "sensor_terminal");
 		assert.equal(result.tool_call_id, call.id);
-		assert.equal(JSON.parse(result.content).text, ["<b>First</b>", "Second"][index]);
+		assert.equal(JSON.parse(result.content).text, ["<b>First</b>", "Arrived during the first reply"][index]);
 		assert.ok(!round.tools.some(tool => tool.function.name.startsWith("sensor_")));
 	}
 	assert.equal(await page.locator(".chat-tool pre").first().innerText(), "<b>First</b>");
@@ -175,7 +172,6 @@ test("sensor readings enter idle Chat exactly once without exposing sensor tools
 	assert.equal(rounds.at(-1).messages.at(-2).tool_calls[0].function.name, "sensor_microphone");
 	assert.equal(rounds.at(-1).messages.at(-3).content, defaults.microphone);
 	assert.equal(JSON.parse(rounds.at(-1).messages.at(-1).content).text, "First transcript");
-	assert.ok(!JSON.stringify(rounds).includes("Discard this transcript"));
 	// Sensor subscriptions never grant callable tools.
 	const grants = await page.evaluate(() => {
 		const names = [...chatSensorInput.sources.keys()].map(source => "sensor_" + source.replaceAll("-", "_"));

@@ -55,7 +55,7 @@ const susiLinuxClient = (() => {
             active.throwIfAborted();
             const { guard } = data;
             const packet = { ...data, databaseName: vfs.databaseName,
-                guard: guard && { path: guard.path, owner: guard.owner, runId: guard.runId } };
+                guard: guard && { path: guard.path, owner: guard.owner, runId: guard.runId, robotId: guard.robotId, stopVersion: guard.stopVersion } };
             const dispatch = () => new Promise((resolve, reject) => {
                 active.throwIfAborted();
                 const { port1: client, port2: server } = new MessageChannel();

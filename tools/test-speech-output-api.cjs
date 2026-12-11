@@ -31,7 +31,7 @@ function setup(response = () => new Response(null, { status: 503 })) {
 		assert.equal(requests.at(-1).url, brain + "/client_secrets");
 		return requests.at(-1).options.headers;
 	}
-	return { tts, secrets, preferences, requestHeaders, pageSettings: context.pageSettings };
+	return { tts, secrets, preferences, requests, requestHeaders, pageSettings: context.pageSettings };
 }
 
 test("the speech output error includes the Realtime server's reason", async () => {
@@ -42,6 +42,14 @@ test("the speech output error includes the Realtime server's reason", async () =
 	await assert.rejects(tts.play(null, settings, "Hallo", new AbortController().signal), {
 		message: "Speech output API returned HTTP 503. No synthesis model is enabled."
 	});
+});
+
+test("Brain speaker IDs survive saving and reach the Realtime session", async () => {
+	const { tts, requestHeaders, requests } = setup();
+	await tts.saveApiSettings(brain, "piper/de", "0", "");
+	assert.equal((await tts.activeSettings()).voice, "0");
+	await requestHeaders();
+	assert.equal(JSON.parse(requests.at(-1).options.body).session.audio.output.voice, "0");
 });
 
 test("clearing a broker key enables speech output without Authorization, including in another tab", async () => {

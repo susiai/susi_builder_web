@@ -116,7 +116,7 @@ async function changeRobotWireframe(store, agent, path) {
 				{ action: "create", path: savedCopy, value: previous.bytes }, { action: "remove", path: owned });
 		}
 	}
-	const raw = await store.fs.updateWithFiles(store.definitionPath(agent.name), source => {
+	await store.fs.updateWithFiles(store.definitionPath(agent.name), source => {
 		const data = AutomationStorage.readDefinition(source);
 		if (data.instanceId !== agent.data.instanceId || data.robot?.wireframe !== agent.data.robot?.wireframe ||
 			data.robot?.wireframeRevision !== agent.data.robot?.wireframeRevision) {
@@ -128,7 +128,7 @@ async function changeRobotWireframe(store, agent, path) {
 		return JSON.stringify(data, null, 2);
 	}, files);
 	store.changed({ type: "robot-wireframe", id: agent.data.instanceId });
-	return { data: JSON.parse(raw), savedCopy };
+	return { data: await store.definition(agent), savedCopy };
 }
 
 function robotCapabilityNotes(data, selected, config, eventKinds = []) {
@@ -142,7 +142,7 @@ function robotCapabilityNotes(data, selected, config, eventKinds = []) {
 	}
 	const tools = robotToolChoices(config);
 	for (const tool of data.tools ?? []) {
-		if (!tools.has(tool)) notes.push("Check availability of tool " + tool + " in this workspace.");
+		if (!tools.has(tool) && !WorkstationToolRegistry.isProjectTool(tool)) notes.push("Check availability of tool " + tool + " in this workspace.");
 	}
 	return notes;
 }
