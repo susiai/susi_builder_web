@@ -17,23 +17,20 @@ function createSensorCapture(queue) {
 
 function startConfiguredSensor(sensor, settings, elements = {}) {
 	const tag = sensor.queue.sensor;
-	const number = (key, fallback, min, max) => {
-		const value = settings[key];
-		return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
-	};
+
 	switch (tag) {
-		case "microphone": return sensor.start(number("thresholdDb", -36, -60, -6), number("pauseMs", 750, 200, 5000));
+		case "microphone": return sensor.start(settings.thresholdDb, settings.pauseMs);
 		case "camera":
 		case "screen":
-		case "window": return sensor.start(number(tag + "ThresholdPercent", 10, 1, 100), number(tag + "IntervalMs", 250, 125, 86400000));
+		case "window": return sensor.start(settings.thresholdPercent, settings.intervalMs);
 		case "web-source":
 		case "web-text": {
-			const { urls, seconds } = settings[tag] ?? {};
-			if (!Array.isArray(urls) || !urls.length) throw new Error("Add a page address in Sensors before turning this source on.");
-			return sensor.start(webWatchUrls(urls.join("\n")), Number.isInteger(seconds) && seconds >= 5 && seconds <= 86400 ? seconds : 60);
+			const { urls, seconds } = settings;
+			if (!Array.isArray(urls) || !urls.length) throw new Error("Add a page address in the sensor settings before turning this source on.");
+			return sensor.start(webWatchUrls(urls.join("\n")), seconds);
 		}
-		case "dom": return sensor.start({ address: "browser-lab.html", selector: "#lab-status", attribute: "", ...settings.dom, container: elements.container });
-		case "broadcast": return sensor.start({ name: "webstation.runs.v1", type: "changed", ...settings.broadcast, queue: sensor.queue });
+		case "dom": return sensor.start({ ...settings, container: elements.container });
+		case "broadcast": return sensor.start({ ...settings, queue: sensor.queue });
 		case "terminal": return sensor.start(elements);
 	}
 }
@@ -250,8 +247,10 @@ function bindSensorActivation(field, sensor, name, start, signal, enabled = true
 	};
 }
 
-// Both pages render the retained workspace rows, including review and receipt changes.
-function mountSensorStack(field, queue, label, signal, onReadings, robotId, acceptsReading) {
+// Both pages render the retained workspace rows, including delivery receipts.
+function mountSensorStack(field, queue, label, signal, onReadings, robot) {
+	const pendingTranscripts = robot && queue.sensor === "microphone";
+	const terminal = robot && queue.sensor === "terminal";
 	const rowTemplate = document.getElementById("sensor-reading-row");
 	// Read snapshot bytes when their row approaches the viewport.
 	const previewLoaders = new WeakMap();
@@ -263,6 +262,15 @@ function mountSensorStack(field, queue, label, signal, onReadings, robotId, acce
 		}
 	}, { rootMargin: "300px" });
 
+	function readingStatus(row, receipt) {
+		if (pendingTranscripts) return "Waiting for this robot";
+		if (terminal) {
+			if (receipt?.skipped) return "Skipped by this robot";
+			if (receipt) return "Delivered to this robot";
+			return robot.accepts(row) ? "Awaiting this robot" : "Outside this robot’s subscription";
+		}
+		return row.deliveredTo ? "Delivered to Chat" : row.dismissedAt ? "Dismissed from Chat" : "Available to Chat";
+	}
 	function renderReadings(retained) {
 		const list = field("next").querySelector("ul");
 		const existing = new Map(Array.from(list.children, item => [item.dataset.id, item]));
@@ -305,13 +313,20 @@ function mountSensorStack(field, queue, label, signal, onReadings, robotId, acce
 					catch (error) { button.disabled = false; field("error").textContent = error.message || String(error); }
 				};
 			}
-			const status = row.reviewUntil ? "In review until " + new Date(row.reviewUntil).toLocaleTimeString() :
-				robotId ? "Waiting for this robot" : row.deliveredTo ? "Delivered to Chat" : row.dismissedAt ? "Dismissed from Chat" : "Available to Chat";
 			const receipts = row.agentReceipts ?? [];
+			const receipt = terminal && receipts.find(item => item.instanceId === robot.id);
 			const count = receipts.filter(receipt => !receipt.skipped).length;
 			const skipped = receipts.length - count + (row.skippedChats?.length ?? 0);
-			item.querySelector("small").textContent = status + (count ? ` · Received by ${count} automation agent${count === 1 ? "" : "s"}` : "") +
+			const detail = item.querySelector("small");
+			const text = readingStatus(row, receipt) + (count ? ` · Received by ${count} automation agent${count === 1 ? "" : "s"}` : "") +
 				(skipped ? ` · Skipped by ${skipped} busy receiver${skipped === 1 ? "" : "s"}` : "");
+			if (detail.firstChild?.textContent !== text) detail.textContent = text;
+			if (receipt?.log && !detail.querySelector("a")) {
+				const link = document.createElement("a");
+				link.href = robot.logUrl(receipt.log);
+				link.textContent = "Open conversation";
+				detail.append(" · ", link);
+			}
 			if (item !== next) list.insertBefore(item, next);
 			next = item.nextElementSibling;
 			existing.delete(row.id);
@@ -332,20 +347,18 @@ function mountSensorStack(field, queue, label, signal, onReadings, robotId, acce
 		const request = ++refreshId;
 		try {
 			const shared = await queue.retained();
-			const retained = robotId ? shared.filter(row => sensorGraceEnd(row) > Date.now() && (!acceptsReading || acceptsReading(row)) && !row.agentReceipts?.some(receipt => receipt.instanceId === robotId)) : shared;
+			const retained = pendingTranscripts ? shared.filter(row => sensorExpiry(row) > Date.now() && robot.accepts(row) && !row.agentReceipts?.some(receipt => receipt.instanceId === robot.id)) : shared;
 			if (request !== refreshId || signal.aborted) return;
 			onReadings?.(retained, shared);
 			const readings = retained.filter(row => chatReadingAvailable(row));
 			const first = readings[0];
 			firstId = first?.id;
-			const reviewing = retained.filter(row => row.reviewUntil).length;
 			const delivery = field("delivery");
-			if (robotId) {
-				delivery.textContent = retained.length ? reviewing + " in review · " + (retained.length - reviewing) + " waiting for this robot" : "No pending transcripts";
-			} else if (reviewing) {
-				const pending = reviewing + readings.length;
-				delivery.textContent = pending + " " + label + (pending === 1 ? " reading" : " readings") +
-					" · " + reviewing + " in review · " + readings.length + " ready to deliver";
+			if (pendingTranscripts) {
+				delivery.textContent = retained.length ? retained.length + " waiting for this robot" : "No pending transcripts";
+			} else if (terminal) {
+				const waiting = retained.filter(row => robot.accepts(row) && !row.agentReceipts?.some(receipt => receipt.instanceId === robot.id)).length;
+				delivery.textContent = waiting + " awaiting this robot";
 			} else if (first) {
 				delivery.textContent = `Ready to deliver · ${readings.length} ${label} reading${readings.length === 1 ? "" : "s"}`;
 			} else {
@@ -353,7 +366,7 @@ function mountSensorStack(field, queue, label, signal, onReadings, robotId, acce
 			}
 			renderReadings(retained);
 			field("next").hidden = !retained.length;
-			field("dismiss").hidden = !!robotId || !first;
+			field("dismiss").hidden = !!pendingTranscripts || !first;
 		} catch (failure) {
 			if (request !== refreshId || signal.aborted) return;
 			field("next").hidden = true;

@@ -271,7 +271,7 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 		if (Array.isArray(libraries) && libraries.some(id => id === 'chat' || id === 'chat-workbench')) {
 			const config = await new WorkspaceConfigStore(vfs).read();
 			if (config.agents) {
-				await loadBuilderScripts('tool-registry.js', 'workstation-tools.js', 'agent-runtime.js', 'agent-settings.js');
+				await loadBuilderScripts('tool-registry.js', 'sensor-definitions.js', 'workstation-tools.js', 'agent-runtime.js', 'agent-settings.js');
 				const { chat } = agentProfiles(config);
 				options = { ...options, chatProfile: { useCase: chat.description, systemPrompt: chat.instructions,
 					tools: [...agentEnabledTools(chat, libraries.includes("chat-workbench") ? "conversation" : "basic")] } };

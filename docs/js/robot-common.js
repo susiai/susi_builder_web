@@ -1,6 +1,6 @@
 "use strict";
 
-const robotSensors = globalThis.WorkstationToolRegistry?.sensorDescriptors();
+const robotSensors = new Map([...SensorCatalog.definitions].map(([tag, def]) => [tag, [def.title, def.icon, def.help]]));
 const robotDefaultWireframe = "/Library/Wireframe/headroom.obj";
 const robotExtraTools = ["get_datetime", "calculator", "search_skills", "search_manual", "search_notebook", "search_archive", "webfetch"];
 

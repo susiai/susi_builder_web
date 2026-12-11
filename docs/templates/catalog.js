@@ -84,6 +84,7 @@ globalThis.templateCatalog = {
   "chatToolAssets": {
     "files": [
       {"source": "docs/js/tool-registry.js", "path": "js/tool-registry.js", "rawScript": true},
+      {"source": "docs/js/sensor-definitions.js", "path": "js/sensor-definitions.js", "rawScript": true},
       {"source": "docs/js/workstation-tools.js", "path": "js/workstation-tools.js", "rawScript": true},
       {"source": "docs/js/agent-settings.js", "path": "js/agent-settings.js", "rawScript": true},
       {"source": "docs/js/agent-runtime.js", "path": "js/agent-runtime.js", "rawScript": true},
@@ -91,9 +92,9 @@ globalThis.templateCatalog = {
       {"source": "docs/js/tool-settings.js", "path": "js/tool-settings.js", "rawScript": true},
       {"source": "docs/css/tools.css", "path": "css/tools.css"}
     ],
-    "scripts": ["js/tool-registry.js", "js/workstation-tools.js", "js/agent-settings.js", "js/agent-runtime.js",
+    "scripts": ["js/tool-registry.js", "js/sensor-definitions.js", "js/workstation-tools.js", "js/agent-settings.js", "js/agent-runtime.js",
       "js/webfetch.js", "js/chat-tool-defaults.js"],
-    "bytes": 75378
+    "bytes": 101898
   },
   "designs": [
     {

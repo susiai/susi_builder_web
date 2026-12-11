@@ -106,7 +106,6 @@ test("sensor sessions rotate, consolidate safely and recall private knowledge", 
 			const image = sensor === "camera" && await new Promise(resolve => document.createElement("canvas").toBlob(resolve, "image/jpeg"));
 			await queues[sensor].deliver({ text }, new Date(time).toISOString(), undefined, image);
 		}, { text, time, sensor });
-		await page.clock.fastForward(10001);
 		return until(() => page.evaluate(async ({ root, sensor, text }) => {
 			const vfs = await vfsReady;
 			for (const name of await vfs.fileSystem.readdir(root + "Log")) {

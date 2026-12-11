@@ -267,9 +267,9 @@ const { susiMcpClient, susiMcp } = (() => {
 			const listed = new Set(serversIn(config).flatMap(server => server.tools.map(tool => tool.alias)));
 			const added = [...listed].filter(alias => !known.has(alias));
 			for (const profile of Object.values(profiles)) {
-				profile.tools = profile.tools.filter(name => !known.has(name) || listed.has(name)).concat(added);
+				const tools = profile.tools.filter(name => !known.has(name) || listed.has(name)).concat(added);
+				if (added.length || tools.length !== profile.tools.length) savedAgentProfile(config, profile.id).tools = tools;
 			}
-			storeAgentProfiles(config, profiles);
 			return config;
 		});
 		return saved.mcpServers;

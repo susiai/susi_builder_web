@@ -10,7 +10,7 @@ const source = fs.readFileSync(path.join(__dirname, "../docs/js/llm-local.js"), 
 const model = "lfm3-1.7b-webgpu", fallbackModel = "lfm2.5-350m-wasm";
 
 function browser({ webgpu = true, webgl2 = true, failedGeneration = [], isolated = false, rejectThreadPool = false, mobile = false } = {}) {
-	const loaded = [], threads = [], reads = {};
+	const loaded = [], threads = [], reads = {}, requests = [];
 	const file = new Blob(["test weights"]);
 	class ModelWorker {
 		postMessage(payload) {
@@ -18,7 +18,7 @@ function browser({ webgpu = true, webgl2 = true, failedGeneration = [], isolated
 				this.device = payload.setup.device;
 				loaded.push(this.device);
 				threads.push(payload.setup.wasmThreads);
-			}
+			} else requests.push(payload);
 			const error = payload.setup ? rejectThreadPool && payload.setup.wasmThreads > 1 : failedGeneration.includes(this.device);
 			const result = payload.setup || { message: { content: "reply" } };
 			queueMicrotask(() => this.onmessage({ data: error ? { error: "device lost" } : { result } }));
@@ -52,7 +52,7 @@ function browser({ webgpu = true, webgl2 = true, failedGeneration = [], isolated
 	const send = extra => context.llmLocal.generate({
 		model, fallbackModel, messages: [{ role: "user", content: "Hello" }], ...extra
 	});
-	return { context, backend: context.llmLocal, loaded, threads, reads, send, close: context.llmLocal.close };
+	return { context, backend: context.llmLocal, loaded, threads, reads, requests, send, close: context.llmLocal.close };
 }
 
 test("desktop and mobile default to LFM3 on both GPU backends and honor saved selections", () => {
@@ -79,6 +79,46 @@ test("a browser with WebGPU runs only the configured primary", async () => {
 	assert.deepEqual(chat.loaded, ["webgpu"]);
 	assert.deepEqual(chat.threads, [1]);
 	chat.close();
+});
+
+test("local workers receive the form and mask invalid tokens before sampling", async () => {
+	const format = { type: "json_schema", json_schema: { name: "assessment", strict: true, schema: {
+		type: "object", properties: { score: { type: "number", minimum: 0, maximum: 1 } },
+		required: ["score"], additionalProperties: false
+	} } };
+	const pieces = ['{"', 'score":', '0', '1', '.', '25', '0}', '}', '1.01', '2', '1.0}', '}extra', '<eos>'];
+	const tokenizer = { all_special_ids: [12], get_vocab: () => new Map(pieces.map((p, id) => [p, id])),
+		decode: ([id]) => pieces[id] };
+	for (const devices of [{}, { webgpu: false }, { webgpu: false, webgl2: false }]) {
+		const chat = browser(devices);
+		try {
+			await chat.send({ responseFormat: format });
+			const compile = vm.runInContext("compileScoreFormat", chat.context);
+			const start = compile(chat.requests[0].responseFormat, tokenizer);
+			const stride = chat.loaded[0] === "webgl2" ? 4 : 1;
+			for (const value of [["0", ".", "25", "}"], ["1", ".", "0}"], ["0", "}"], ["1.0}"]]) {
+				const cursor = start();
+				for (const piece of ['{"', 'score":', ...value]) {
+					const scores = new Float32Array(pieces.length * stride).fill(1);
+					cursor.mask(scores, stride);
+					for (const invalid of ["1.01", "}extra", "<eos>"]) {
+						assert.equal(scores[pieces.indexOf(invalid) * stride], -Infinity);
+					}
+					const id = pieces.indexOf(piece);
+					assert.equal(scores[id * stride], 1);
+					cursor.advance(id);
+				}
+				assert.equal(cursor.complete, true);
+			}
+			const afterOne = start();
+			for (const piece of ['{"', 'score":', "1", "."]) afterOne.advance(pieces.indexOf(piece));
+			const scores = new Float32Array(pieces.length * stride).fill(1);
+			afterOne.mask(scores, stride);
+			assert.equal(scores[pieces.indexOf("25") * stride], -Infinity);
+			assert.equal(scores[pieces.indexOf("}") * stride], -Infinity);
+			assert.throws(() => compile({ type: "json_object" }, tokenizer), /Unsupported JSON response schema/);
+		} finally { chat.close(); }
+	}
 });
 
 test("overlapping browser entries use separate decoder workers", async () => {

@@ -1,5 +1,84 @@
 "use strict";
 
+// The current local form is a closed object containing one score in [0, 1].
+// Compile the field name from the schema. Reject unsupported constraints explicitly.
+function compileScoreFormat(format, tokenizer) {
+	const schema = format.json_schema?.schema, keys = Object.keys(schema?.properties ?? {});
+	const key = keys[0], field = schema?.properties?.[key];
+	if (format.type !== "json_schema" || schema?.type !== "object" || keys.length !== 1 ||
+		schema.additionalProperties !== false || schema.required?.length !== 1 || schema.required[0] !== key ||
+		Object.keys(schema).some(k => !["type", "properties", "required", "additionalProperties"].includes(k)) ||
+		field?.type !== "number" || field.minimum !== 0 || field.maximum !== 1 ||
+		Object.keys(field).some(k => !["type", "minimum", "maximum"].includes(k))) {
+		throw Object.assign(new Error("Unsupported JSON response schema for the local decoder."), { code: "EFORM" });
+	}
+	// Each state lists the characters that may follow. Tokens can span several states.
+	const start = new Map(), end = new Map();
+	let cursor = start;
+	for (const char of "{" + JSON.stringify(key) + ":") {
+		const next = new Map();
+		cursor.set(char, next);
+		cursor = next;
+	}
+	for (const whole of ["0", "1"]) {
+		const fraction = new Map(), afterDigit = new Map([["}", end]]);
+		cursor.set(whole, new Map([["}", end], [".", fraction]]));
+		for (const digit of whole === "0" ? "0123456789" : "0") {
+			fraction.set(digit, afterDigit);
+			afterDigit.set(digit, afterDigit);
+		}
+	}
+
+	const candidates = new Map(), transitions = new Map();
+	const alphabet = new Set("{" + JSON.stringify(key) + ":0123456789.}");
+	const special = new Set(tokenizer.all_special_ids);
+	for (const [piece, id] of tokenizer.get_vocab()) {
+		if (!piece || special.has(id)) continue;
+		// Byte-fallback tokenizers can spell ASCII as <0xHH>.
+		const text = /^<0x[0-9A-Fa-f]{2}>$/.test(piece) ? String.fromCharCode(parseInt(piece.slice(3, 5), 16)) : piece;
+		if (!alphabet.has(text[0]) || [...text].some(char => !alphabet.has(char))) continue;
+		if (tokenizer.decode([id], { clean_up_tokenization_spaces: false }) !== text) continue;
+		if (!candidates.has(text[0])) candidates.set(text[0], []);
+		candidates.get(text[0]).push([id, text]);
+	}
+	function allowed(state) {
+		if (transitions.has(state)) return transitions.get(state);
+		const ids = new Map();
+		for (const char of state.keys()) {
+			for (const [id, text] of candidates.get(char) ?? []) {
+				let next = state;
+				for (const part of text) {
+					next = next.get(part);
+					if (!next) break;
+				}
+				if (next) ids.set(id, next);
+			}
+		}
+		transitions.set(state, ids);
+		return ids;
+	}
+	return () => {
+		let state = start;
+		return {
+			get complete() { return state === end; },
+			advance(id) {
+				state = allowed(state).get(Number(id));
+				if (!state) throw new Error("The decoder emitted a token outside the requested response format.");
+			},
+			mask(scores, stride = 1) {
+				const saved = [];
+				for (const id of allowed(state).keys()) {
+					const index = id * stride;
+					if (Number.isFinite(scores[index])) saved.push([index, scores[index]]);
+				}
+				if (!saved.length) throw Object.assign(new Error("The model has no available token for this JSON form."), { code: "EFORM" });
+				scores.fill(-Infinity);
+				for (const [index, score] of saved) scores[index] = score;
+			}
+		};
+	};
+}
+
 globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 	const root = "/Models/Chat/";
 	const contextLimit = 8192;
@@ -781,7 +860,8 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 	}
 
 	// Run in a Blob worker so the same bundle also starts from file://.
-	function runWorker(createReply, lfmToolFormat, xmlToolFormat) {
+	function runWorker(createReply, lfmToolFormat, xmlToolFormat, compileScoreFormat) {
+		let cachedFormat, startForm;
 		let tokenizer, model, processor, RawImage, TextStreamer, InterruptableStoppingCriteria, toolFormat;
 		let chunkSize = 256, generateWebGL;
 		let canCacheConversation = false, promptCache, replyCache;
@@ -906,6 +986,16 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 					}
 					self.postMessage({ result: true });
 					return;
+				}
+
+				let form;
+				if (data.responseFormat && data.responseFormat.type !== "text") {
+					const key = JSON.stringify(data.responseFormat);
+					if (key !== cachedFormat) {
+						startForm = compileScoreFormat(data.responseFormat, tokenizer);
+						cachedFormat = key;
+					}
+					form = startForm();
 				}
 
 				// Keep prior tool results readable even when this model cannot start new tool calls.
@@ -1033,6 +1123,10 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 					},
 					token_callback_function(tokens) {
 						completionTokens += tokens.length;
+						if (form) {
+							for (const token of tokens) form.advance(token);
+							if (form.complete) stopping.interrupt();
+						}
 						const now = performance.now();
 						if (now - lastActivity >= 500) {
 							self.postMessage({ active: true });
@@ -1041,11 +1135,12 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 					}
 				});
 				let sequences;
-				if (generateWebGL) await generateWebGL(inputs.input_ids, limit, temperature, streamer, () => reply.stopped);
+				if (generateWebGL) await generateWebGL(inputs.input_ids, limit, temperature, streamer, () => reply.stopped || form?.complete, form?.mask);
 				else {
 					retryWithoutCache = remember;
 					const result = await model.generate({ ...inputs, ...(cache ? { past_key_values: cache } : {}),
 						max_new_tokens: limit, streamer, stopping_criteria: stopping,
+						...(form && { logits_processor: [(_ids, scores) => { form.mask(scores.data); return scores; }] }),
 						do_sample: temperature > 0, ...(temperature > 0 ? { temperature } : {}),
 						...(remember ? { return_dict_in_generate: true } : {}) });
 					retryWithoutCache = false;
@@ -1056,7 +1151,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 				}
 				const message = reply.finish();
 				const finishReason = message.tool_calls?.length ? "tool_calls" :
-					!reply.stopped && completionTokens >= limit ? "length" : "stop";
+					!form?.complete && !reply.stopped && completionTokens >= limit ? "length" : "stop";
 				if (!message.content && !message.tool_calls?.length && finishReason === "length") {
 					throw Object.assign(new Error("The browser model reached its output limit before answering. " +
 						(thinking ? "Try turning off Allow thinking." : "Try a shorter prompt or start a new chat.")), { code: "EOUTPUTLIMIT" });
@@ -1221,7 +1316,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 			toolFormat: model.toolFormat, prefillChunkSize: model.prefillChunkSize, supportsTools: model.supportsTools,
 			stopTokens: model.stopTokens,
 			files: Object.fromEntries(manifest.slice(manifest.length - files.length).map(({ name }, index) => [name, files[index]])) };
-		const source = new Blob([webgl ? modelWebGLContext.toString() + "\n" + createWebGLTextModel.toString() + "\n" : "", `(${runWorker})(${createReply}, ${lfmToolFormat}, ${xmlToolFormat});`],
+		const source = new Blob([webgl ? modelWebGLContext.toString() + "\n" + createWebGLTextModel.toString() + "\n" : "", `(${runWorker})(${createReply}, ${lfmToolFormat}, ${xmlToolFormat}, ${compileScoreFormat});`],
 			{ type: "text/javascript" });
 		// Retry the same cached build in a fresh worker if the full CPU pool cannot start.
 		for (const wasmThreads of transformerModelAssets.wasmThreadCounts(model.device)) {
@@ -1363,7 +1458,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 	}
 
 	async function generateReply({ model, webgl2Model, fallbackModel, device, messages, tools, thinking, maxTokens, temperature, stopTokens,
-		toolChoice, stream, signal, timeoutMs, onToken, onReasoning, onStatus, onProgress, onRestart, cacheConversation }) {
+		toolChoice, responseFormat, stream, signal, timeoutMs, onToken, onReasoning, onStatus, onProgress, onRestart, cacheConversation }) {
 		const pair = requestSelection(model, fallbackModel, device, webgl2Model);
 		if (toolChoice && !["auto", "none"].includes(toolChoice)) {
 			throw new Error("Browser chat models support automatic tool selection.");
@@ -1377,7 +1472,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 		usePair(pair);
 		const controller = operation = new AbortController();
 		const request = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-		const payload = { stream, contextLimit, cacheConversation, thinking: thinking === true,
+		const payload = { stream, contextLimit, cacheConversation, responseFormat, thinking: thinking === true,
 			messages: normalized,
 			tools: toolChoice === "none" || !Array.isArray(tools) ? [] : tools,
 			maxTokens: Number.isSafeInteger(maxTokens) && maxTokens > 0 ? Math.min(maxTokens, 4096) : 1024,
@@ -1393,7 +1488,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 					onReasoning: live ? onReasoning : undefined,
 					onToken: live && onToken ? text => onToken(text, session.model.id) : undefined });
 			} catch (error) {
-				if (engine === session && error.code !== "context-limit" && error.code !== "EOUTPUTLIMIT") release();
+				if (engine === session && error.code !== "context-limit" && error.code !== "EOUTPUTLIMIT" && error.code !== "EFORM") release();
 				throw error;
 			}
 		});
@@ -1406,7 +1501,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 				try { reply = await attempt(session); break; }
 				catch (error) {
 					request.throwIfAborted();
-					if (session.model === pair.candidates.at(-1) || requiresVision || error.code === "context-limit" || error.code === "EOUTPUTLIMIT") throw error;
+					if (session.model === pair.candidates.at(-1) || requiresVision || error.code === "context-limit" || error.code === "EOUTPUTLIMIT" || error.code === "EFORM") throw error;
 					onRestart?.();
 					const failureMessage = [session.fallbackReason, `${modelLabel(session.model)} failed: ${error.message || error}`]
 						.filter(Boolean).join(" ");

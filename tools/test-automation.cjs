@@ -179,7 +179,7 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 		if (width === 1280) { assert.equal(field.top, button.top); assert.equal(field.bottom, button.bottom); }
 		else { assert.equal(field.left, button.left); assert.equal(field.right, button.right); }
 	}
-	await retention.locator("input").fill("3600");
+	await retention.locator("input").fill("60");
 	await retention.getByRole("button", { name: "Save retention" }).click();
 	await retention.getByText("Saved for new readings.").waitFor();
 	const imagePaths = await sensors.evaluate(async () => {
@@ -191,11 +191,14 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 		ctx.fillStyle = "white";
 		ctx.fillRect(0, 0, 16, 16);
 		const snapshot = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg"));
-		await pageSettings.save("sensorPrompts", { camera: "Describe the changed corner." });
+		const store = new AutomationStorage(vfs);
+		try {
+			const garden = (await store.instances()).find(agent => agent.name === "Garden");
+			await store.saveSensorPrompt(garden, "camera", garden.data.sensorConfig.camera.prompts.action, "Describe the changed corner.");
+		} finally { store.channel?.close(); }
 		const queue = new SensorDeliveryQueue(vfs, "camera");
 		await queue.deliver({ text: "25% changed", changedPercent: 25 }, new Date().toISOString(), new AbortController().signal, snapshot, before);
-		const [reading] = await queue.retained();
-		if (!reading.reviewUntil || reading.agentReceipts.length) throw new Error("Missing snapshot review");
+		const [reading] = await queue.readings();
 		return [reading.beforeImagePath, reading.imagePath];
 	});
 	const cameraLog = () => page.evaluate(async () => {
@@ -228,16 +231,6 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	await page.selectOption("#logs", imageLog.key);
 	await page.getByRole("img", { name: "Before the camera change" }).waitFor();
 	await page.getByRole("img", { name: "After the camera change" }).waitFor();
-	// The last subscriber releases both source files long before expiry.
-	await waitFor(() => sensors.evaluate(async paths => {
-		const vfs = await vfsReady;
-		for (const path of paths) {
-			try { await vfs.getasync(path); return false; }
-			catch (error) { if (error !== "Key not found") throw error; }
-		}
-		return JSON.parse(await vfs.getasync("/Sensors/camera.json")).length === 0;
-	}, imagePaths));
-	assert.ok((await cameraLog())[0].messages.some(message => Array.isArray(message.content)));
 
 	const otherName = (await page.locator("#chat-project-list strong").allTextContents()).find(name => name !== "Garden");
 	const power = async (target, name, awake) => {
@@ -294,20 +287,18 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	// Stop a manual request from the other tab while the model has not yet
 	// replied. An already claimed log must stay resumable without a late answer.
 	await page.getByRole("button", { name: "Garden", exact: true }).click();
+	const previousLog = await page.locator("#logs").inputValue();
+	await page.click("#new-log");
+	await page.waitForFunction(previous => document.getElementById("logs").value && document.getElementById("logs").value !== previous, previousLog);
 	await page.fill("#chat-input", "Wait for stop.");
 	await page.click("#chat-send");
 	await requested.promise;
+	const manualLog = await page.locator("#logs").inputValue();
 	const busyReading = "Delivered to both instances";
 	await sensors.evaluate(async text => {
 		const vfs = await vfsReady, queue = new SensorDeliveryQueue(vfs, "terminal");
 		try {
 			await queue.deliver(text, new Date().toISOString());
-			await vfs.update(queue.path, previous => {
-				const rows = JSON.parse(previous);
-				rows.find(row => row.text === text).reviewUntil = Date.now() - 1;
-				return JSON.stringify(rows);
-			});
-			await queue.releaseReviewed();
 		} finally { queue.channel?.close(); }
 	}, busyReading);
 	const busyDecisions = () => sensors.evaluate(async text => JSON.parse(await (await vfsReady).getasync("/Sensors/terminal.json"))
@@ -320,8 +311,9 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	await page.waitForFunction(() => document.getElementById("chat-stop").hidden && document.getElementById("agent-power").textContent === "Start robot");
 	delayed.resolve();
 	await waitFor(() => sensorReplies.some(messages => messages.at(-1).role === "tool" && JSON.parse(messages.at(-1).content).text === busyReading));
-	const interrupted = await page.evaluate(async () => JSON.parse(await (await vfsReady).getasync(
-		"/Agents/Garden/Log/" + document.getElementById("logs").value + ".json")));
+	await page.selectOption("#logs", manualLog);
+	const interrupted = await page.evaluate(async log => JSON.parse(await (await vfsReady).getasync(
+		"/Agents/Garden/Log/" + log + ".json")), manualLog);
 	assert.equal(interrupted.at(-1).content, "Wait for stop.");
 	await page.getByRole("button", { name: "Continue reply" }).waitFor();
 	await page.reload();
@@ -338,8 +330,22 @@ test("persistent Automation chats, instance memory and durable sensor fan-out", 
 	await sensors.click("#terminal-send");
 	const rawTerminal = () => sensors.evaluate(async () => JSON.parse(await (await vfsReady).getasync("/Sensors/terminal.json")));
 	await waitFor(async () => (await rawTerminal()).some(row => row.text === "Expire before waking"));
+	// The collection window controls cleanup, independently of immediate handoff.
+	const expiring = (await rawTerminal()).find(row => row.text === "Expire before waking");
+	await sensors.clock.setSystemTime(new Date(expiring.graceUntil));
+	await sensors.evaluate(() => window.dispatchEvent(new Event("focus")));
 	await sensors.locator("#terminal-readings li").filter({ hasText: "Expire before waking" }).waitFor({ state: "detached" });
 	assert.ok(!(await rawTerminal()).some(row => row.text === "Expire before waking"));
+	await waitFor(() => sensors.evaluate(async paths => {
+		const vfs = await vfsReady;
+		for (const path of paths) {
+			try { await vfs.getasync(path); return false; }
+			catch (error) { if (error !== "Key not found") throw error; }
+		}
+		return JSON.parse(await vfs.getasync("/Sensors/camera.json")).length === 0;
+	}, imagePaths));
+	assert.ok((await cameraLog())[0].messages.some(message => Array.isArray(message.content)));
+
 	await power(page, "Garden", true);
 	const logs = await page.evaluate(async () => {
 		const vfs = await vfsReady, root = "/Agents/Garden/Log/";

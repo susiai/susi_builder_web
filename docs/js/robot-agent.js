@@ -40,7 +40,8 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 		input.placeholder = awake ? "" : "Activate Robot to send a message";
 		if (activationHelp.hidden && activationDialog.open) activationDialog.close();
 		input.disabled = send.disabled = !view || !awake || switching;
-		if (running?.learning) showState("learning", "Learning from sensor history…");
+		if (running?.kind === "calibration") showState("generating", "Calibrating continuation urgency…");
+		else if (running?.learning) showState("learning", "Learning from sensor history…");
 		else if (!running) {
 			if (externalBusy) showState("shared", view.active.host + " · " + view.active.kind + " in another tab");
 			else if (error.textContent === "Reply stopped.") showState("idle", "Reply stopped");
@@ -89,7 +90,8 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 		const exchange = messages.slice(turn + 1);
 		showCalls(exchange.flatMap(message => message.tool_calls ?? []).filter(call => !WorkstationToolRegistry.sensorLabel(call.function.name)),
 			exchange.filter(message => message.role === "tool"));
-		prompt.textContent = content(messages[turn]);
+		const reading = sensorObservations(messages.slice(turn)).find(observation => observation.start === 0)?.row;
+		prompt.textContent = reading?.sensor === "terminal" ? reading.text : content(messages[turn]);
 		prompt.removeAttribute("data-empty");
 		const answer = messages.slice(turn + 1).filter(message => message.role === "assistant")
 			.map(content).filter(Boolean).join("\n\n");
@@ -110,7 +112,7 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 			view = await execution.view(current);
 			if (signal.aborted) return;
 			const { pending, active, activityLog, manualLog } = view;
-			execution.checkVersion(id, current.data.stopVersion ?? 0);
+			execution.checkVersion(id, current.data.stopVersion ?? 0, current.data);
 			const head = pending.map(sensorTicket)[0];
 			byId("pending-turns").textContent = pending.length + " pending sensor turn" + (pending.length === 1 ? "" : "s") +
 				(head ? " · " + AutomationExecution.ticketStatus(head) : "");

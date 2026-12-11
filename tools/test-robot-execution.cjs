@@ -67,9 +67,6 @@ for (const webLocks of [true, false]) test("Dashboard and Automation share conve
 			const vfs = await vfsReady, queue = new SensorDeliveryQueue(vfs, "terminal");
 			try {
 				await queue.deliver(text, new Date().toISOString());
-				await vfs.update(queue.path, raw => JSON.stringify(JSON.parse(raw).map(row =>
-					row.text === text ? { ...row, reviewUntil: Date.now() - 1 } : row)));
-				await queue.releaseReviewed();
 			} finally { queue.channel?.close(); }
 		}, text);
 	}

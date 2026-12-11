@@ -66,7 +66,7 @@ test("a saved Robot archetype supplies the creator and each robot owns its mind 
 	await page.waitForSelector("#robot-settings:enabled");
 	assert.equal(await page.locator(".robot-template").count(), 10);
 
-	const migrated = await page.evaluate(async () => {
+	const catalog = await page.evaluate(async () => {
 		const vfs = await vfsReady, store = new WorkspaceConfigStore(vfs);
 		const text = { useCase: "Legacy purpose", systemPrompt: "Listen.", mission: "", knowledge: "", sensors: [] };
 		await store.update(config => {
@@ -79,47 +79,21 @@ test("a saved Robot archetype supplies the creator and each robot owns its mind 
 		const [library] = await Promise.all([AgentDefinitions.openRobotLibrary(vfs), AgentDefinitions.openRobotLibrary(vfs)]);
 		const before = robotArchetypes(library).map(row => [row.id, row.mission, row.emitters]);
 		await library.remove("Automation/Watch");
-		await library.remove("Automation/watch-archetype");
+
 		return { before, after: robotArchetypes(await AgentDefinitions.openRobotLibrary(vfs)).length,
 			legacy: Object.hasOwn(await store.read(), "robotTemplates") };
 	});
-	assert.deepEqual(migrated.before.map(row => row.slice(0, 2)), [["Watch", "Keep original."], ["watch-archetype", "Keep template."]]);
-	assert.deepEqual(migrated.before[1][2], ["sound"]);
-	assert.equal(migrated.legacy, false);
-	assert.equal(migrated.after, 0);
+	assert.deepEqual(catalog.before.map(row => row.slice(0, 2)), [["Watch", "Keep original."]]);
+	assert.equal(catalog.legacy, true);
+	assert.equal(catalog.after, 0);
 	await page.reload();
 	await page.waitForSelector("#robot-empty-library:visible");
 	assert.equal(await page.locator("#create-robot-submit").isDisabled(), true);
 
-	// A workspace predating both catalogs gets the bundled archetypes once.
-	await page.evaluate(async () => new WorkspaceConfigStore(await vfsReady).update(config => {
-		delete config.robotArchetypeVersion;
-		return config;
-	}));
-	await page.reload();
-	await page.waitForSelector("#robot-settings:enabled");
-	assert.equal(await page.locator(".robot-template").count(), 10);
-	assert.equal(await page.locator("#robot-current-template").textContent(), "Companion");
-	const upgraded = await page.evaluate(async () => {
-		const vfs = await vfsReady, store = new WorkspaceConfigStore(vfs);
-		await store.update(config => {
-			config.robotArchetypeVersion = 1;
-			const operator = config.agentDefinitions["Automation/operator"];
-			operator.useCase = "Performs authorized work in applications.";
-			operator.mission = "Keep my edited mission.";
-			delete config.agentDefinitions["Automation/scout"];
-			return config;
-		});
-		const library = await AgentDefinitions.openRobotLibrary(vfs);
-		return robotArchetypes(library).map(row => ({ id: row.id, useCase: row.useCase, mission: row.mission }));
-	});
-	assert.ok(!upgraded.some(row => row.id === "scout"));
-	const operator = upgraded.find(row => row.id === "operator");
-	assert.match(operator.useCase, /asks for a decision/);
-	assert.equal(operator.mission, "Keep my edited mission.");
+
 });
 
-test("hosted first use installs archetypes and their models, including in an already opened workspace", { skip: !chromium }, async t => {
+test("hosted first use seeds a fresh workspace and preserves an existing one", { skip: !chromium }, async t => {
 	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
 		args: ["--disable-gpu", "--single-process", "--no-zygote"] });
 	t.after(() => browser.close());
@@ -146,6 +120,16 @@ test("hosted first use installs archetypes and their models, including in an alr
 		await page.goto(origin + "/create_robot.html");
 		const status = page.locator("#robot-create-status");
 		await page.waitForFunction(() => document.getElementById("robot-create-status").textContent !== "Loading robot archetypes…");
+		if (alreadyOpened) {
+			assert.match(await status.textContent(), /Create a Robot profile/);
+			assert.equal(await page.locator(".robot-template").count(), 0);
+			assert.deepEqual(await page.evaluate(async () => {
+				const vfs = await vfsReady;
+				return [await vfs.getasync("/config.json"), await vfs.getasync("/notes.txt")];
+			}), [JSON.stringify({ model: "my-saved-model" }), "keep this file"]);
+			await page.close();
+			continue;
+		}
 		assert.equal(await status.textContent(), "");
 		assert.equal(await page.locator(".robot-template").count(), 10);
 		const selectedModels = await page.evaluate(async () => {
@@ -155,25 +139,11 @@ test("hosted first use installs archetypes and their models, including in an alr
 			return paths;
 		});
 		assert.equal(selectedModels.length, 10);
-		if (alreadyOpened) {
-			assert.deepEqual(await page.evaluate(async () => {
-				const vfs = await vfsReady;
-				return [(await new WorkspaceConfigStore(vfs).read()).model, await vfs.getasync("/notes.txt")];
-			}), ["my-saved-model", "keep this file"]);
-		}
 		await page.locator(".creator-templates summary").click();
 		await page.locator(".robot-template").filter({ hasText: "Lookout" }).click();
 		await page.locator("#create-robot-submit").click();
 		await page.waitForURL(/robot\.html\?name=Lookout$/);
 		await page.waitForFunction(() => document.getElementById("robot-mesh-stats").textContent.includes("edges"));
-		if (alreadyOpened) {
-			// A later, deliberate removal must neither reinstall models nor hide the archetypes.
-			await page.evaluate(async () => (await vfsReady).fileSystem.rm("/Library/Wireframe/", { recursive: true }));
-			await page.goto(origin + "/create_robot.html");
-			await page.getByText("Add an OBJ to /Library/Wireframe/ in File Explorer, then reload to choose it.").waitFor();
-			assert.equal(await page.locator(".robot-template").count(), 10);
-			assert.deepEqual(await page.evaluate(async () => (await vfsReady).ls("/Library/Wireframe/")), []);
-		}
 		await page.close();
 	}
 });

@@ -177,7 +177,7 @@ The Library Editor opts into the shared checkbox with `data-studio-library-switc
 
 Manual, Notebook, and Archive files are enabled by default. Per-file overrides live in
 `pages.library.enabled` and `pages.library.disabled` in `/config.json`. Legacy `pages.skills.enabled`
-entries are read relative to `/Library/Skills/` and converted on the first selection change.
+entries are read in place relative to `/Library/Skills/`. Changing one selection saves the override for that file.
 Shelf-specific tools use the entries in their own folder. Skill search also filters for Markdown.
 
 ### Reusing the skill library
@@ -310,8 +310,8 @@ Open `tests/conversation-store.html` to check saved replies, interrupted streams
 Open `tests/workspace-run-store.html` to check run ownership, rollback at lease expiry, and restore across workspaces.
 Run `node --test tools/test-library-activation.cjs` to check skill search and activation.
 The browser loads its default workspace from `docs/vfs-preload.js`, including when GitHub Pages publishes `docs/`.
-Run `python3 tools/sync-vfs-preload.py` when bundled files change. It also records manual revisions so existing
-workspaces can update unchanged chapters and keep local edits. When the manual edition changes, run
+Run `python3 tools/sync-vfs-preload.py` when bundled files change. It also records published manual editions. New workspaces receive the current edition.
+Existing workspaces keep their stored files. **Reset Default Files** explicitly installs the published defaults. When the manual edition changes, run
 `python3 tools/sync-chat-assets.py` to refresh the bundled VFS script. To read the raw files when serving the repository root, set `globalThis.VFS_PRELOAD_URL` to
 `../vfs-preload.json` before loading `docs/js/vfs.js`.
 

@@ -54,7 +54,7 @@ class BrowserEventSensor extends EventTarget {
 	}
 }
 
-function listenToTerminal({ form, input, send }, { signal, deliver, status }) {
+function listenToTerminal({ form, input, send, focusOnStart = true }, { signal, deliver, status }) {
 	input.disabled = send.disabled = false;
 	input.readOnly = false;
 	signal.addEventListener("abort", () => { input.disabled = send.disabled = true; }, { once: true });
@@ -73,7 +73,7 @@ function listenToTerminal({ form, input, send }, { signal, deliver, status }) {
 		}
 	}, { signal });
 	status("Listening");
-	input.focus();
+	if (focusOnStart) input.focus();
 }
 
 function observePageElement({ address, selector, attribute, container }, { signal, deliver, fail, status }) {

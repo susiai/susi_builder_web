@@ -59,7 +59,7 @@ function fixture({ titleResponse, browserBackend, completeChat } = {}) {
 		vm.runInContext(fs.readFileSync(file, "utf8"), env, { filename: file });
 	}
 	env.loadBuilderScript = loadScript;
-	for (const name of ["llm-client", "workspace-config-store", "agent-defaults", "agent-definitions", "page-settings", "tool-registry", "workstation-tools", "agent-settings",
+	for (const name of ["llm-client", "workspace-config-store", "agent-defaults", "agent-definitions", "page-settings", "tool-registry", "sensor-definitions", "workstation-tools", "agent-settings",
 		"agent-runtime", "chat-session", "conversation-store", "chat-services", "chat-timeline"]) loadScript(name + ".js");
 	const openTimeline = () => vm.runInContext("createChatTimeline(vfs)", env);
 	const timeline = openTimeline();
@@ -180,7 +180,7 @@ test("file, table and terminal replies receive Builder instructions and only the
 	assert.match(requests[0].messages[0].content, /Inspect \/report.txt/);
 });
 
-test("system prompt edits migrate legacy settings independently of inference configuration", async () => {
+test("system prompt reads preserve old settings and edits target the chosen definition", async () => {
 	const { files, env } = fixture();
 	const configPath = "/config.json";
 	files.set(configPath, JSON.stringify({ apihost: "invalid model host", systemprompt: "",
@@ -219,8 +219,8 @@ test("Chat owns the former reply text and each selected profile supplies its own
 	const library = await vm.runInContext("AgentDefinitions.open(new WorkspaceConfigStore(vfs))", env);
 	assert.ok(!library.names().has("chat"));
 	const saved = JSON.parse(files.get("/config.json"));
-	assert.deepEqual(saved.agents.profiles.chat, { systemPrompt: "Speak briefly.", tools: ["calculator"] });
-	assert.ok(!Object.hasOwn(saved.agentDefinitions, "chat"));
+	assert.deepEqual(saved.agents.profiles.chat, { systemPrompt: "Obsolete", tools: ["calculator"] });
+	assert.equal(saved.agentDefinitions.chat.systemPrompt, "Speak briefly.");
 	await library.save(await library.read("chat"), { systemPrompt: "Chat only." });
 	const config = { chatProvider: "api", apihost: "https://model.invalid", model: "example" };
 	for (const id of ["chat", "builder", "planner", "user:Research"]) {
@@ -255,7 +255,7 @@ test("the definition library lists configured and user definitions and creates c
 	const created = await library.create("research-expert");
 	assert.equal(created.name, "research-expert");
 	assert.deepEqual(definitions(files)["research-expert"], { kind: "coding", useCase: "", systemPrompt: "" });
-	assert.deepEqual(definitions(files).reviewer, { ...data, kind: "coding" });
+	assert.deepEqual(definitions(files).reviewer, data);
 	assert.equal(definitions(files).expert.kind, undefined);
 	assert.ok(names().has(created.name));
 	await library.save(created, data);
@@ -345,8 +345,8 @@ test("the library protects system definitions and persistently removes only the 
 	assert.equal(Object.hasOwn(definitions(files), "reviewer"), false);
 	assert.ok(Object.hasOwn(definitions(files), "other"));
 	await library.remove("other");
-	assert.deepEqual(definitions(files), { supervisor: config.agentDefinitions.supervisor });
-	assert.equal(JSON.parse(files.get("/config.json")).agents.profiles.chat.systemPrompt, data.systemPrompt);
+	assert.deepEqual(definitions(files), { chat: data, supervisor: config.agentDefinitions.supervisor });
+	assert.equal(JSON.parse(files.get("/config.json")).agents, undefined);
 	assert.equal(Object.hasOwn(definitions(files), "other"), false);
 	await assert.rejects(library.remove("../config"), /Unknown agent definition/);
 	const changed = JSON.parse(files.get("/config.json"));
@@ -372,7 +372,7 @@ test("follow-ups use current agent settings and retain the requests sent on earl
 	await next.open(key);
 	assert.equal(next.turns[0].prompt, "$&");
 	const config = JSON.parse(files.get("/config.json"));
-	config.agents.profiles.chat.systemPrompt = "Second system.";
+	config.agentDefinitions.chat.systemPrompt = "Second system.";
 	files.set("/config.json", JSON.stringify(config));
 	assert.equal(await next.reply(next.addTurn({ prompt: "new text" }), context), true);
 	assert.match(requests[1].messages[0].content, /^Second system\./);
@@ -656,7 +656,7 @@ test("a model override survives reopening and applies only to its chat and confi
 	assert.equal(reopened.resolveChatModel(defaults, key), defaults);
 });
 
-test("chat follows worker priority after migrating saved conversation choices", async () => {
+test("chat follows worker priority with existing saved conversation choices", async () => {
 	const { env, files, timeline, openTimeline } = fixture();
 	const key = await timeline.create();
 	const apihost = "https://model.invalid";
@@ -667,7 +667,9 @@ test("chat follows worker priority after migrating saved conversation choices", 
 		pages: { chatTimelineModels: { [key]: choice } }
 	}));
 	await timeline.initialize();
+	const source = files.get("/config.json");
 	const initial = await timeline.readModelConfig();
+	assert.equal(files.get("/config.json"), source);
 	assert.equal(timeline.resolveChatModel(initial, key).model, "example");
 
 	await timeline.saveChatModel(key, choice, initial);

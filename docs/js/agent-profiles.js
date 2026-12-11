@@ -6,7 +6,7 @@
 	const kind = el("profile-create").elements.namedItem("kind"), mission = el("profile-mission"), knowledge = el("profile-knowledge");
 	const selection = el("profile-selection"), search = el("tool-search");
 	const toolList = el("tool-choices"), save = el("profile-save");
-	const sensorList = el("profile-sensors"), sensorSources = WorkstationToolRegistry.sensorSources();
+	const sensorList = el("profile-sensors"), sensorSources = [...robotSensors].map(([tag, [name]]) => [tag, name]);
 	let shownSensors = [];
 	const builtins = WorkstationToolRegistry.configurableTools().map(tool => tool.function);
 	const mindTools = new Set(robotMindTools());

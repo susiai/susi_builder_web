@@ -19,10 +19,12 @@ async function readRobotRequirements(vfs) {
 	return { saved, model, input, speech, soundProblem, camera, microphone };
 }
 
-function robotInputRequirement(tag, context) {
+function robotInputRequirement(tag, context, config) {
 	const { saved, input } = context;
+	if (tag === "continuation") return;
 	if (!navigator.locks) return ["Open Builder on HTTPS or localhost in a browser with Web Locks to share sensor capture."];
-	if (["web-text", "web-source"].includes(tag) && !saved.pages?.sensors?.[tag]?.urls?.length) {
+	if (["web-text", "web-source"].includes(tag) && !(config?.settings?.urls ?? saved.pages?.sensors?.[tag]?.urls)?.length) {
+		if (config) return ["Add a page address using the pencil on this robot’s sensor tile.", "#robot-sensor-edit-" + tag];
 		return ["Add a page address in Sensors.", "robot_configuration_sensors.html#" + tag + "-heading"];
 	}
 	if (tag === "microphone" && !input) {
@@ -72,7 +74,7 @@ async function robotCapabilityReport(vfs, source, data, context, signal) {
 	for (const tag of data.sensors ?? []) {
 		const key = typeof tag === "string" ? tag : tag?.tag;
 		const sensor = robotSensors.get(key);
-		const need = sensor && robotInputRequirement(key, context);
+		const need = sensor && robotInputRequirement(key, context, data.sensorConfig?.[key]);
 		rows.push({ title: sensor?.[0] ?? key ?? "Unknown sensor", icon: sensor?.[1], state: data.inputSubscriptions?.[key]?.paused ? "Input paused" : "Assigned input",
 			help: need ?? [sensor ? sensor[2] : "This sensor has no capture adapter in this workspace."], needsSetup: !!need || !sensor });
 	}
@@ -113,6 +115,7 @@ async function robotCapabilityReport(vfs, source, data, context, signal) {
 function mountRobotCapabilityReport(panel, vfs, onSettings) {
 	let context, signature, request = 0, selection;
 	const summary = panel.querySelector("summary"), body = panel.querySelector(".capability-body");
+	const heading = summary.textContent;
 	function refresh() {
 		context = undefined;
 		signature = undefined;
@@ -121,7 +124,7 @@ function mountRobotCapabilityReport(panel, vfs, onSettings) {
 	window.addEventListener("focus", refresh);
 	function update(source, data) {
 		selection = [source, data];
-		const key = JSON.stringify([source, data.sensors, data.robot?.emitters, data.tools, data.inputSubscriptions]);
+		const key = JSON.stringify([source, data.sensors, data.robot?.emitters, data.tools, data.inputSubscriptions, data.sensorConfig]);
 		if (signature === key) return;
 		signature = key;
 		const version = ++request;
@@ -141,7 +144,7 @@ function mountRobotCapabilityReport(panel, vfs, onSettings) {
 			if (report.noWorkerModel) notices.push("Add a worker model");
 			else if (report.toolFree) notices.push("Text-only model");
 			if (count) notices.push(count === 1 ? "1 needs setup" : count + " need setup");
-			summary.textContent = ["Capability check", ...notices].join(" · ");
+			summary.textContent = [heading, ...notices].join(" · ");
 			const list = robotElement("ul");
 			function help([text, href]) {
 				const node = robotElement(href ? "a" : "span", text);
@@ -167,7 +170,7 @@ function mountRobotCapabilityReport(panel, vfs, onSettings) {
 		}).catch(error => {
 			if (version !== request) return;
 			panel.removeAttribute("aria-busy");
-			summary.textContent = "Capability check · Review settings";
+			summary.textContent = heading + " · Review settings";
 			body.textContent = error.message || String(error);
 		});
 	}

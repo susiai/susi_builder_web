@@ -165,7 +165,7 @@ function mountTableChat({context, prepare, apply, focusGrid}) {
 		try {
 			const [config] = await Promise.all([
 				readBuilderModelConfig(), loadBuilderScript("vendor/markdown-it-15.0.3.min.js"),
-				loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
+				loadBuilderScripts("tool-registry.js", "sensor-definitions.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
 			]);
 			signal.throwIfAborted();
 			const workspace = await new WorkspaceConfigStore(await window.vfsReady).read();

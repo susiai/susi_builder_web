@@ -15,7 +15,7 @@ function fixture() {
         scripts.push(name);
         vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs/js", name), "utf8"), context, { filename: name });
     }
-    for (const name of ["tool-registry.js", "workstation-tools.js", "vfs-projects.js"]) load(name);
+    for (const name of ["tool-registry.js", "sensor-definitions.js", "workstation-tools.js", "vfs-projects.js"]) load(name);
     const root = "/Apps/sample/";
     const files = {
         "a.txt": "before\nNeedle\nneedle\nafter\n", "b.js": "needle\n", "out.txt": "needle",

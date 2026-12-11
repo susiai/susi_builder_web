@@ -833,7 +833,7 @@ async function createWebGLTextModel(files, contextLimit) {
 		if (best < 0 || !Number.isFinite(max)) throw new Error("Invalid WebGL2 logits.");
 		return best;
 	}
-	return async function generate(ids, limit, temperature, streamer, stopped) {
+	return async function generate(ids, limit, temperature, streamer, stopped, maskScores) {
 		const tokens = Array.from(ids.data, Number);
 		const length = Math.min(contextLimit, tokens.length + limit);
 		streamer.put([tokens.map(BigInt)]);
@@ -846,6 +846,7 @@ async function createWebGLTextModel(files, contextLimit) {
 			self.postMessage({ status: end === tokens.length ? "Generating locally…" : `Reading the prompt locally… ${Math.floor(100 * end / tokens.length)}%` });
 		}
 		for (let i = 0; i < limit; i++) {
+			maskScores?.(logits.pixels, logits.stride);
 			const token = sample(logits, temperature);
 			streamer.put([[BigInt(token)]]);
 			if (eos.has(token) || stopped() || i + 1 === limit) break;

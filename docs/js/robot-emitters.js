@@ -112,45 +112,25 @@ class RobotEmitterStore extends EventTarget {
 		} };
 	}
 
-	// Both files commit together. Read the latest workspace rows inside the transaction
-	// so concurrent answers and repeated migrations cannot lose or duplicate a question.
-	static async migrate(vfs, agent) {
-		const id = agent.data.instanceId;
-		let moved;
-		await vfs.fileSystem.updateWithFiles(this.journalPath(agent), raw => {
-			const rows = JSON.parse(raw ?? "[]");
-			const byId = new Map(rows.map(row => [row.id, row]));
-			for (const row of moved) {
-				const existing = byId.get(row.id);
-				if (!existing) byId.set(row.id, row);
-				else if (existing.answer === undefined && row.answer !== undefined) existing.answer = row.answer;
-			}
-			return moved.length ? JSON.stringify([...byId.values()]) : raw ?? "[]";
-		}, [this.ownerGuard(agent), { action: "update", path: emitterActivityPath, update(raw) {
-			const rows = JSON.parse(raw ?? "[]");
-			moved = rows.filter(row => row.instanceId === id);
-			return moved.length ? JSON.stringify(rows.filter(row => row.instanceId !== id)) : raw ?? "[]";
-		} }]);
-	}
-
 	async read(instanceId) {
-		const [agents, legacy] = await Promise.all([AutomationStorage.instances(this.vfs), RobotEmitterStore.rows(this.vfs, emitterActivityPath)]);
+		const [agents, workspaceRows] = await Promise.all([AutomationStorage.instances(this.vfs), RobotEmitterStore.rows(this.vfs, emitterActivityPath)]);
 		const owners = agents.filter(agent => !instanceId || agent.data.instanceId === instanceId);
-		const ids = new Set(owners.map(agent => agent.data.instanceId));
 		const journals = await Promise.all(owners.map(async agent => {
-			if (legacy.some(row => row.instanceId === agent.data.instanceId)) await RobotEmitterStore.migrate(this.vfs, agent);
 			const rows = await RobotEmitterStore.rows(this.vfs, RobotEmitterStore.journalPath(agent));
 			return rows.filter(row => row.instanceId === agent.data.instanceId).map(row => ({ ...row, agent: agent.name }));
 		}));
-		return legacy.filter(row => !ids.has(row.instanceId) && (!instanceId || row.instanceId === instanceId))
-			.concat(...journals).sort((a, b) => a.createdAt - b.createdAt);
+		const rows = new Map(workspaceRows.filter(row => !instanceId || row.instanceId === instanceId).map(row => [row.id, row]));
+		for (const row of journals.flat()) rows.set(row.id, row);
+		return [...rows.values()].sort((a, b) => a.createdAt - b.createdAt);
 	}
 
 	async emit(kind, args, options, { agent, guard, signal, callKey } = {}) {
 		signal?.throwIfAborted();
 		const path = agent ? RobotEmitterStore.journalPath(agent) : emitterActivityPath;
 		if (callKey && agent) {
-			const previous = (await RobotEmitterStore.rows(this.vfs, path)).find(row => row.instanceId === agent.data.instanceId && row.callKey === callKey);
+			const matches = row => row.instanceId === agent.data.instanceId && row.callKey === callKey;
+			const previous = (await RobotEmitterStore.rows(this.vfs, path)).find(matches) ??
+				(await RobotEmitterStore.rows(this.vfs, emitterActivityPath)).find(matches);
 			if (previous) return { ...previous, reused: true };
 		}
 		const payload = emitterPayload(kind, args, options);
@@ -164,7 +144,7 @@ class RobotEmitterStore extends EventTarget {
 			if (callKey) reused = entries.find(row => row.instanceId === entry.instanceId && row.callKey === callKey);
 			if (reused) return source;
 			if (!agent) {
-				// Bound completed workspace tests. Unmigrated robot rows and open questions survive.
+				// Bound completed workspace tests. Robot rows and open questions survive.
 				const completed = entries.filter(row => !row.instanceId && (row.kind !== "question" || row.answer !== undefined));
 				const expired = new Set(completed.slice(0, -199));
 				entries = entries.filter(row => !expired.has(row));
@@ -181,9 +161,9 @@ class RobotEmitterStore extends EventTarget {
 	async answer(id, option, instanceId) {
 		const agents = await AutomationStorage.instances(this.vfs);
 		const agent = agents.find(item => item.data.instanceId === instanceId);
-		if (agent && (await RobotEmitterStore.rows(this.vfs, emitterActivityPath)).some(row => row.instanceId === instanceId)) {
-			await RobotEmitterStore.migrate(this.vfs, agent);
-		}
+		const journal = agent && RobotEmitterStore.journalPath(agent);
+		const path = journal && (await RobotEmitterStore.rows(this.vfs, journal)).some(row => row.id === id && row.instanceId === instanceId)
+			? journal : emitterActivityPath;
 		const update = source => {
 			const entries = JSON.parse(source ?? "[]");
 			const question = entries.find(entry => entry.id === id && entry.instanceId === instanceId && entry.kind === "question");
@@ -192,7 +172,7 @@ class RobotEmitterStore extends EventTarget {
 			question.answer = option;
 			return JSON.stringify(entries);
 		};
-		if (agent) await this.vfs.fileSystem.updateWithFiles(RobotEmitterStore.journalPath(agent), update, [RobotEmitterStore.ownerGuard(agent)]);
+		if (agent) await this.vfs.fileSystem.updateWithFiles(path, update, [RobotEmitterStore.ownerGuard(agent)]);
 		else await this.vfs.update(emitterActivityPath, update);
 		this.changed();
 	}

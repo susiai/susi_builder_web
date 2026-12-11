@@ -43,19 +43,23 @@ test("exported Chat apps seed the saved profile once with the tools their worksp
 		agents: { profiles: { chat: { useCase: "Coach", systemPrompt: "Ask a question.", tools: ["calculator", "edit_file", "mcp_notes"] } } }
 	});
 	const context = vm.createContext({ structuredClone });
-	for (const script of ["workspace-config-store", "tool-registry", "workstation-tools", "agent-settings", "chat-tool-defaults"]) {
+	for (const script of ["workspace-config-store", "tool-registry", "sensor-definitions", "workstation-tools", "agent-settings", "chat-tool-defaults"]) {
 		vm.runInContext(files.get("js/" + script + ".js"), context, { filename: script });
 	}
-	let saved = { extra: "keep" };
-	const store = { read: () => saved, update(transform) { saved = transform(saved) ?? saved; } };
+	let source;
+	const store = new context.WorkspaceConfigStore({
+		getasync: () => source, update(path, edit) { return source = edit(source); }
+	});
 	await context.seedChatToolSettings(store, "chat");
-	assert.deepEqual(structuredClone(saved.agents.profiles.chat), {
+	assert.deepEqual(JSON.parse(source).agents.profiles.chat, {
 		useCase: "Coach", systemPrompt: "Ask a question.", tools: ["calculator"]
 	});
-	saved.agents.profiles.chat.tools = [];
+	await store.update(config => { config.agents.profiles.chat.tools = []; return config; });
 	await context.seedChatToolSettings(store, "chat");
-	assert.deepEqual(saved.agents.profiles.chat.tools, []);
-	assert.equal(saved.extra, "keep");
+	assert.deepEqual(JSON.parse(source).agents.profiles.chat.tools, []);
+	source = '{ "extra": "keep" }';
+	await context.seedChatToolSettings(store, "chat");
+	assert.equal(source, '{ "extra": "keep" }');
 });
 
 function assertChatPage(files, page, entry) {

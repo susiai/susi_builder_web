@@ -8,7 +8,6 @@ const chatSensorInput = {
 		const label = this.sources.get(source);
 		if (!label) throw new Error("Unknown sensor.");
 		const queue = new SensorDeliveryQueue(vfs, source);
-		queue.reserveForChat(signal, chatKey);
 		const settings = new WorkspaceConfigStore(vfs);
 		const eligible = row => chatReadingAvailable(row) && !row.skippedChats?.includes(chatKey);
 		queue.addEventListener("change", onChange, { signal });
@@ -23,7 +22,7 @@ const chatSensorInput = {
 					const { id, sensor, text, imagePath } = reading;
 					if (source !== sensor || typeof text !== "string" || !id) throw new Error("Invalid sensor reading.");
 					const config = await settings.read();
-					const entry = await sensorInputEntry(reading, sensorPrompt(sensor, config.pages?.sensorPrompts), signal);
+					const entry = await sensorInputEntry(reading, SensorCatalog.prompt(sensor, config.pages?.sensorPrompts), signal);
 					if (imagePath) {
 						entry.attachments = await queue.imageAttachments(reading, signal);
 						if (!entry.attachments) {

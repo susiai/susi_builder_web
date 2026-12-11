@@ -9,7 +9,7 @@ const { test } = require("node:test");
 
 function fixture(initial = {}) {
 	const context = vm.createContext({ structuredClone, crypto: webcrypto });
-	for (const name of ["workspace-config-store.js", "llm-client.js", "tool-registry.js", "workstation-tools.js", "agent-runtime.js", "agent-settings.js", "workstation-state.js"]) {
+	for (const name of ["workspace-config-store.js", "llm-client.js", "tool-registry.js", "sensor-definitions.js", "workstation-tools.js", "agent-runtime.js", "agent-settings.js", "workstation-state.js"]) {
 		const file = path.join(__dirname, "../docs/js", name);
 		vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 	}
@@ -123,10 +123,10 @@ test("saving availability changes only affected cells and detects a stale settin
 	await writeAgentSettings({ toolAvailability: { chat: { calculator: true } } }, expected, store);
 	await writeAgentSettings({ toolAvailability: { builder: { write_file: false } } }, expected, store);
 	const actual = await readAgentSettings(store);
-	const migrated = agentProfiles(await store.read());
-	assert.ok(!migrated.planner.tools.includes("calculator"));
-	assert.ok(migrated.chat.tools.includes("calculator"));
-	assert.ok(!migrated.builder.tools.includes("write_file"));
+	const profiles = agentProfiles(await store.read());
+	assert.ok(!profiles.planner.tools.includes("calculator"));
+	assert.ok(profiles.chat.tools.includes("calculator"));
+	assert.ok(!profiles.builder.tools.includes("write_file"));
 	assert.equal(actual.toolDescriptions.calculator, "Custom calculation");
 	assert.equal(actual.maxToolCalls, 12);
 	assert.equal((await store.read()).pages.editor, true);
@@ -141,7 +141,7 @@ test("saving availability changes only affected cells and detects a stale settin
 	await assert.rejects(writeAgentSettings({ toolAvailability: { browser: { browser_click: true } } }, {}, store), /Unknown tool profile/);
 });
 
-test("legacy flags fill gaps in the retained profiles and persist under their new keys", async () => {
+test("editing a tool leaves saved flags and unrelated profiles in place", async () => {
 	const { store, writeAgentSettings, agentProfiles } = fixture({ agents: {
 		toolDescriptions: { ask_experts: "Use ask_experts for independent reviews." },
 		toolAvailability: {
@@ -167,15 +167,12 @@ test("legacy flags fill gaps in the retained profiles and persist under their ne
 	await writeAgentSettings({ toolAvailability: { builder: { read_range: false } } }, {}, store);
 	const { agents } = await store.read();
 	assert.deepEqual(agents.toolDescriptions, { ask_experts: "Use ask_experts for independent reviews." });
-	assert.equal(agents.toolAvailability, undefined);
-	for (const [id, profile] of Object.entries(before)) {
-		assert.deepEqual(agents.profiles[id].tools, Array.from(profile.tools).filter(name => id !== "builder" || name !== "read_range"));
-		assert.equal(agents.profiles[id].systemPrompt, profile.instructions);
-		assert.equal(agents.profiles[id].useCase, profile.description);
-	}
+	assert.equal(agents.toolAvailability.builder.run_linux, true);
+	assert.deepEqual(Object.keys(agents.profiles), ["builder"]);
+	assert.deepEqual(agents.profiles.builder, { tools: Array.from(before.builder.tools).filter(name => name !== "read_range") });
 });
 
-test("version two grants and connector selections survive migration on an instructions-only save", async () => {
+test("an instructions-only save preserves grant and connector records", async () => {
 	const alias = "mcp_reference_lookup";
 	const { store, agentProfiles, writeAgentSettings } = fixture({
 		agents: { toolAvailabilityVersion: 2, toolAvailability: { chat: { write_file: true }, planner: { browser_fill: true } } },
@@ -184,13 +181,10 @@ test("version two grants and connector selections survive migration on an instru
 	const before = agentProfiles(await store.read());
 	await writeAgentSettings({ profile: { id: "planner", instructions: "Review the report." } }, { profile: before.planner }, store);
 	const config = await store.read();
-	assert.equal(config.agents.toolAvailabilityVersion, undefined);
-	assert.equal(config.mcpServers[0].tools[0].profiles, undefined);
-	for (const [id, original] of Object.entries(before)) assert.deepEqual(config.agents.profiles[id].tools, [...original.tools]);
-	assert.ok(config.agents.profiles.chat.tools.includes(alias));
-	assert.ok(!config.agents.profiles.builder.tools.includes(alias));
-	assert.ok(config.agents.profiles.chat.tools.includes("write_file"));
-	assert.ok(config.agents.profiles.planner.tools.includes("browser_fill"));
+	assert.equal(config.agents.toolAvailabilityVersion, 2);
+	assert.deepEqual(config.mcpServers[0].tools[0].profiles, ["chat"]);
+	assert.deepEqual(config.agents.profiles, { planner: { systemPrompt: "Review the report." } });
+	for (const [id, original] of Object.entries(before)) assert.deepEqual(agentProfiles(config)[id].tools, original.tools);
 });
 
 test("legacy tasks remain readable and can launch with Planner", async () => {

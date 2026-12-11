@@ -38,7 +38,7 @@ test("sensor readings enter idle Chat exactly once without exposing sensor tools
 	const editors = sensors.locator(".sensor-prompt-editor");
 	const defaults = await editors.locator("textarea").evaluateAll(fields =>
 		Object.fromEntries(fields.map(field => [field.id.replace("-agent-prompt", ""), field.value])));
-	assert.deepEqual(Object.keys(defaults).sort(), ["broadcast", "camera", "dom", "microphone", "screen", "terminal", "web-source", "web-text", "window"]);
+	assert.deepEqual(Object.keys(defaults).sort(), ["broadcast", "camera", "continuation", "continuation-urgency", "dom", "microphone", "screen", "terminal", "web-source", "web-text", "window"]);
 	assert.ok(Object.values(defaults).every(prompt => prompt.trim().length > 0));
 	const terminalEditor = editors.filter({ has: sensors.locator("#terminal-agent-prompt") });
 	const promptField = terminalEditor.getByLabel("Prompt for the agent");
@@ -51,6 +51,7 @@ test("sensor readings enter idle Chat exactly once without exposing sensor tools
 	await page.waitForSelector("#chat-input:enabled");
 	const source = page.getByRole("combobox", { name: "Sensor input", exact: true });
 	assert.equal(await source.inputValue(), "");
+	assert.equal(await source.locator('option[value="continuation"]').count(), 0);
 	for (const width of [1280, 360]) {
 		await page.setViewportSize({ width, height: 900 });
 		const [select, find, group] = await page.evaluate(() => ["#chat-sensor", "#chat-search-toggle", ".chat-conversation-tools"]
@@ -162,10 +163,10 @@ test("sensor readings enter idle Chat exactly once without exposing sensor tools
 	assert.deepEqual(rounds.at(-1).messages.at(-1), { role: "user", content: [{ type: "text", text: "What changed?" }, ...parts.slice(1)] });
 
 	// Wake a receiver that is already idle on an empty queue, using a real cross-tab delivery notification.
-	await source.selectOption("microphone");
 	await sensors.evaluate(async () => new SensorDeliveryQueue(await vfsReady, "microphone")
 		.deliver("Discard this transcript", new Date().toISOString()));
 	await sensors.locator("#sensor-transcripts li").filter({ hasText: "Discard this transcript" }).getByRole("button").click();
+	await source.selectOption("microphone");
 	await sensors.evaluate(async () => new SensorDeliveryQueue(await vfsReady, "microphone")
 		.deliver("First transcript", new Date().toISOString()));
 	await page.locator(".chat-reply-model").nth(3).waitFor();

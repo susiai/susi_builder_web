@@ -90,22 +90,13 @@ function agentProfiles(config) {
 	if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error("Invalid agent profiles.");
 	const flags = readToolAvailability(agents.toolAvailability, agents.toolAvailabilityVersion);
 	const connectors = (config.mcpServers ?? []).flatMap(server => server.tools);
-	return Object.fromEntries(agentProfileDefaults.map(({ id }) => [id, resolveAgentProfile(id, saved, flags[id], connectors)]));
+	return Object.fromEntries(agentProfileDefaults.map(({ id }) => [id, resolveAgentProfile(id, id === "chat" ? { ...saved, chat: WorkspaceConfigStore.chatProfile(config) } : saved, flags[id], connectors)]));
 }
 
-// All three legacy columns and connector grants move together under the configuration store's lock.
-function storeAgentProfiles(config, profiles) {
+function savedAgentProfile(config, id) {
 	const agents = config.agents ??= {};
-	const records = agents.profiles ??= {};
-	for (const { id, description, instructions, tools, sensors } of Object.values(profiles)) {
-		const record = records[id] ??= {};
-		Object.assign(record, { useCase: description, systemPrompt: instructions, tools });
-		if (sensors !== undefined) record.sensors = sensors;
-		for (const legacy of ["description", "instructions", "capabilities"]) delete record[legacy];
-	}
-	delete agents.toolAvailability;
-	delete agents.toolAvailabilityVersion;
-	for (const server of config.mcpServers ?? []) for (const tool of server.tools) delete tool.profiles;
+	const profiles = agents.profiles ??= {};
+	return profiles[id] ??= {};
 }
 
 async function readAgentProfiles(store) {
@@ -214,14 +205,13 @@ async function readAgentToolDescriptions() {
 
 // App exports carry the Builder choices from the time they were created.
 async function seedChatToolSettings(store, profileId) {
-	if (typeof chatToolDefaults === "undefined" || (await store.read()).agents !== undefined) return;
+	if (typeof chatToolDefaults === "undefined") return;
 	const seed = chatToolDefaults.profile;
 	const flags = readToolAvailability(seed ? {} : chatToolDefaults, 2)[profileId];
 	if (!seed && !flags) return;
-	await store.update(config => {
-		if (config.agents !== undefined) return;
+	await store.readOrCreate(() => {
 		const profile = resolveAgentProfile(profileId, seed ? { [profileId]: seed } : {}, flags);
-		return { ...config, agents: { profiles: { [profileId]: {
+		return { agents: { profiles: { [profileId]: {
 			useCase: profile.description, systemPrompt: profile.instructions, tools: profile.tools
 		} } } };
 	});
@@ -244,13 +234,13 @@ async function writeAgentSettings(changes, expected = {}, store) {
 	store ??= new WorkspaceConfigStore(await window.vfsReady);
 	const saved = await store.update(config => {
 		const settings = agentSettings(config);
-		const descriptions = settings.toolDescriptions;
+		const descriptions = { ...config.agents?.toolDescriptions };
 		if (limitChanged && Object.hasOwn(expected, 'maxToolCalls') &&
 			settings.maxToolCalls !== expected.maxToolCalls && settings.maxToolCalls !== changes.maxToolCalls) {
 			throw new Error('Maximum tool calls changed in another page. Reload this page to review the latest limit.');
 		}
 		for (const [name, description] of edits) {
-			const current = descriptions[name] ?? defaults.get(name);
+			const current = settings.toolDescriptions[name] ?? defaults.get(name);
 			if (Object.hasOwn(loaded, name) && current !== loaded[name] && current !== description) {
 				throw new Error(`${name} changed in another page. Reload this page to review the latest description.`);
 			}
@@ -273,7 +263,7 @@ async function writeAgentSettings(changes, expected = {}, store) {
 					if (enabled) selected.add(name);
 					else selected.delete(name);
 				}
-				profiles[id].tools = [...selected];
+				savedAgentProfile(config, id).tools = [...selected];
 			}
 			if (profileEdit) {
 				const current = profiles[profileEdit.id];
@@ -284,7 +274,7 @@ async function writeAgentSettings(changes, expected = {}, store) {
 					if (saved !== JSON.stringify(expected.profile.sensors ?? []) && saved !== JSON.stringify(profileEdit.sensors)) {
 						throw new Error("Sensor assignments changed in another page. Reload before saving.");
 					}
-					current.sensors = profileEdit.sensors;
+					savedAgentProfile(config, profileEdit.id).sensors = profileEdit.sensors;
 				}
 				for (const key of ["description", "instructions"]) {
 					if (!Object.hasOwn(profileEdit, key)) continue;
@@ -292,12 +282,12 @@ async function writeAgentSettings(changes, expected = {}, store) {
 					if (current[key] !== expected.profile[key] && current[key] !== profileEdit[key]) {
 						throw new Error("This profile changed in another page. Reload before saving.");
 					}
-					current[key] = profileEdit[key];
+					savedAgentProfile(config, profileEdit.id)[key === "description" ? "useCase" : "systemPrompt"] = profileEdit[key];
 				}
 			}
-			storeAgentProfiles(config, profiles);
 		}
-		const agents = { ...config.agents, toolDescriptions: descriptions };
+		const agents = { ...config.agents };
+		if (edits.length) agents.toolDescriptions = descriptions;
 		if (limitChanged) agents.maxToolCalls = changes.maxToolCalls;
 		return { ...config, agents };
 	});

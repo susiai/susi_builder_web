@@ -1,5 +1,9 @@
 # Repository instructions
 
+## Persisted data
+
+Never migrate existing data. Opening, listing, validating, exporting, or restoring a workspace must preserve stored file names, contents, and configuration formats. Read compatible older formats in memory and report unsupported formats. Install defaults when creating new data or when the user explicitly requests them.
+
 ## Interface design
 
 Beauty matters in the Builder interface. Align the top and bottom edges of input boxes and adjacent action buttons, with labels above the controls. When space is tight, stack the controls with matching left and right edges. Check alignment at wide and narrow widths.
@@ -22,11 +26,15 @@ Write and update the manual in the same change as any change to how SUSI Builder
 
 The Manual browser reads this structure directly. Use a numeric prefix of at least two digits for each chapter and section folder, start each document with a Markdown heading for its visible title, and use relative links between chapters. Add, rename, or remove the chapter and update its links when a page moves. Document the controls users see, practical steps, related search terms, and any technical requirements, limits, or recovery steps.
 
-After changing anything in `vfs-preload/`, run `python3 tools/sync-vfs-preload.py` to refresh the published bundle and raw index. For manual changes it also appends changed chapters to `docs/manual-editions.js` and sets the edition in `docs/js/vfs.js`. Keep previous editions so existing workspaces can recognize an unedited chapter even after missing several updates. Run `python3 tools/sync-chat-assets.py` after the edition changes. Both commands accept `--check`. The workspace installs the Library at `/Library/`.
+After changing anything in `vfs-preload/`, run `python3 tools/sync-vfs-preload.py` to refresh the published bundle and raw index. For manual changes it also appends changed chapters to `docs/manual-editions.js` and sets the edition in `docs/js/vfs.js`. Keep previous published editions as release history. Existing workspace copies are updated only by an explicit reset of default files. Run `python3 tools/sync-chat-assets.py` after the edition changes. Both commands accept `--check`. The workspace installs the Library at `/Library/`.
 
 ## Shared Chat resources
 
 Edit the shared Chat intro in `docs/chat.html`, chat model settings in `docs/configuration_chat_models.html`, and tool settings in `docs/configuration_tools.html`. After changing a marked HTML fragment or a bundled Chat script or stylesheet in `docs/templates/catalog.js`, run `python3 tools/sync-chat-assets.py` to refresh the bundle used when Builder is opened from disk. Use `--check` to verify the bundle.
+
+## JSON model responses
+
+Whenever code expects a model to return JSON, explicitly set `response_format` on the request. For structured chat replies, use `completeForm()` with a strict JSON Schema and a regular expression that validates the entire reply. For local inference, pass the same schema to the decoder through `responseFormat` and enforce it during generation. For audio transcription, send the multipart field `response_format=json`.
 
 ## Browser model inference performance
 

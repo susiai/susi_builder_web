@@ -5,17 +5,8 @@ globalThis.WorkstationToolRegistry = (() => {
         'read_file', 'list_files', 'edit_file', 'write_file', 'rename_file',
         'delete_file', 'copy_file', 'mkdir', 'file_exists', 'search_files'
     ]);
-    const sensorDescriptors = new Map([
-        ["microphone", ["Microphone", "device-audio-input-microphone.svg", "Activate the robot, allow microphone access, then speak and pause."]],
-        ["camera", ["Camera", "device-camera-web.svg", "Activate the robot, allow camera access, then change the scene."]],
-        ["screen", ["Screen", "device-video-display.svg", "Choose a display in the sensor tile and share it to receive changes."]],
-        ["window", ["Window", "application-accessories-text-editor.svg", "Choose a window in the sensor tile and share it to receive changes."]],
-        ["web-text", ["Web page text", "application-help-browser.svg", "A change to the text of a watched page delivers a reading."]],
-        ["web-source", ["Web page source", "mime-text-html.svg", "A change to the source of a watched page delivers a reading."]],
-        ["dom", ["Live page element", "action-system-search.svg", "The selected element in the monitored page delivers changes."]],
-        ["broadcast", ["Channel messages", "device-network-wireless.svg", "Publish a matching message to the configured same-origin channel."]],
-        ["terminal", ["Terminal", "application-utilities-terminal.svg", "Open the Terminal data stack and send a line of text."]]
-    ]);
+    const sensorDescriptors = new Map([...SensorCatalog.definitions].filter(([, def]) => def.mode === "capture")
+        .map(([tag, def]) => [tag, [def.title, def.icon, def.help]]));
     const sensorSources = new Map([...sensorDescriptors].map(([key, [title]]) => [key, title]));
     const sensorLabels = new Map(Array.from(sensorSources, ([source, label]) => ["sensor_" + source.replaceAll("-", "_"), label]));
     const optInTools = new Set(['ask_experts']);

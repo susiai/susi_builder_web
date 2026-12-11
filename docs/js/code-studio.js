@@ -6,7 +6,7 @@ async function mountStudio(workspace) {
 		return features.tableEditor && /\.(parquet|xlsx)$/i.test(path) ? tableEditorUrl(path) : null;
 	}
 	const requested = history.state?.studioEdit?.path ?? new URLSearchParams(location.search).get("file");
-	// A saved Code Studio link may still point to a skill from before the Library migration.
+	// Old bookmarks may point to a skill under /Skills/. Prefer the file at the requested path.
 	const legacySkillLink = workspace.root === "/" && workspace.contains(requested) && requested.startsWith("/Skills/");
 	const requestedTable = !legacySkillLink && workspace.contains(requested) && binaryTableEditorUrl(requested);
 	if (requestedTable) {
@@ -558,7 +558,7 @@ async function mountStudio(workspace) {
 			if (!await persistSession()) throw new Error("Unable to preserve open editor drafts.");
 			const [config, definition] = await Promise.all([
 				readBuilderModelConfig(), readBuilderAgentDefinition("coding"), loadBuilderScript("studio-file-chat.js"),
-				loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
+				loadBuilderScripts("tool-registry.js", "sensor-definitions.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
 			]);
 			signal.throwIfAborted();
 			const configFile = await new WorkspaceConfigStore(vfs).read();

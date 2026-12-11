@@ -2,7 +2,7 @@
 
 Open [Create Robot](https://susi.ai/create_robot.html) in the main menu immediately after [Create App](03-template.md). On smaller screens, choose **Create Robot** from **Go to page**.
 
-On first use, Builder installs the starter archetypes and their wireframes automatically. If you have removed the available models, you can still explore the archetypes. Add an OBJ to `/Library/Wireframe/` in File Explorer and reload the creator to use it.
+A new workspace includes the starter archetypes and their wireframes. The creator reads the profiles saved in that workspace. If you have removed the available models, you can still explore the archetypes. Add an OBJ to `/Library/Wireframe/` in File Explorer and reload the creator to use it.
 
 1. Expand **Choose an archetype** under **Robot identity**. Choose an archetype to load its wireframe, behavior, and function blocks. **Companion** listens for conversation, **Scout** watches for interesting updates, and **Lookout** notices camera changes. Other archetypes help organize knowledge, monitor resources, work on authorized tasks, investigate observations, discover leads, present findings, or reflect on experiences.
 2. Enter a unique **Robot name**. Choose a **Robot icon** from the Library OBJ presets or previously saved copies. The **Companion** profile uses **headroom**, a portrait with sunglasses and a raised eyebrow. After creation, use [Wireframe Designer](05-robot-build-tools/05-robot_build_wireframe.md) to edit the icon for this robot.
@@ -49,7 +49,7 @@ Choose **human** (`human.obj`) for a full-length figure with one hand at the hip
 
 ## Try a starting capability
 
-Open **Capability check** in the Genesis chamber to inspect assignments and follow setup links. Those links open a separate tab so the draft stays open. Choose **Create Robot** and then **Activate Robot** to try a task on its dashboard. For a terminal reading, open the Terminal tile’s **Data stack** and send the text there.
+Open **Capability check** in the Genesis chamber to inspect assignments and follow setup links. Those links open a separate tab so the draft stays open. Choose **Create Robot** and then **Activate Robot** to try a task on its dashboard. For a terminal reading, choose **Open terminal** on the Terminal tile, enter your text and select **Send line**.
 
 | Archetype | First task |
 | --- | --- |

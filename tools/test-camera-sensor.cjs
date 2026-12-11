@@ -198,7 +198,10 @@ test("camera queues the two sampled frames at each threshold crossing and releas
 	await observer.getByRole("button", { name: "Open latest sensor log" }).click();
 	await observer.getByText("Motion received.", { exact: true }).waitFor();
 	assert.equal((await readings())[0].agentReceipts.length, 2, "The connected Chat can still collect the image.");
+	// Delivery is immediate. Automatic cleanup starts when the shared retention grace ends.
+	await chat.clock.setFixedTime(new Date(first.graceUntil));
 	await chat.evaluate(() => connection.abort());
+	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 	await page.waitForFunction(() => !document.querySelector("#camera-readings li"));
 	assert.equal((await readings()).length, 0);
 	for (const path of [first.beforeImagePath, first.imagePath]) {
@@ -207,7 +210,9 @@ test("camera queues the two sampled frames at each threshold crossing and releas
 			catch (error) { return error === "Key not found"; }
 		}, path));
 	}
-	assert.deepEqual(requests[1].at(-1).content, requests[0].at(-1).content);
+	const copies = requests.map(messages => messages.at(-1).content).filter(parts => parts[1].text.includes(first.capturedAt));
+	assert.equal(copies.length, 2);
+	assert.deepEqual(copies[1], copies[0]);
 	await chat.close();
 	await observer.close();
 

@@ -74,11 +74,11 @@ test("gallery ZIP uploads validate before saving and restore apps and independen
 		await vfs.update("/Agents/Nova/Mind/knowledge/seed.md", () => "Lemon tree");
 		await vfs.fileSystem.write("/Agents/Nova/History/record.bin", new Uint8Array([0, 255, 254]));
 		await store.setAwake(robot, true);
+		await store.saveSensorConfig(robot, "terminal", [{ group: "settings", key: "retentionSeconds", before: 60, value: 42 }]);
 		store.channel?.close();
 		return robot.data.instanceId;
 	});
 	const soul = await download(robots, robots.getByRole("button", { name: "Soul extraction for Nova", exact: true }));
-	// Check the extracted filename independently of the importer's legacy support.
 	const archivedPaths = await robots.evaluate(async bytes => {
 		const file = new File([Uint8Array.from(bytes)], "Nova.zip");
 		return (await (await vfsReady).archive.readFolder(file, "agent.json")).entries.map(entry => entry.path);
@@ -89,15 +89,14 @@ test("gallery ZIP uploads validate before saving and restore apps and independen
 		{ path: "Old folder/Knowledge/definition.json", value: "A knowledge file" }
 	]);
 	await upload(robots, "Upload Soul", { name: "Legacy.zip", mimeType: "application/zip", buffer: legacy });
-	await robots.getByText("Imported Legacy.", { exact: true }).waitFor();
-	assert.equal(JSON.parse(await fileValue(robots, "/Agents/Legacy/agent.json")).source, "Automation/Companion");
-	assert.equal(await fileValue(robots, "/Agents/Legacy/Mind/knowledge/definition.json"), "A knowledge file");
-	assert.ok(!await robots.evaluate(async () => (await (await vfsReady).fileSystem.readdir("/Agents/Legacy")).includes("definition.json")));
+	await robots.getByText(/needs an agent.json/).waitFor();
+	assert.ok(!await robots.evaluate(async () => (await (await vfsReady).fileSystem.readdir("/Agents")).includes("Legacy")));
 	await upload(robots, "Upload Soul", soul);
 	await robots.getByText("Imported Nova (2).", { exact: true }).waitFor();
 	const imported = JSON.parse(await fileValue(robots, "/Agents/Nova (2)/agent.json"));
 	assert.notEqual(imported.instanceId, id);
 	assert.equal(imported.awake, false);
+	assert.equal(imported.sensorConfig.terminal.settings.retentionSeconds, 42);
 	assert.deepEqual(imported.robot.emitters, ["question"]);
 	assert.equal(imported.robot.wireframe, "wireframe.obj");
 	assert.equal(await fileValue(robots, "/Agents/Nova (2)/wireframe.obj"), await fileValue(robots, "/Library/Wireframe/headroom.obj"));

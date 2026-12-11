@@ -34,6 +34,7 @@
 		<script defer src="js/agent-defaults.js"></script>
 		<script defer src="js/agent-definitions.js"></script>
 		<script defer src="js/tool-registry.js"></script>
+		<script defer src="js/sensor-definitions.js"></script>
 		<script defer src="js/workstation-tools.js"></script>
 		<script defer src="js/agent-settings.js"></script>
 		<script defer src="js/agent-runtime.js"></script>
@@ -54,6 +55,7 @@
 		<script defer src="js/emitter-activity.js"></script>
 		<script defer src="js/library-search.js"></script>
 		<script defer src="js/vfs-projects.js"></script>
+		<script defer src="js/continuation-sensor.js"></script>
 		<script defer src="js/automation-runtime.js"></script>
 		<script defer src="js/vendor/markdown-it-15.0.3.min.js"></script>
 		<script defer src="js/chat-thinking.js"></script>
@@ -70,7 +72,7 @@
 			<button class="info-button" type="button" id="show-emitters" aria-controls="automation-emitters" aria-haspopup="dialog">Emitters</button>
 			<div class="info-panel" id="automation-guide" popover="hint" role="region" aria-label="Using robot automation">
 				<strong>How do I start a conversation from a sensor?</strong>
-				<p>Choose <a href="create_robot.html">New Robot</a>, pick a template, and select Terminal under <b>Function blocks</b>. Choose <b>Create Robot</b>, then return to Automation, select your robot, and choose <b>Start robot</b>. In <a href="robot_configuration_sensors.html">Sensors</a>, start Terminal and submit a line. Each awake subscriber can queue the reading during its first minute, even while the model is answering. The robot processes queued turns in order.</p>
+				<p>Choose <a href="create_robot.html">New Robot</a>, pick a template, and select Terminal under <b>Function blocks</b>. Choose <b>Create Robot</b>, then return to Automation, select your robot, and choose <b>Start robot</b>. In <a href="robot_configuration_sensors.html">Sensors</a>, start Terminal and submit a line. Each awake subscriber has up to 60 seconds to collect the reading, even while the model is answering. A reading saved in its log can be processed later. The robot processes queued turns in order.</p>
 				<p><b>Start robot</b> enables automatic processing and checks eligible retained readings from subscribed inputs. A paused input resumes with new captures only. A receipt per instance prevents duplicates after a restart or rename. <b>Stop robot</b> interrupts the current reply and pauses automatic work. You can still chat manually and inspect earlier logs. New instances start stopped.</p>
 				<p>A <a href="robot.html">robot dashboard</a> can capture readings and run its agent in one tab. Choose <b>Activate Robot</b> there to request its subscribed, unpaused sensors together. Keep Automation open for replies here. An awake robot can continue using a shared source after the robot that opened it terminates. Each sensor turn ends with a model reply in its log. Reopening Automation resumes unanswered sensor turns. The awake status lists the sensors assigned to this instance. Choose <b>Open latest sensor log</b> to see a delivery while viewing another conversation. The execution status identifies the processing view and its log. Choose <b>Open processing log</b> to inspect that turn. From a sensor log, <b>Open manual conversation</b> returns to the conversation used by the dashboard composer. Choose a timestamp to revisit a conversation or <b>New chat</b> to start another. To delete the selected log and its pending replies, choose the trash button beside <b>New chat</b> and confirm its timestamp. If a model request fails, the log shows the error and the next attempt. Choose <b>Continue reply</b> to retry immediately.</p>
 				<p>For example, send two Terminal observations about a greenhouse within 15 minutes. With the default limits they share a log. After the pause, the configured model writes an experience note with the original event IDs. In a new chat, ask “Search your knowledge for the greenhouse. What changed?”</p>
@@ -102,7 +104,8 @@
 					<span id="chat-project-path"><span id="active-name">Select a robot</span></span>
 					<div class="chat-conversation-tools">
 						<button type="button" id="agent-power" hidden>Start robot</button>
-						<a id="open-capture" href="robot.html" hidden>Live capture status</a>
+						<button type="button" id="renew-continuation-budget" hidden>Renew budget</button>
+						<a id="open-robot-sensors" href="robot.html#robot-sensors-title" hidden>Robot sensors</a>
 						<button type="button" id="open-manual-log" hidden>Open manual conversation</button>
 						<button type="button" id="open-execution-log" hidden>Open processing log</button>
 						<button type="button" id="open-sensor-log" hidden>Open latest sensor log</button>

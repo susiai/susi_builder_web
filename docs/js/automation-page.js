@@ -125,7 +125,7 @@ function showCaptureOwners(queues, names, output, signal) {
 	stream.setAttribute("aria-label", "Current reply");
 	function showControls() {
 		const run = running.get(selectedId);
-		const active = Boolean(log && run?.stamp === log && !run.learning);
+		const active = Boolean(log && run?.stamp === log && !run.learning && run.kind !== "calibration");
 		const busy = !!(run || view?.active);
 		el("delete-log").disabled = !log || view?.active?.log === log || run?.stamp === log;
 		el("chat-send").disabled = busy || !agent || !log || !el("chat-input").value.trim();
@@ -147,7 +147,7 @@ function showCaptureOwners(queues, names, output, signal) {
 		el("retry-learning").hidden = !failure || !agent || !AutomationStorage.awake(agent.data);
 		el("learning-status").textContent = (failure && "Learning paused. " + failure.message) ?? (run?.learning ? "Learning from " + run.learning + "…" : "");
 		const idleStatus = failure && !el("experience-settings").open ? "Learning paused. Open Log settings for details." : "";
-		const runStatus = active ? "Waiting for the robot…" : run?.learning ? "Learning from sensor history…" : run ? "The robot is replying in another log." : "";
+		const runStatus = run?.kind === "calibration" ? "Calibrating continuation urgency…" : active ? "Waiting for the robot…" : run?.learning ? "Learning from sensor history…" : run ? "The robot is replying in another log." : "";
 		status(runStatus || pendingStatus || errors.get(selectedKey()) || view?.failures?.[log] || idleStatus);
 	}
 
@@ -235,7 +235,7 @@ function showCaptureOwners(queues, names, output, signal) {
 		const version = ++revision;
 		const found = await store.instances();
 		if (version !== revision || disposed) return;
-		for (const item of found) execution.checkVersion(item.data.instanceId, item.data.stopVersion ?? 0);
+		for (const item of found) execution.checkVersion(item.data.instanceId, item.data.stopVersion ?? 0, item.data);
 		const current = requestedName === null ? found.find(item => item.data.instanceId === selectedId) ?? found[0]
 			: found.find(item => item.name === requestedName);
 		const nextView = current ? await execution.view(current) : { logs: [], sensorLogs: new Set(), pending: [] };
@@ -296,11 +296,14 @@ function showCaptureOwners(queues, names, output, signal) {
 		if (focusedId) [...list.querySelectorAll("button")].find(button => button.dataset.instanceId === focusedId)?.focus({ preventScroll: true });
 		el("chat-projects-empty").hidden = found.length > 0;
 		el("active-name").textContent = current?.name ?? "Select a robot";
-		el("open-capture").hidden = el("agent-power").hidden = el("agent-state").hidden = !current;
+		el("open-robot-sensors").hidden = el("agent-power").hidden = el("agent-state").hidden = !current;
 		const openSensorLog = el("open-sensor-log");
 		openSensorLog.hidden = !latestSensorLog || latestSensorLog === stamp;
 		openSensorLog.value = latestSensorLog ?? "";
-		if (!current) showSources([]);
+		if (!current) {
+			showSources([]);
+			el("renew-continuation-budget").hidden = true;
+		}
 		if (current) {
 			const policy = sensorHistoryPolicy(current.data), signature = JSON.stringify([id, policy]);
 			if (signature !== shownPolicy) {
@@ -314,11 +317,13 @@ function showCaptureOwners(queues, names, output, signal) {
 			el("agent-power").textContent = awake ? "Stop robot" : "Start robot";
 			const inputs = current.data.sensors.filter(tag => AutomationStorage.acceptsInput(current.data, tag));
 			showSources(inputs.filter(tag => sensorNames.has(tag)));
+			el("renew-continuation-budget").hidden = !(awake && inputs.includes("continuation") && current.data.continuationBudget?.pauseId);
 			el("agent-state").textContent = (awake ? "Automatic processing on" : "Stopped · Manual chat available") +
-				" · Subscriptions: " + (inputs.map(tag => sensorNames.get(tag) ?? tag).join(", ") || "none") +
+				" · Subscriptions: " + (inputs.map(tag => robotSensors.get(tag)?.[0] ?? tag).join(", ") || "none") +
+				(awake && inputs.includes("continuation") ? " · " + continuationSensor.status(current.data) : "") +
 				" · " + pending.length + " pending sensor turn" + (pending.length === 1 ? "" : "s") +
 				(awake ? "" : " · Starting checks retained readings");
-			el("open-capture").href = robotUrl(current.name) + "#robot-sensors-title";
+			el("open-robot-sensors").href = robotUrl(current.name) + "#robot-sensors-title";
 		}
 		el("chat-empty-title").textContent = current ? "Start a conversation" : "Select a robot";
 		el("chat-empty-description").textContent = current ? (stamp ? "Send a message to " + current.name + "." :
@@ -421,6 +426,13 @@ function showCaptureOwners(queues, names, output, signal) {
 		if (event.awake) collect();
 		update();
 	}
+	el("renew-continuation-budget").onclick = async event => {
+		const button = event.currentTarget;
+		button.disabled = true;
+		try { await store.releaseContinuationBudget(agent); await update(); }
+		catch (error) { status(errorText(error)); }
+		finally { button.disabled = false; }
+	};
 	el("agent-power").onclick = async () => {
 		const item = agent;
 		el("agent-power").disabled = true;

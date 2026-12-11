@@ -212,27 +212,12 @@ globalThis.llmClient = (() => {
         const config = normalizeLLMConfig(updated);
         if (!globalThis.llmLocal) return { ...current, ...config };
 
-        const { chatLocalModel, chatLocalDevice } = updated;
         // Older workspaces with no selected model can use the same first-run setup.
         if (!config.chatProvider && !config.model.trim() && config.apihost === DEFAULT_LLM_API_HOST) {
             config.chatProvider = llmLocal.defaultConfig.chatProvider;
             config.thinking = llmLocal.defaultConfig.thinking;
         }
-        const saved = { ...current, ...config };
-        const { chatLocalPrimary, chatLocalFallback } = config;
-        const hasLegacyPrimary = chatLocalPrimary !== undefined || chatLocalModel !== undefined;
-        if (config.chatProvider === "browser" || hasLegacyPrimary || chatLocalDevice !== undefined) {
-            const legacy = llmLocal.localConfig({ chatLocalModel, chatLocalPrimary, chatLocalFallback });
-            saved.chatLocalFallback = legacy.chatLocalFallback;
-            if (hasLegacyPrimary) {
-                saved.chatLocalPrimaryDesktop = config.chatLocalPrimaryDesktop ?? legacy.chatLocalPrimary;
-                saved.chatLocalPrimaryMobile = config.chatLocalPrimaryMobile ?? legacy.chatLocalPrimary;
-            }
-        }
-        delete saved.chatLocalPrimary;
-        delete saved.chatLocalModel;
-        delete saved.chatLocalDevice;
-        return saved;
+        return { ...current, ...config };
     }
 
     // Store model settings only. Credentials remain scoped to their endpoint in the tab.
@@ -357,7 +342,7 @@ globalThis.llmClient = (() => {
                     config.chatLocalPrimaryDesktop = head.chatLocalPrimaryDesktop;
                     config.chatLocalPrimaryMobile = head.chatLocalPrimaryMobile;
                 }
-                Object.assign(config, llmLocal.localConfig(config));
+                Object.assign(config, llmLocal.localConfig({ chatLocalModel: saved.chatLocalModel, ...config }));
             }
             config.defaultWorker = saved.defaultWorker ?? 'default';
             config.workers = saved.workers ?? { [config.defaultWorker]: { models: initialModels(config) } };
@@ -431,14 +416,7 @@ globalThis.llmClient = (() => {
 
         return {
             async read() {
-                const current = await store.read();
-                const config = normalizeWorkspaceLLMConfig(current);
-                if (!current.workers || !current.defaultWorker || Object.keys(config).some(key => current[key] !== config[key]) ||
-                    Object.keys(current).some(key => !Object.hasOwn(config, key))) {
-                    // Normalize the latest settings atomically, retaining unrelated configuration sections.
-                    return resolveConfig(await update());
-                }
-                return resolveConfig(config);
+                return resolveConfig(normalizeWorkspaceLLMConfig(await store.read()));
             },
             async write(changes) {
                 return resolveConfig(await update(changes, true));
@@ -711,7 +689,7 @@ globalThis.llmClient = (() => {
             const { model, message, finishReason, promptTokens, completionTokens } = await browserBackend.generate({
                 model: options.model, webgl2Model: options.webgl2Model, fallbackModel: options.fallbackModel, device: options.device, thinking: options.thinking,
                 stream: options.stream, maxTokens: options.maxTokens, temperature: options.temperature, stopTokens: options.stopTokens,
-                tools: options.tools, toolChoice: options.toolChoice, timeoutMs: options.timeoutMs, cacheConversation: options.cacheConversation,
+                tools: options.tools, toolChoice: options.toolChoice, responseFormat: options.responseFormat, timeoutMs: options.timeoutMs, cacheConversation: options.cacheConversation,
                 messages: this.supportsImages(options) ? await inlineBrowserImages(messages, options) : messages,
                 signal: options.signal, onStatus: options.onStatus, onProgress: options.onProgress,
                 onRestart: options.onRestart, onToken: options.onToken, onReasoning: options.onReasoning
@@ -749,6 +727,7 @@ globalThis.llmClient = (() => {
                 if (stopTokens && stopTokens.length) payload.stop = stopTokens;
             }
             if (tools && tools.length) payload.tools = tools;
+            if (options.responseFormat) payload.response_format = options.responseFormat;
             if (toolChoice) payload.tool_choice = toolChoice;
             const effort = options.apiReasoning?.effort;
             if (reasoningEfforts.includes(effort)) {
@@ -956,6 +935,22 @@ globalThis.llmClient = (() => {
         streamChat(options = {}) { return this.#generateChat(options, true); }
 
         completeChat(options = {}) { return this.#generateChat(options, false); }
+
+        async completeForm({ form, prompt, input, ...options }) {
+            const { name, schema, pattern } = form;
+            const system = [prompt, 'Return only a JSON object matching this schema and regular expression.',
+                JSON.stringify(schema), pattern.source].join('\n');
+            const { message, finishReason } = await this.completeChat({
+                ...options,
+                responseFormat: { type: 'json_schema', json_schema: { name, strict: true, schema } },
+                messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(input) }]
+            });
+            if (message.tool_calls?.length || (finishReason && finishReason !== 'stop') ||
+                typeof message.content !== 'string' || !pattern.test(message.content)) {
+                throw new Error(form.error);
+            }
+            return JSON.parse(message.content);
+        }
 
         async consultExperts({ config, messages, guidance, signal, onProgress }) {
             signal.throwIfAborted();

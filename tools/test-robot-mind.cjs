@@ -67,7 +67,7 @@ test("mind edits survive refreshes and apply to the next turn of a running robot
 	await page.keyboard.press("Enter");
 	await activation.getByRole("button", { name: "Activate Robot" }).click();
 	await help.waitFor({ state: "hidden" });
-	await page.getByLabel("Send a message").fill("First turn");
+	await page.getByRole("textbox", { name: "Send a message", exact: true }).fill("First turn");
 	await Promise.all([
 		page.waitForRequest(request => request.url().startsWith(endpoint) && !!request.postDataJSON()?.messages),
 		page.getByRole("button", { name: "Send", exact: true }).click()
@@ -82,9 +82,11 @@ test("mind edits survive refreshes and apply to the next turn of a running robot
 	await page.getByText("Saved for the next reply.", { exact: true }).waitFor();
 	release();
 	await page.locator("#robot-latest-reply").getByText("Done.").waitFor();
-	await page.getByLabel("Send a message").fill("Second turn");
-	await page.getByRole("button", { name: "Send", exact: true }).click();
-	await page.waitForFunction(() => !document.getElementById("robot-message-input").disabled && !document.getElementById("robot-message-input").value);
+	await page.getByRole("textbox", { name: "Send a message", exact: true }).fill("Second turn");
+	await Promise.all([
+		page.waitForResponse(response => response.url().startsWith(endpoint) && !!response.request().postDataJSON()?.messages),
+		page.getByRole("button", { name: "Send", exact: true }).click()
+	]);
 	assert.equal(prompts.length, 2);
 	assert.match(prompts[0], /Original instructions/);
 	assert.equal(prompts[1], "# Instructions\n\nNew instructions.\nKeep it short.\n\n# Mission\n\nNew mission.\n\n# Plan\n\nCheck the garden.");
@@ -113,20 +115,15 @@ test("the manifest and project tools use the same file-backed Mind", async () =>
 	const fs = require("node:fs"), vm = require("node:vm");
 	const context = vm.createContext({ structuredClone, WorkspaceConfigStore: { defaultChatProfile: {} },
 		llmClient: { requiresToolFreeChat: () => false }, registerRobotEmitterTools() {} });
-	for (const file of ["automation-storage", "tool-registry", "workstation-tools", "agent-settings", "vfs-projects", "automation-runtime"]) {
+	for (const file of ["automation-storage", "tool-registry", "sensor-definitions", "workstation-tools", "agent-settings", "vfs-projects", "automation-runtime"]) {
 		vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../docs/js/" + file + ".js"), "utf8"), context);
 	}
 	const Storage = vm.runInContext("AutomationStorage", context);
-	const paths = ["Mind/Workspace/", "Mind/workspace/", "Mind/Workspace/demo.js", "Mind/workspace/demo.js",
-		"Mind/workspace/demo (1).js", "Mind/Knowledge/knowledge.md", "Mind/workspace/extra.js"];
-	const changes = Storage.mindPathChanges(paths);
-	assert.equal(changes.get("Mind/Workspace/"), null);
-	assert.equal(changes.get("Mind/Workspace/demo.js"), "Mind/workspace/demo.js");
-	assert.equal(changes.get("Mind/workspace/demo.js"), "Mind/workspace/demo (2).js");
-	assert.equal(changes.get("Mind/Knowledge/knowledge.md"), "Mind/knowledge/knowledge.md");
-	assert.ok(!changes.has("Mind/workspace/extra.js"));
-	const oldInstructions = Storage.mindInstructions.replaceAll("workspace/", "Workspace/").replaceAll("knowledge/", "Knowledge/");
-	assert.equal(Storage.updateMindInstructions("Human instructions.\n" + oldInstructions), "Human instructions.\n" + Storage.mindInstructions);
+	for (const mindVersion of [undefined, 1]) {
+		const raw = JSON.stringify({ mindVersion, instanceId: "scout", source: "Automation/Scout", sensors: [] });
+		const fs = { readRobotMind: () => [raw] };
+		await assert.rejects(Storage.loadMind({ fileSystem: fs }, "/Agents/Scout/"), /Unsupported robot Mind layout/);
+	}
 	const root = "/Agents/Scout/";
 	const data = { source: "Automation/Scout", instanceId: "scout", sensors: [], tools: [],
 		systemPrompt: Storage.initialInstructions("Observe."), mission: "Watch.", knowledge: "Front door." };

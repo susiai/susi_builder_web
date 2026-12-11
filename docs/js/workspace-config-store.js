@@ -14,24 +14,11 @@ globalThis.WorkspaceConfigStore = class WorkspaceConfigStore {
         };
     }
 
-    // The old reply definition becomes Chat's instructions. Preserve its other profile settings.
-    static migrateChatProfile(config) {
-        const definition = config.agentDefinitions?.chat;
-        const prompt = definition?.systemPrompt ?? config.systemPrompts?.chat ?? config.systemprompt;
-        if (definition === undefined && prompt === undefined) return false;
-        if (definition !== undefined && typeof definition?.systemPrompt !== "string") {
-            throw new Error("The old Chat definition needs a text systemPrompt in config.json.");
-        }
-        const target = ((config.agents ??= {}).profiles ??= {}).chat ??= {};
-        const retired = "Du bist ein nicht sehr gesprächiger Chatbot, eher mürrisch, wortkarg. Wenn nicht gefragt, antworte nur mit einzelnen Sätzen.";
-        const retiredFallback = definition === undefined && config.systemPrompts?.chat === undefined &&
-            typeof prompt === "string" && prompt.trim() === retired;
-        target.systemPrompt = typeof prompt === "string" && !retiredFallback ? prompt : this.defaultChatProfile.systemPrompt;
-        delete target.instructions;
-        if (config.agentDefinitions) delete config.agentDefinitions.chat;
-        if (config.systemPrompts) delete config.systemPrompts.chat;
-        delete config.systemprompt;
-        return true;
+    static chatProfile(config) {
+        const profile = config.agents?.profiles?.chat ?? {};
+        return { ...profile, systemPrompt: profile.systemPrompt ?? profile.instructions ??
+            config.agentDefinitions?.chat?.systemPrompt ?? config.systemPrompts?.chat ?? config.systemprompt ??
+            this.defaultChatProfile.systemPrompt };
     }
 
     constructor(storage, path = WorkspaceConfigStore.defaultPath) {
@@ -56,16 +43,12 @@ globalThis.WorkspaceConfigStore = class WorkspaceConfigStore {
     }
 
     async read() {
-        const config = WorkspaceConfigStore.parse(await this.#source(), this.#path);
-        return WorkspaceConfigStore.migrateChatProfile(config) ? this.update(() => undefined) : config;
+        return WorkspaceConfigStore.parse(await this.#source(), this.#path);
     }
 
     async readOrCreate(seed) {
         const source = await this.#source();
-        if (source !== undefined) {
-            const config = WorkspaceConfigStore.parse(source, this.#path);
-            return WorkspaceConfigStore.migrateChatProfile(config) ? this.update(() => undefined) : config;
-        }
+        if (source !== undefined) return WorkspaceConfigStore.parse(source, this.#path);
         const saved = await this.updateFromSource(current => current === undefined ? seed() : undefined);
         return WorkspaceConfigStore.parse(saved, this.#path);
     }
@@ -74,9 +57,7 @@ globalThis.WorkspaceConfigStore = class WorkspaceConfigStore {
     async update(transform) {
         const source = await this.updateFromSource(current => {
             const config = WorkspaceConfigStore.parse(current, this.#path);
-            const migrated = WorkspaceConfigStore.migrateChatProfile(config);
-            const next = transform(config);
-            return next === undefined && migrated ? config : next;
+            return transform(config);
         });
         return WorkspaceConfigStore.parse(source, this.#path);
     }

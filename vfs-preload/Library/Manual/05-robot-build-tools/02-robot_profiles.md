@@ -2,6 +2,9 @@
 
 Open [Robot Build Tools → Robot Profiles](https://susi.ai/robot_profiles.html) to define an agent’s initial purpose, instructions, and tools. Choose its inference engine and model in [Chat Models](../07-configuration/01-configuration_chat_models.md).
 
+
+Select **Continuation** under **Sensors** to give future robots from this profile a timer for working toward their mission and plan. Built-in profiles leave it unchecked. The first time a robot activates a sensor, it copies the prompts and settings for that sensor. Select the pencil beside the sensor’s name on the robot dashboard to edit its copy. Set the workspace timing and prompt defaults in [Sensors](03-robot_configuration_sensors.md#continuation-timer).
+
 ## Select and edit a profile
 
 The profile library opens with **Robot archetypes** selected. Set **Show profiles** to **All profiles** to also see **Workspace** (builder, chat, and planner), **Coding Agent**, and **Built-in**. Names are alphabetical within each type. A badge beside the name shows the profile type in both the list and the editor. The list shows the purpose underneath. Choose the radio button beside a name to open its settings. To change the purpose, open **Edit selected purpose** below the table, edit the text, and choose **Save profile**.
@@ -65,9 +68,9 @@ For a decision log, select **chat-summary**, enter “Describe the decision, alt
 
 ## Storage and recovery
 
-**Save profile** writes to the workspace’s `/config.json`. The profiles builder, planner, and chat use `agents.profiles`. Built-in, Coding Agent, and Robot profiles use `agentDefinitions`. The chat profile’s system prompt is `agents.profiles.chat.systemPrompt`. Each user-created definition declares its type with `"kind": "coding"` or `"kind": "automation"`. Opening the profile library adds this field to older definitions. Older workspaces move their creator presets into this library once. If a name is taken, the migrated preset receives a unique key with an `-archetype` suffix. A duplicate receives the type selected under **New profile type**. Each Robot definition includes its starting mission, sensors, and knowledge.
+**Save profile** writes to the workspace’s `/config.json`. The profiles builder, planner, and chat use `agents.profiles`. Built-in, Coding Agent, and Robot profiles use `agentDefinitions`. The chat profile’s system prompt is `agents.profiles.chat.systemPrompt`. Each user-created definition declares its type with `"kind": "coding"` or `"kind": "automation"`. A duplicate receives the type selected under **New profile type**. Each Robot definition includes its starting mission, sensors, and knowledge.
 
-Builder moves existing profile files from `/Agents/` into configuration when the workspace opens. It preserves saved instructions and tool selections and removes the imported files. Older custom prompts without a tool list start with no tools selected. Unrecognized or unreadable files stay available for inspection in Code Studio. The `/Agents/` folder holds persistent Automation instances. Chat and Coding Agent create their agents in memory for each reply.
+Opening the profile library reads the definitions in place. Older custom prompts without a tool list start with no tools selected. Unrecognized or unreadable files stay available for inspection in Code Studio. The `/Agents/` folder holds persistent Automation instances. Chat and Coding Agent create their agents in memory for each reply.
 
 **Restore defaults** fills the editor with the configured defaults when available. Choose **Save profile** to apply them. If another tab changed a field, copy your draft, reload the page, and reapply your edit. You can repair an invalid JSON file in Code Studio.
 

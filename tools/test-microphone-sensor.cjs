@@ -101,7 +101,7 @@ test("microphone captures across pauses, transcribes in order, and drains comple
 	await reply(0, " First reading. ");
 	await waitRequest(1);
 	await reply(1, "Second reading.");
-	await field("delivery").filter({ hasText: "2 in review" }).waitFor();
+	await field("delivery").filter({ hasText: "Ready to deliver · 2" }).waitFor();
 	assert.deepEqual(await field("transcripts").locator(".sensor-reading").allTextContents(), ["Second reading.", "First reading."]);
 	for (const width of [1200, 360]) {
 		await page.setViewportSize({ width, height: 900 });
@@ -116,11 +116,14 @@ test("microphone captures across pauses, transcribes in order, and drains comple
 	await observer.evaluate(async () => {
 		const vfs = await vfsReady, automation = new AutomationStorage(vfs), queue = new SensorDeliveryQueue(vfs, "microphone");
 		await automation.collect(queue, new AbortController().signal);
-		if ((await queue.readings()).length || (await queue.retained()).some(row => row.agentReceipts.length)) throw new Error("Delivered during review");
+		if ((await queue.readings()).length !== 2 || !(await queue.retained()).every(row => row.agentReceipts.length === 1)) throw new Error("Expected both transcripts in Chat and in the subscribed robot’s log");
+		queue.channel?.close();
+		automation.channel?.close();
 	});
 	await newest.getByRole("button", { name: "Delete transcript" }).click();
-	await field("delivery").filter({ hasText: "1 in review" }).waitFor();
+	await field("delivery").filter({ hasText: "Ready to deliver · 1" }).waitFor();
 	assert.equal(await observer.evaluate(() => window.firstDelivery), "First reading.");
+	await field("transcripts").getByRole("button", { name: "Delete transcript" }).click();
 	await field("delivery").filter({ hasText: "Queue empty" }).waitFor();
 	const delivered = await observer.evaluate(async () => {
 		const store = new AutomationStorage(await vfsReady);
@@ -182,22 +185,10 @@ test("robot microphone stacks expire old speech and drain separately for each su
 		}));
 		await vfs.update(queue.path, () => JSON.stringify(stale));
 		await queue.deliver("Recent speech", new Date().toISOString());
-		await vfs.update(queue.path, source => {
-			const rows = JSON.parse(source);
-			rows.at(-1).reviewUntil = Date.now() - 1;
-			return JSON.stringify(rows);
-		});
-		await queue.releaseReviewed();
 		await store.setAwake(first, true);
 		await store.collect(queue, new AbortController().signal);
 		// The first robot still has a pending turn when the next transcript arrives.
 		await queue.deliver("Speech while busy", new Date().toISOString());
-		await vfs.update(queue.path, source => {
-			const rows = JSON.parse(source);
-			rows.at(-1).reviewUntil = Date.now() - 1;
-			return JSON.stringify(rows);
-		});
-		await queue.releaseReviewed();
 		await store.setAwake(first, false);
 		const [recent] = await queue.retained();
 		const log = JSON.parse(await vfs.getasync(store.logPath(first, recent.agentReceipts[0].log)));
@@ -225,9 +216,9 @@ test("robot microphone stacks expire old speech and drain separately for each su
 		await queue.deliver("New custom retention", new Date(now).toISOString());
 		const rows = await queue.retained();
 		queue.channel?.close();
-		return rows.map(row => row.expiresAt - (row.reviewUntil ?? now));
+		return rows.map(row => row.expiresAt - now);
 	});
-	assert.deepEqual(remaining, [300000, 600000]);
+	assert.deepEqual(remaining, [60000]);
 });
 
 test("one transcription setting controls Chat, Code Studio and shared robot microphones", { skip: !chromium }, async t => {

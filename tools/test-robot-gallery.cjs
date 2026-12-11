@@ -108,7 +108,7 @@ test("robot pins survive renames and deletion removes only the confirmed instanc
 	assert.deepEqual(errors, []);
 });
 
-test("opening and restoring an older workspace renames only agent instance definitions", { skip: !chromium }, async t => {
+test("opening, listing and restoring preserve workspace paths and contents", { skip: !chromium }, async t => {
 	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
 		args: ["--disable-gpu", "--single-process", "--no-zygote"] });
 	t.after(() => browser.close());
@@ -116,20 +116,21 @@ test("opening and restoring an older workspace renames only agent instance defin
 	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/robot.html")).href);
 	const result = await page.evaluate(async () => {
 		const databaseName = "agent-filename-test";
-		const old = "/Agents/Automation/definition.json", next = "/Agents/Automation/agent.json";
+		const old = "/Agents/Automation/definition.json";
 		const value = JSON.stringify({ instanceId: "retained", source: "Automation/Scout", useCase: "", systemPrompt: "",
 			sensors: [], pinned: true, awake: false, extra: "Preserved" }, null, 2);
 		const defaults = [
-			{ path: old, value }, { path: "/Agents/Automation/Knowledge/definition.json", value: "My notes" },
+			{ path: old, value }, { path: "/Skills/old.md", value: "# Original" },
+			{ path: "/Agents/Scene.json", value: '{"systemPrompt":"Keep this."}' }, { path: "/Agents/Automation/Knowledge/definition.json", value: "My notes" },
 			{ path: "/config.json", value: JSON.stringify({ codeStudio: { activePath: old, tabs: [{ path: old }] } }) }
 		];
 		let vfs = await VirtualFileSystem.open({ databaseName, loadDefaults: () => defaults });
 		async function inspect() {
-			const [agent] = await AutomationStorage.instances(vfs);
-			const config = JSON.parse(await vfs.getasync("/config.json"));
-			return { agent: agent.name, id: agent.data.instanceId, extra: JSON.parse(await vfs.getasync(next)).extra,
-				note: await vfs.getasync("/Agents/Automation/Mind/knowledge/definition.json"), old: (await vfs.fileSystem.readdir("/Agents/Automation")).includes("definition.json"),
-				active: config.codeStudio.activePath, tab: config.codeStudio.tabs[0].path };
+			await AutomationStorage.instances(vfs, { includeDamaged: true });
+			await AgentDefinitions.openRobotLibrary(vfs);
+			await llmClient.createConfigStore(vfs).read();
+			const records = (await vfs.recovery.read()).entries.filter(entry => !entry.path.endsWith("/"));
+			return records.map(({ path, value }) => ({ path: "/" + path, value })).sort((a, b) => a.path.localeCompare(b.path));
 		}
 		const first = await inspect();
 		const snapshot = await vfs.recovery.read();
@@ -139,9 +140,55 @@ test("opening and restoring an older workspace renames only agent instance defin
 		vfs = await VirtualFileSystem.open({ databaseName, existingOnly: true });
 		const restored = await inspect();
 		vfs.close();
-		return { first, restored };
+		return { first, restored, expected: defaults.sort((a, b) => a.path.localeCompare(b.path)) };
 	});
-	assert.deepEqual(result.first, { agent: "Automation", id: "retained", extra: "Preserved", note: "My notes", old: false,
-		active: "/Agents/Automation/agent.json", tab: "/Agents/Automation/agent.json" });
+	assert.deepEqual(result.first, result.expected);
 	assert.deepEqual(result.restored, result.first);
+});
+
+test("opening existing IndexedDB data preserves its schema and file records", { skip: !chromium }, async t => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
+		args: ["--disable-gpu", "--single-process", "--no-zygote"] });
+	t.after(() => browser.close());
+	const page = await browser.newPage();
+	await page.goto(pathToFileURL(path.resolve(__dirname, "../docs/robot.html")).href);
+	const result = await page.evaluate(async () => {
+		const open = (name, version, create) => new Promise((resolve, reject) => {
+			const req = indexedDB.open(name, version);
+			req.onupgradeneeded = () => create(req.result);
+			req.onsuccess = () => resolve(req.result);
+			req.onerror = () => reject(req.error);
+		});
+		const key = "/old.txt";
+		async function seed(name, version) {
+			const db = await open(name, version, db => {
+				db.createObjectStore("keyValueStore", { keyPath: "id" }).add({ id: key, value: "kept" });
+				if (version === 2) db.createObjectStore("metadata").add({ initialized: true, generation: "existing", revision: 7 }, "state");
+			});
+			db.close();
+		}
+		await seed("test-previous-schema", 1);
+		let error;
+		try { await VirtualFileSystem.open({ databaseName: "test-previous-schema" }); }
+		catch (failure) { error = failure.message; }
+		const old = await open("test-previous-schema", 1);
+		const stores = [...old.objectStoreNames];
+		old.close();
+		await seed("test-file-identity", 2);
+		const vfs = await VirtualFileSystem.open({ databaseName: "test-file-identity" });
+		const handle = await vfs.fileSystem.openFile(key);
+		const original = new TextDecoder().decode(await handle.read(0, 4));
+		const revision = (await vfs.recovery.read()).revision;
+		await vfs.fileSystem.rm(key);
+		await vfs.put(key, "kept");
+		let stale;
+		try { await handle.stat(); } catch (failure) { stale = failure.code; }
+		vfs.close();
+		return { error, stores, original, revision, stale };
+	});
+	assert.match(result.error, /Unsupported workspace database version/);
+	assert.deepEqual(result.stores, ["keyValueStore"]);
+	assert.equal(result.original, "kept");
+	assert.equal(result.revision, 7);
+	assert.equal(result.stale, "ESTALE");
 });

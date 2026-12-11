@@ -16,7 +16,7 @@ test("profile sensor checkboxes store stable tags independently of tool grants a
 	await open("robot_configuration_sensors");
 	await page.waitForSelector("#terminal-toggle:enabled");
 	const tags = await page.locator("h2 .sensor-tag").allTextContents();
-	assert.equal(new Set(tags).size, 9);
+	assert.equal(new Set(tags).size, 10);
 	await open("robot_profiles");
 	const tagBox = tag => page.locator('#profile-sensors input[value="' + tag + '"]');
 	const select = async id => {
@@ -71,6 +71,7 @@ test("profile sensor checkboxes store stable tags independently of tool grants a
 		}
 	}
 	assert.equal(await page.locator("#profile-sensors input:enabled").count(), tags.length);
+	assert.equal(await tagBox("continuation").isChecked(), false);
 	await tagBox("terminal").check();
 	await select("custom:reviewer");
 	await assertDisabled();
@@ -109,10 +110,10 @@ test("profile sensor checkboxes store stable tags independently of tool grants a
 	await page.reload();
 	await select("custom:Automation/status-watch");
 	await assertBadge("Robot");
-	assert.equal((await config()).agentDefinitions["Automation/status-watch"].kind, "automation");
+	assert.equal((await config()).agentDefinitions["Automation/status-watch"].kind, undefined);
 	await select("custom:reviewer");
 	await assertBadge("Coding Agent");
-	assert.equal((await config()).agentDefinitions.reviewer.kind, "coding");
+	assert.equal((await config()).agentDefinitions.reviewer.kind, undefined);
 	await assertDisabled();
 	await page.fill("#profile-prompt", "Review documents.");
 	await save();

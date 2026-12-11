@@ -14,7 +14,7 @@ class ConsoleChat {
     const formatting = "Always put code and shell commands in Markdown code blocks fenced with triple backticks, " +
       "including single-line commands. Put the opening and closing fences on their own lines. " +
       "For Bash commands omit the shell prompt.";
-    await loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js");
+    await loadBuilderScripts("tool-registry.js", "sensor-definitions.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js");
     const workspace = await new WorkspaceConfigStore(await window.vfsReady).read();
     const settings = agentSettings(workspace);
     const profile = agentProfiles(workspace).builder;

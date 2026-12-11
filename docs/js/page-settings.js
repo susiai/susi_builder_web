@@ -19,12 +19,12 @@ const pageSettings = (() => {
 		}
 		notice.textContent = "Could not access page preferences in config.json. " + (error.message || error);
 	}
-	async function update(store, page, changes, fillMissing = false) {
+	async function update(store, page, changes) {
 		// Merge against the latest file inside the VFS transaction, including concurrent edits on the same page.
 		const saved = await store.update(config => {
 			const pages = object(config.pages);
 			const current = object(pages[page]);
-			const next = fillMissing ? { ...changes, ...current } : { ...current, ...changes };
+			const next = { ...current, ...changes };
 			if (JSON.stringify(current) === JSON.stringify(next)) return;
 			return { ...config, pages: { ...pages, [page]: next } };
 		});
@@ -35,11 +35,7 @@ const pageSettings = (() => {
 			const store = new WorkspaceConfigStore(await window.vfsReady);
 			const config = await store.read();
 			const current = object(object(config.pages)[page]);
-			if (Object.keys(legacy).some(key => !Object.hasOwn(current, key))) {
-				try { return await update(store, page, legacy, true); }
-				catch (error) { report(page, error); return { ...legacy, ...current }; }
-			}
-			return current;
+			return { ...legacy, ...current };
 		} catch (error) { report(page, error); return {}; }
 	}
 	async function save(page, changes) {

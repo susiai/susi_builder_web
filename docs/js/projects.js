@@ -299,6 +299,7 @@
 			const dispose = () => lifetime.abort();
 			vfs.addEventListener("reset", dispose, { once: true });
 			window.addEventListener("pagehide", event => { if (!event.persisted) dispose(); }, { signal: lifetime.signal });
+			await loadBuilderScript("sensor-definitions.js");
 			await Promise.all(["automation-storage.js", "robot-common.js", "wireframe-obj.js", "wireframe-preview.js", "robot-gallery.js"].map(path => loadBuilderScript(path)));
 			if (lifetime.signal.aborted) return;
 			const store = new AutomationStorage(vfs);

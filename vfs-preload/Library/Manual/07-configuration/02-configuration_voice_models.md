@@ -19,7 +19,7 @@ Each speech test uses the settings currently shown in its form. You can try an A
 
 If Speech output reports **HTTP 503** with **No synthesis model is enabled**, Brain received the request but has no active synthesis model behind the public model ID. Open your Brain server’s **Text-to-speech Configuration**, add the endpoint that hosts your speech model, and switch that model **On**. For a local Ollama installation, use `http://127.0.0.1:11434/v1` in Brain. Reload the models at the Realtime address, choose the enabled model, and retry **Test speech output**.
 
-- Under **Speech to text**, choose **Test transcription** to see how the model transcribes “And so, my fellow Americans.” To test another language or recording, choose an audio file first. With **Via API**, the endpoint receives the selected file or the built-in sample.
+- Under **Speech to text**, choose **Test transcription** to see how the model transcribes “And so, my fellow Americans.” To test another language or recording, choose an audio file first. With **Via API**, the endpoint receives the selected file or the built-in sample with `response_format=json`. It must return the transcript in the `text` field.
 - Under **Speech output**, edit **Test text** and choose **Test speech output** to hear the selected voice. With **Via API**, the endpoint receives that text. **Stop test** cancels a running transcription or playback.
 
 For Whisper and Chatterbox tests, download the selected local model and runtime first using **Download & apply** for Whisper or **Download & enable** for Chatterbox. After testing an API, choose **Save API settings** to use it in Chat.

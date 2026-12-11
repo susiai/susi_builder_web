@@ -78,6 +78,27 @@ test("all starters explain their grants and setup; a creator draft survives comp
 	await page.waitForURL(/robot\.html\?name=Field%20Scout/);
 	await page.waitForSelector(".capability-body code", { state: "attached" });
 	assert.equal(await panel.locator("code").textContent(), functions);
+	const summary = panel.locator(":scope > summary");
+	assert.equal(await summary.textContent(), "Robot capabilities");
+	assert.equal(await panel.evaluate(el => el.open), false);
+	await page.locator("#robot-tools > summary").click();
+	await page.getByRole("link", { name: "Robot capabilities", exact: true }).click();
+	await panel.getByText(/A change to the text of a watched page/).waitFor();
+	for (const width of [1280, 360]) {
+		await page.setViewportSize({ width, height: 900 });
+		const report = await panel.boundingBox(), banks = await page.locator(".robot-peripherals").boundingBox();
+		assert.equal(report.x, banks.x);
+		assert.equal(report.width, banks.width);
+		assert.ok(report.y + report.height <= banks.y);
+		assert.ok(report.x + report.width <= width);
+	}
+	await summary.click();
+	await page.getByText("Manage robot inputs", { exact: true }).click();
+	const sourceInput = page.locator('#robot-input-choices input[value="web-source"]');
+	await sourceInput.check();
+	await summary.filter({ hasText: "Robot capabilities · 1 needs setup" }).waitFor();
+	await sourceInput.uncheck();
+	await page.waitForFunction(() => document.querySelector("#robot-capabilities > summary").textContent === "Robot capabilities");
 	const data = await page.evaluate(async () => JSON.parse(await (await vfsReady).getasync("/Agents/Field Scout/agent.json")));
 	assert.deepEqual(data.robot.emitters, ["action_log"]);
 	assert.deepEqual(data.sensors, ["web-text"]);

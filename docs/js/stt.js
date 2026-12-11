@@ -353,6 +353,7 @@ const stt = (() => {
 		const body = new FormData();
 		body.append("file", file, name);
 		body.append("model", model);
+		body.append("response_format", "json");
 		const request = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
 		report("Uploading audio and transcribing…");
 		try {

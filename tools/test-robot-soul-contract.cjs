@@ -81,7 +81,7 @@ test("portable robot journals retain questions and resume an interrupted emitter
 			try { await importRobotSoul(store, new File([invalid.blob], "Check.zip")); }
 			catch (error) { rejected.push(error.message); }
 		}
-		return { rejected, count: (await store.instances()).length, aborted, played, requests, interrupted: interrupted.at(-1).tool_call_id, notes, copy: copy.data, name,
+		return { rejected, rawSensors: JSON.parse(await vfs.getasync(store.definitionPath(name))).sensors, count: (await store.instances()).length, aborted, played, requests, interrupted: interrupted.at(-1).tool_call_id, notes, copy: copy.data, name,
 			freshId: copy.data.instanceId !== owner, mesh: await vfs.getasync(store.root(name) + "wireframe.obj") === mesh,
 			results: [originalEvents, clonedEvents].map(rows => rows.map(row => [row.kind, row.id, row.answer])),
 			legacyRows: (await RobotEmitterStore.rows(vfs, emitterActivityPath)).some(row => row.instanceId),
@@ -94,16 +94,16 @@ test("portable robot journals retain questions and resume an interrupted emitter
 	assert.equal(result.results[0].length, 3);
 	assert.deepEqual(result.results[0].map(row => row.slice(0, 2)), result.results[1].map(row => row.slice(0, 2)));
 	assert.deepEqual(result.answers.map(row => row.answer), ["Left", "Right"]);
-	assert.equal(result.legacyRows, false);
+	assert.equal(result.legacyRows, true);
 	assert.equal(result.name, "Original (2)");
 	assert.ok(result.mesh && result.freshId);
 	assert.equal(result.copy.awake, false);
 	assert.equal(result.copy.source, "Automation/Absent");
-	assert.equal(result.copy.schemaVersion, 1);
+	assert.equal(result.copy.schemaVersion, undefined);
 	assert.equal(result.copy.knowledge, "");
 	assert.deepEqual(result.copy.extra, { future: true });
 	assert.deepEqual(result.copy.sensors, ["microphone", "future-input"]);
-	assert.deepEqual(result.copy.legacySensorDescriptors, [{ tag: "microphone", gain: 7 }]);
+	assert.deepEqual(result.rawSensors, [{ tag: "microphone", gain: 7 }, "future-input"]);
 	assert.match(result.notes.join(" "), /future-input/);
 	assert.match(result.notes.join(" "), /Voice Models/);
 	assert.match(result.notes.join(" "), /Sounds\/bell.wav/);

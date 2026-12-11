@@ -57,6 +57,7 @@ test("speech tests submit the displayed model and credentials without changing s
 	assert.equal(calls.length, 2);
 	assert.equal(calls[0].auth, null);
 	assert.match(calls[0].body.toString("latin1"), /name="model"\r\n\r\nsmart/);
+	assert.match(calls[0].body.toString("latin1"), /name="response_format"\r\n\r\njson\r\n/);
 	assert.ok(calls[0].body.includes(Buffer.from("WAVE")));
 	assert.equal(calls[1].auth, "Bearer trial-key");
 	assert.equal(JSON.parse(calls[1].body).session.model, "smart");
@@ -98,12 +99,13 @@ test("speech tests submit the displayed model and credentials without changing s
 	await output.getByRole("button", { name: "Use OpenAI" }).click();
 	assert.equal(await output.getByLabel("Realtime endpoint URL").inputValue(), "https://api.openai.com/v1/realtime");
 	await output.getByLabel("API key", { exact: true }).fill("openai-trial-key");
-	assert.ok(await output.getByLabel("Voice", { exact: true }).isDisabled());
+	const apiVoice = output.getByRole("group", { name: "Realtime API" }).getByLabel("Voice", { exact: true });
+	assert.ok(await apiVoice.isDisabled());
 	await output.getByRole("button", { name: "Use SUSI Brain" }).click();
 	assert.equal(await output.getByLabel("Realtime endpoint URL").inputValue(), realtimeUrl);
 	await output.getByRole("button", { name: "Load models" }).click();
 	await output.getByLabel("Model ID").selectOption("pocket");
-	assert.equal(await output.getByLabel("Voice", { exact: true }).inputValue(), "alba");
+	assert.equal(await apiVoice.inputValue(), "alba");
 	await output.getByLabel("Model ID").selectOption("small");
 	assert.equal(await output.getByLabel("API key", { exact: true }).inputValue(), "");
 	const secretUrl = realtimeUrl + "/client_secrets";

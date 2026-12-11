@@ -3,13 +3,18 @@
 (async () => {
 	const mic = id => document.getElementById("sensor-" + id);
 
-	function bindPrompt(controls, source, overrides) {
+	function bindPrompt(controls, source, overrides, label) {
 		const editor = document.getElementById("sensor-prompt-editor").content.firstElementChild.cloneNode(true);
 		const input = editor.querySelector("textarea"), save = editor.querySelector("button");
 		const status = editor.querySelector("[role=status]");
 		input.id = source + "-agent-prompt";
 		editor.querySelector("label").htmlFor = input.id;
-		let saved = sensorPrompt(source, overrides);
+		if (label) {
+			editor.querySelector("summary").textContent = label;
+			editor.querySelector("label").textContent = label;
+			editor.querySelector(".info-button").remove();
+		}
+		let saved = SensorCatalog.prompt(source, overrides);
 		input.value = saved;
 		input.addEventListener("input", () => {
 			save.disabled = input.value === saved;
@@ -23,7 +28,7 @@
 			const ok = await pageSettings.save("sensorPrompts", { [source]: text });
 			input.readOnly = false;
 			if (ok) {
-				saved = text ?? defaultSensorPrompts[source];
+				saved = text ?? SensorCatalog.prompt(source);
 				input.value = saved;
 			}
 			save.disabled = input.value === saved;
@@ -56,7 +61,7 @@
 			const row = rows.find(row => row.id === select.value);
 			receipts.replaceChildren();
 			expiry.textContent = row ? "Expires " + new Date(sensorExpiry(row)).toLocaleString() + " · " +
-				(row.reviewUntil ? "In review" : row.deliveredTo ? "Delivered to " + row.deliveredTo : row.dismissedAt ? "Dismissed from Chat" : "Available to Chat") : "";
+				(row.deliveredTo ? "Delivered to " + row.deliveredTo : row.dismissedAt ? "Dismissed from Chat" : "Available to Chat") : "";
 			if (!row) return;
 			const items = (row.agentReceipts ?? []).map(receipt =>
 				receipt.skipped ? receipt.name + " · Skipped while busy" :
@@ -104,25 +109,59 @@
 			collect();
 			return queue;
 		};
+		const timing = document.getElementById("continuation-controls");
+		const timerDefinition = SensorCatalog.definitions.get("continuation");
+		const defaults = SensorCatalog.defaults("continuation", { sensors: saved });
+		const timingInputs = [...timing.querySelectorAll("[data-setting]")];
+		for (const input of timingInputs) {
+			const key = input.dataset.setting, spec = timerDefinition.settings[key];
+			Object.assign(input, { min: spec.min, step: spec.step, value: defaults.settings[key] });
+			if (spec.max !== undefined) input.max = spec.max;
+		}
+		timing.onsubmit = async event => {
+			event.preventDefault();
+			if (!timing.reportValidity()) return;
+			const edited = timingInputs.filter(input => input.valueAsNumber !== defaults.settings[input.dataset.setting]);
+			const values = edited.map(input => [input.dataset.setting, input.valueAsNumber]);
+			const changes = Object.fromEntries(values.map(([key, value]) => [timerDefinition.settings[key].path[1], value]));
+			const ok = !values.length || await pageSettings.save("sensors", changes);
+			if (ok) Object.assign(defaults.settings, Object.fromEntries(values));
+			document.getElementById("continuation-saved").textContent = ok ? "Timing saved." : "Could not save timing.";
+		};
+		const help = timing.parentElement.lastElementChild;
+		for (const field of Object.values(timerDefinition.prompts).reverse()) bindPrompt(help, field.path[1], prompts, field.label);
 		const microphoneQueue = queueFor("microphone");
 		const microphone = createSensorCapture(microphoneQueue);
-		function restoreNumber(field, value) {
-			if (Number.isInteger(value) && value >= +field.min && value <= +field.max) field.value = value;
-		}
-
-		function bindSensor(field, sensor, name, readSettings, elements) {
-			const controls = field("controls");
+		function bindSensor(field, sensor, name, elements) {
+			const controls = field("controls"), source = sensor.queue.sensor;
+			const definition = SensorCatalog.definitions.get(source);
+			const defaults = SensorCatalog.defaults(source, { sensors: saved }).settings;
+			const inputs = [...controls.querySelectorAll("[data-setting]")];
+			for (const input of inputs) {
+				const key = input.dataset.setting, spec = definition.settings[key];
+				if (spec.type === "number") Object.assign(input, { min: spec.min, max: spec.max, step: spec.step });
+				if (input.value === input.defaultValue) input.value = spec.type === "urls" ? defaults[key].join("\n") : defaults[key];
+			}
 			const tag = document.createElement("code");
 			tag.className = "sensor-tag";
 			tag.textContent = sensor.queue.sensor;
 			controls.closest("section").querySelector("h2").append(" ", tag);
 			bindPrompt(controls, sensor.queue.sensor, prompts);
 			function settings() {
-				const changes = readSettings?.() ?? {};
-				if (readSettings) void pageSettings.save("sensors", changes);
-				return changes;
+				const values = { ...defaults }, changes = {};
+				for (const input of inputs) {
+					const key = input.dataset.setting, spec = definition.settings[key];
+					const value = spec.type === "urls" ? webWatchUrls(input.value) : spec.type === "number" ? input.valueAsNumber : input.value.trim();
+					if (!SensorCatalog.validValue(spec, value)) throw new Error("Invalid " + spec.label + ".");
+					values[key] = value;
+					const [, section, nested] = spec.path;
+					if (nested) (changes[section] ??= {})[nested] = value;
+					else changes[section] = value;
+				}
+				if (inputs.length) void pageSettings.save("sensors", changes);
+				return values;
 			}
-			if (readSettings) controls.addEventListener("change", () => {
+			controls.addEventListener("change", () => {
 				try {
 					if (controls.checkValidity()) { settings(); field("error").textContent = ""; }
 				} catch (error) { field("error").textContent = error.message || String(error); }
@@ -130,25 +169,17 @@
 			bindSensorActivation(field, sensor, name, () => startConfiguredSensor(sensor, settings(), elements), lifetime.signal);
 		}
 
-		restoreNumber(mic("threshold"), saved.thresholdDb);
-		restoreNumber(mic("pause"), saved.pauseMs);
 		bindQueue(mic, microphoneQueue);
-		bindSensor(mic, microphone, "microphone", () => ({ thresholdDb: mic("threshold").valueAsNumber, pauseMs: mic("pause").valueAsNumber }));
+		bindSensor(mic, microphone, "microphone");
 		microphone.addEventListener("change", () => {
 			mic("pending").textContent = microphone.pending ? `Awaiting transcription · ${microphone.pending}` : "";
 		});
 		for (const name of ["camera", "screen", "window"]) {
 			const field = id => document.getElementById(name + "-" + id);
-			const thresholdKey = name + "ThresholdPercent";
-			const intervalKey = name + "IntervalMs";
 			const queue = queueFor(name);
 			const sensor = createSensorCapture(queue);
-			restoreNumber(field("threshold"), saved[thresholdKey]);
-			restoreNumber(field("interval"), saved[intervalKey]);
 			bindQueue(field, queue);
-			bindSensor(field, sensor, name, () => ({
-				[thresholdKey]: field("threshold").valueAsNumber, [intervalKey]: field("interval").valueAsNumber
-			}));
+			bindSensor(field, sensor, name);
 			sensor.addEventListener("change", () => {
 				field("level").textContent = sensor.percent === null ? "" : `Image changed · ${sensor.percent.toFixed(1)}%`;
 			});
@@ -157,14 +188,8 @@
 			const field = id => document.getElementById(name + "-" + id);
 			const queue = queueFor(name);
 			const sensor = createSensorCapture(queue);
-			const options = saved[name] || {};
-			const urls = field("urls"), interval = field("interval");
-			if (Array.isArray(options.urls)) urls.value = options.urls.join("\n");
-			restoreNumber(interval, options.seconds);
 			bindQueue(field, queue, label);
-			bindSensor(field, sensor, label, () => ({
-				[name]: { urls: webWatchUrls(urls.value), seconds: interval.valueAsNumber }
-			}));
+			bindSensor(field, sensor, label);
 			sensor.addEventListener("change", () => {
 				const rows = (sensor.session?.pages ?? []).map(page => {
 					const row = document.createElement("li");
@@ -175,26 +200,18 @@
 				field("pages").replaceChildren(...rows);
 			});
 		}
-		for (const [name, label, keys] of [
-			["dom", "live page element", ["address", "selector", "attribute"]],
-			["broadcast", "channel messages", ["name", "type"]]
-		]) {
+		for (const [name, label] of [["dom", "live page element"], ["broadcast", "channel messages"]]) {
 			const field = id => document.getElementById(name + "-" + id);
 			const queue = queueFor(name);
 			const sensor = createSensorCapture(queue);
-			for (const key of keys) {
-				if (typeof saved[name]?.[key] === "string") field(key).value = saved[name][key];
-			}
 			bindQueue(field, queue, name === "dom" ? "element" : "channel");
-			bindSensor(field, sensor, label, () => ({
-				[name]: Object.fromEntries(keys.map(key => [key, field(key).value.trim()]))
-			}), { container: field("page") });
+			bindSensor(field, sensor, label, { container: field("page") });
 		}
 		const terminalField = id => document.getElementById("terminal-" + id);
 		const terminalQueue = queueFor("terminal");
 		const terminal = createSensorCapture(terminalQueue);
 		bindQueue(terminalField, terminalQueue);
-		bindSensor(terminalField, terminal, "terminal", null, {
+		bindSensor(terminalField, terminal, "terminal", {
 			form: terminalField("prompt"), input: terminalField("input"), send: terminalField("send")
 		});
 	} catch (failure) { mic("error").textContent = "Could not open Sensors. " + (failure.message || failure); }

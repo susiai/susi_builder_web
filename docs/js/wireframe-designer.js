@@ -194,7 +194,7 @@
 			const [config, definition] = await Promise.all([
 				readBuilderModelConfig(), readBuilderAgentDefinition("coding"),
 				loadBuilderScript("studio-file-chat.js"),
-				loadBuilderScripts("tool-registry.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
+				loadBuilderScripts("tool-registry.js", "sensor-definitions.js", "workstation-tools.js", "agent-settings.js", "agent-runtime.js")
 			]);
 			const configFile = await new WorkspaceConfigStore(vfs).read();
 			const profile = agentProfiles(configFile).builder;

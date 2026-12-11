@@ -8,7 +8,7 @@ const { test } = require("node:test");
 
 function fixture(config) {
 	const runtime = vm.createContext({ structuredClone, TextEncoder, TextDecoder, URL, URLSearchParams, EventTarget, location: new URL("https://susi.ai/") });
-	for (const name of ["vfs", "workspace-config-store", "skills", "library-search", "tool-registry", "workstation-tools", "chat-services", "llm-client"]) {
+	for (const name of ["vfs", "workspace-config-store", "skills", "library-search", "tool-registry", "sensor-definitions", "workstation-tools", "chat-services", "llm-client"]) {
 		vm.runInContext(fs.readFileSync(path.join(__dirname, "../docs/js", name + ".js"), "utf8"), runtime);
 	}
 	const files = new Map([["/config.json", JSON.stringify(config)]]);
@@ -40,7 +40,7 @@ function fixture(config) {
 	return { files, lookup, vfs, activation: new runtime.LibraryFileActivation(vfs), skills: new runtime.SkillLibrary(vfs) };
 }
 
-test("legacy relative skills and nested Library files share one persisted selection", async () => {
+test("Library edits preserve stored relative skill selections", async () => {
 	const { files, activation, skills } = fixture({ pages: { skills: {
 		enabled: ["nested/review.md", "../Notebook/memo.md"], file: "nested/review.md" }, library: { sort: "name" } } });
 	const skill = "/Library/Skills/nested/review.md";
@@ -50,8 +50,8 @@ test("legacy relative skills and nested Library files share one persisted select
 	assert.deepEqual([...await activation.readEnabled()], [skill, notebook, archive]);
 	await Promise.all([activation.setEnabled(notebook, false), activation.setEnabled(archive, false)]);
 	const saved = JSON.parse(files.get("/config.json")).pages;
-	assert.deepEqual(saved.skills, { file: "nested/review.md" });
-	assert.deepEqual(saved.library, { sort: "name", enabled: [skill], disabled: [notebook, archive] });
+	assert.deepEqual(saved.skills, { enabled: ["nested/review.md", "../Notebook/memo.md"], file: "nested/review.md" });
+	assert.deepEqual(saved.library, { sort: "name", enabled: [], disabled: [notebook, archive] });
 	assert.deepEqual([...await skills.readEnabled()], ["nested/review.md"]);
 	assert.equal((await skills.search("layout")).total, 1);
 	await skills.setEnabled("nested/review.md", false);

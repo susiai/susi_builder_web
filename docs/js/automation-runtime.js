@@ -27,6 +27,34 @@ async function buildRobotReplyTools(profile, data, saved, model, vfs, signal, bi
 		enabledTools: toolFree ? new Set() : enabledTools }, toolFree ? undefined : saved, signal);
 	if (!toolFree) {
 		registerRobotEmitterTools(registry, output, saved, agent, guard, play, data);
+		if (Object.keys(data.sensorConfig ?? {}).length) {
+			registry.register({ type: "function", function: { name: "read_sensor_configuration",
+				description: "Read this robot’s activated sensors with their prompts and typed settings.",
+				parameters: { type: "object", properties: {}, additionalProperties: false }
+			} }, async () => (await store.definition(agent)).sensorConfig ?? {});
+			const settingValue = { anyOf: [{ type: "number" }, { type: "string" }, { type: "array", items: { type: "string" } }] };
+			registry.register({ type: "function", function: { name: "edit_sensor_setting",
+				description: "Change one setting on this robot. Read its sensor configuration first and supply the previous value. Only the operator can set the autonomous step limit.",
+				parameters: { type: "object", properties: { sensor: { type: "string" }, key: { type: "string" }, previous: settingValue, value: settingValue },
+					required: ["sensor", "key", "previous", "value"], additionalProperties: false }
+			} }, async ({ sensor, key, previous, value }, { signal }) => {
+				if (SensorCatalog.definitions.get(sensor)?.settings[key]?.operatorOnly) throw new Error("Only the operator can change this setting.");
+				await store.saveSensorConfig(agent, sensor, [{ group: "settings", key, before: previous, value }], signal);
+				return "Sensor setting saved.";
+			});
+			registry.register({ type: "function", function: { name: "read_sensor_prompts",
+				description: "Read this robot’s saved sensor instructions, keyed by prompt name.",
+				parameters: { type: "object", properties: {}, additionalProperties: false }
+			} }, async () => SensorCatalog.savedPrompts(await store.definition(agent)));
+			registry.register({ type: "function", function: { name: "edit_sensor_prompt",
+				description: "Edit one of this robot’s activated sensor prompts. Use read_sensor_prompts to get its key and current text first.",
+				parameters: { type: "object", properties: { key: { type: "string" }, previous: { type: "string" }, prompt: { type: "string" } },
+					required: ["key", "previous", "prompt"], additionalProperties: false }
+			} }, async ({ key, previous, prompt }, { signal }) => {
+				await store.saveSensorPrompt(agent, key, previous, prompt, signal);
+				return "Sensor prompt saved.";
+			});
+		}
 	}
 	const tools = registry.listTools(agentSettings(saved).toolDescriptions)
 		.filter(tool => tool.function.name !== "ask_experts" || llmClient.hasExpertPanel(model));
@@ -130,7 +158,7 @@ class AutomationRuntime {
 		});
 	}
 
-	async runReply(agent, stamp, { prompt, pending, manual = false, expected, signal, onToken, onRound, onRestart = onRound, onReasoning, onStatus, onToolStart, onToolResult, onSaved, onPromptSaved }) {
+	async runReply(agent, stamp, { prompt, pending, manual = false, continuation = false, expected, signal, onToken, onRound, onRestart = onRound, onReasoning, onStatus, onToolStart, onToolResult, onSaved, onPromptSaved }) {
 		const store = this.storage;
 		const path = store.logPath(agent, stamp);
 		const data = await store.definition(agent);
@@ -154,8 +182,19 @@ class AutomationRuntime {
 		async function save(complete = false) {
 			const next = JSON.stringify(messages);
 			signal.throwIfAborted();
-			const files = [store.runGuard(agent, !!pending && !manual)];
-			if (selectConversation) files.push(store.conversationEdit(agent, stamp, !pending && !sensorObservations(all).length));
+			const files = [store.runGuard(agent, continuation || (!!pending && !manual), current => {
+				if (continuation) {
+					continuationSensor.checkSubscription(agent, current, selectConversation);
+					// Charge exactly once, in the same commit that appends the autonomous prompt.
+					if (selectConversation) continuationSensor.chargeStep(current);
+				}
+				if ((selectConversation || complete) && AutomationStorage.acceptsInput(current, "continuation")) {
+					// A new turn supersedes the old timer, including when a tab closes mid-reply.
+					current.continuation = { log: stamp };
+					return JSON.stringify(current, null, 2);
+				}
+			})];
+			if (selectConversation) files.push(store.conversationEdit(agent, stamp, !continuation && !pending && !sensorObservations(all).length, undefined, { turn: true }));
 			if (pending && complete) files.push({ action: "update", path: store.root(agent.name) + "pending.json", update: previous => {
 				const queue = JSON.parse(previous ?? "[]");
 				if (!queue.some(ticket => sameSensorTicket(ticket, pending))) throw new Error("The reading was already handled.");
@@ -164,7 +203,7 @@ class AutomationRuntime {
 			await store.fs.updateWithFiles(path, previous => {
 				signal.throwIfAborted();
 				const current = JSON.parse(previous);
-				if (JSON.stringify(current.slice(0, end)) !== baseline) throw new Error("The conversation changed. Reopen this log.");
+				if ((continuation && selectConversation && current.length !== end) || JSON.stringify(current.slice(0, end)) !== baseline) throw new Error("The conversation changed. Reopen this log.");
 				// New deliveries can already own the tail. Insert this reply before their prompts.
 				return JSON.stringify([...messages, ...current.slice(end)]);
 			}, files);
@@ -225,7 +264,7 @@ class AutomationRuntime {
 		const observations = sensorObservations(history);
 		const latest = observations.at(-1);
 		const readingText = latest?.index === history.length - 1 ? latest.row.text : undefined;
-		if (observations.length) history = recentSensorContext(history);
+		if (observations.length || continuation) history = recentSensorContext(history);
 		if (toolFree) {
 			const question = history.findLast(message => message.role === "user")?.content;
 			const query = String(readingText ?? (typeof question === "string" ? question : question?.[0]?.text) ?? "").slice(0, 200);
@@ -309,14 +348,15 @@ class AutomationExecution {
 		return "Waiting for a sensor reply.";
 	}
 
-	checkVersion(id, version) {
+	checkVersion(id, version, data) {
 		const run = this.runs.get(id);
-		if (run && run.version !== version) run.controller.abort();
+		if (run && (run.version !== version || (data && ["calibration", "continuation"].includes(run.kind) &&
+			(!AutomationStorage.acceptsInput(data, "continuation") || run.after !== data.inputSubscriptions?.continuation?.after)))) run.controller.abort();
 	}
 
 	async hosted(agent, log, kind, controller, task) {
 		const id = agent.data.instanceId;
-		const run = { stamp: log, version: agent.data.stopVersion ?? 0, controller, text: "",
+		const run = { stamp: log, kind, after: agent.data.inputSubscriptions?.continuation?.after, version: agent.data.stopVersion ?? 0, controller, text: "",
 			...(kind === "learning" && { learning: log }) };
 		const key = "execution/" + encodeURIComponent(id) + "/" + this.host + "/" + kind + "/" + log;
 		try {
@@ -335,7 +375,7 @@ class AutomationExecution {
 	async reply(agent, log, options) {
 		const controller = new AbortController();
 		const signal = AbortSignal.any([controller.signal, this.signal]);
-		return this.hosted(agent, log, options.pending ? "sensor" : "manual", controller, async run => {
+		return this.hosted(agent, log, options.continuation ? "continuation" : options.pending ? "sensor" : "manual", controller, async run => {
 			const callbacks = this.beginReply(run, agent, log, options);
 			let failure, saved = false;
 			try {
@@ -441,7 +481,11 @@ class AutomationExecution {
 						await this.reply(agent, sensorTicket(ticket).log, { pending: ticket });
 						return true;
 					}
-					return this.maintain(agent);
+					if (await this.maintain(agent)) return true;
+					if (!inbox.length && agent.data.sensorConfig?.continuation && AutomationStorage.acceptsInput(agent.data, "continuation")) {
+						try { return await continuationSensor.step(this, agent); }
+						catch (error) { if (error.code !== "ESTALE" && !this.signal.aborted) throw error; }
+					}
 				});
 			} while (more && !this.signal.aborted);
 		} finally { this.draining.delete(id); }

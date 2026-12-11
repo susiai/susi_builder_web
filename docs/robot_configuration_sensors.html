@@ -4,14 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
-		<title>Web Page, Browser Event, Audio and Video Sensors · SUSI Builder</title>
-		<meta name="description" content="Configure sensor prompts, record sensor tags in agent profiles, and deliver speech, image changes, web events, or terminal input to an idle chat." />
-		<meta name="keywords" content="sensor prompt, agent profile sensor tags, terminal input sensor, MutationObserver, DOM change detection, BroadcastChannel, cross-tab events, web page monitoring, screen capture, microphone sensor" />
+		<title>Robot Continuation, Web, Audio and Video Sensors · SUSI Builder</title>
+		<meta name="description" content="Set a robot’s continuation timer from model urgency, customize sensor prompts, and deliver speech, image changes, web events, or terminal input." />
+		<meta name="keywords" content="continuation sensor, urgency timer, sensor prompt, agent profile sensor tags, terminal input sensor, MutationObserver, DOM change detection, BroadcastChannel, cross-tab events, web page monitoring, screen capture, microphone sensor" />
 		<link rel="canonical" href="https://susi.ai/robot_configuration_sensors.html" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://susi.ai/robot_configuration_sensors.html" />
-		<meta property="og:title" content="Web Page, Browser Event, Audio and Video Sensors · SUSI Builder" />
-		<meta property="og:description" content="Configure sensor prompts, record sensor tags in agent profiles, and deliver speech, image changes, web events, or terminal input to an idle chat." />
+		<meta property="og:title" content="Robot Continuation, Web, Audio and Video Sensors · SUSI Builder" />
+		<meta property="og:description" content="Set a robot’s continuation timer from model urgency, customize sensor prompts, and deliver speech, image changes, web events, or terminal input." />
 		<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any" />
 		<link rel="stylesheet" href="css/webstation.css" />
@@ -20,6 +20,7 @@
 		<style>
 			.sensor-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 13rem)) max-content; align-items: end; gap: .85rem; }
 			.sensor-controls :is(input, button) { height: 2.75rem; }
+			#continuation-controls { grid-template-columns: repeat(2, minmax(0, 15rem)) max-content; }
 			.terminal-prompt { grid-template-columns: minmax(0, 1fr) max-content; max-width: 46rem; padding: 1rem; border: 1px solid var(--color-border); background: var(--color-surface-inset); }
 			.terminal-prompt input { font-family: var(--font-mono); }
 			.sensor-state { display: flex; flex-wrap: wrap; gap: .45rem 2rem; }
@@ -41,7 +42,7 @@
 			.web-watch-controls textarea { min-height: 4.5rem; resize: vertical; }
 			.web-watch-pages { overflow-wrap: anywhere; }
 			#dom-page iframe { width: 100%; height: 20rem; border: 1px solid var(--color-border); }
-			@media (max-width: 40rem) { .sensor-controls { grid-template-columns: minmax(0, 1fr); } }
+			@media (max-width: 40rem) { .sensor-controls, #continuation-controls { grid-template-columns: minmax(0, 1fr); } }
 			@media (max-width: 40rem) { .sensor-prompt-editor button { width: 100%; } }
 		</style>
 		<script defer src="js/context-help.js"></script>
@@ -52,6 +53,7 @@
 		<script defer src="js/page-settings.js"></script>
 		<script defer src="js/transformer-model-assets.js"></script>
 		<script defer src="js/stt.js"></script>
+		<script defer src="js/sensor-definitions.js"></script>
 		<script defer src="js/sensors.js"></script>
 		<script defer src="js/camera-sensor.js"></script>
 		<script defer src="js/webfetch.js"></script>
@@ -70,10 +72,10 @@
 		<iframe id="site-menu" title="Pages" src="navigation.html#sensors"></iframe>
 		<header>
 			<h1>Sensors</h1>
-			<p>A sensor waits for an event, such as a pause in speech or a change on a web page. Configure sources here, then turn them on from a <a href="robot.html">robot dashboard</a>. You can also start a source here. Both pages show the same reading stack.
+			<p>Capture sensors wait for events such as a pause in speech or a change on a web page. The <a href="#continuation-heading">Continuation sensor</a> lets a robot wake itself on a timer. Configure sources here, then turn them on from a <a href="robot.html">robot dashboard</a>. You can also start a capture source here. Both pages show the same reading stack.
 				To have an idle conversation respond to each reading, open <a href="chat.html" target="_blank" rel="noopener">Chat in another tab</a> and choose the source under <b>Sensor input</b>.</p>
 			<div class="with-info">
-				<p>The tag beside each sensor name identifies it in <a href="robot_profiles.html#profile-sensors">Robot Profiles</a>.</p>
+				<p>Set workspace defaults here. A robot copies each sensor’s prompts and settings when it first activates that input. To edit that robot’s copy, open its <a href="robot.html">dashboard</a> and select the pencil beside the sensor’s name. The tag beside each sensor name identifies it in <a href="robot_profiles.html#profile-sensors">Robot Profiles</a>.</p>
 				<button class="info-button" type="button" interestfor="sensor-tag-guide" aria-label="How to assign sensor tags to an agent"><span aria-hidden="true">ⓘ</span></button>
 			</div>
 			<div class="info-panel" id="sensor-tag-guide" popover="hint" role="region" aria-labelledby="sensor-tag-title">
@@ -88,7 +90,7 @@
 				<details class="sensor-retention">
 					<summary>Retention and delivery receipts</summary>
 					<form class="sensor-controls">
-						<label>Keep new readings (seconds)<input type="number" min="1" max="2592000" step="1" required /></label>
+						<label>Keep new readings (seconds)<input type="number" min="1" max="60" step="1" required /></label>
 						<button type="submit">Save retention</button>
 					</form>
 					<p class="saved" role="status"></p>
@@ -112,24 +114,24 @@
 			<div class="info-panel" id="sensor-prompt-guide" popover="hint" role="region" aria-labelledby="sensor-prompt-title">
 				<strong id="sensor-prompt-title">What does the agent receive?</strong>
 				<p>An event starts a turn in the connected Chat or awake Automation agent. For text readings, the first model request contains the saved sensor prompt, a completed sensor tool call, and its result. For Camera, Screen, and Window, the user message itself carries the prompt, capture time, measured change, and images in before-and-after order.</p>
-				<p>Automation uses the prompt saved at capture when it collects the reading after review. A manually connected Chat uses the prompt saved when it takes the reading. The model replies in the Automation log, including a brief assessment when the event calls for no action.</p>
+				<p>Each robot uses its own saved prompt when it collects the reading. It copies the workspace default on first activation of that input. A manually connected Chat uses the prompt saved when it takes the reading. The model replies in the Automation log, including a brief assessment when the event calls for no action.</p>
 			</div>
 			<div class="info-panel" id="sensor-queue-guide" popover="hint" role="region" aria-labelledby="sensor-queue-title">
 				<strong id="sensor-queue-title">What does “Ready to deliver” mean?</strong>
-				<p>This source has a completed, timestamped reading. After review, receivers can collect a reading during its first minute on the stack. Busy robots queue it for their next turn. Automatic cleanup checks for remaining subscribers after one minute.</p>
+				<p>This source has a completed, timestamped reading. Each receiver has up to 60 seconds to collect it. A busy robot can collect it immediately and process its saved copy later. At expiry, the reading leaves the shared stack for every receiver.</p>
 				<p>Chat advances its queue after saving a reading. The dismiss button skips the oldest available reading for Chat. Automation agents can still collect that reading until it expires.</p>
-				<p>Open <b>Retention and delivery receipts</b> beneath a source to inspect its readings, expiry times and agent logs. Each receipt records the instance ID and name at delivery and the session timestamp. After consolidation, use that timestamp to find the note in the instance’s Mind/knowledge folder. The retention period starts after review and defaults to 60 seconds for microphone transcripts and one hour for other sources. Change the duration before a test, for example to 10 seconds or 86,400 seconds. Expiry removes the source reading, receipts and snapshot together. Saved conversations keep their copies.</p>
+				<p>Open <b>Retention and delivery receipts</b> beneath a source to inspect its readings, expiry times and agent logs. Each receipt records the instance ID and name at delivery and the session timestamp. After consolidation, use that timestamp to find the note in the instance’s Mind/knowledge folder. Retention starts when the reading enters the stack. Every sensor defaults to 60 seconds. Choose a shorter duration if needed, from 1 to 59 seconds. Expiry removes the source reading, receipts and snapshot together. Saved conversations keep their copies.</p>
 			</div>
-			<p>Each sensor lists its retained readings newest first. Choose <b>Delete</b> beside a reading during its 10-second review window to stop delivery to Chat and Automation. Camera, Screen, and Window automatically remove a delivered reading and its source images when all subscribed instances have collected it and any connected Chat has finished with it. A stopped subscriber can still collect the images before expiry. Saved conversations keep their copies.</p>
+			<p>Each sensor lists its retained readings newest first. Choose <b>Delete</b> beside a retained reading to stop further delivery to Chat and Automation. Camera, Screen, and Window remove each reading and its source images together at expiry. A stopped subscriber can still collect the images before expiry. Saved conversations keep their copies.</p>
 			<section aria-labelledby="microphone-heading">
 				<h2 id="microphone-heading"><img src="icons/device-audio-input-microphone.svg" alt="" /> Microphone</h2>
 				<p>The microphone uses the workspace <a href="configuration_voice_models.html#speech-to-text">Voice Models → Transcription method</a>, shared with Chat and Code Studio. With Local Whisper or Via API, sound above the threshold starts a recording and a pause ends it. With system speech recognition, the browser detects phrases. Each final transcript becomes a reading.
 					The default prompt asks the agent to check whether the speaker is addressing it and whether the words matter to its mission. For example, a reminder agent can answer “When is my appointment?” during a conversation with its user and ignore the same question in a TV advert.</p>
 				<form class="sensor-controls" id="sensor-controls">
 					<div><label for="sensor-threshold">Sound threshold (dBFS)</label>
-						<input type="number" id="sensor-threshold" min="-60" max="-6" value="-36" required /></div>
+						<input type="number" id="sensor-threshold" data-setting="thresholdDb" min="-60" max="-6" value="-36" required /></div>
 					<div><label for="sensor-pause">Pause length (ms)</label>
-						<input type="number" id="sensor-pause" min="200" max="5000" value="750" required /></div>
+						<input type="number" id="sensor-pause" data-setting="pauseMs" min="200" max="5000" value="750" required /></div>
 					<button type="submit" id="sensor-toggle" disabled>Turn on microphone</button>
 				</form>
 				<p role="status" class="sensor-state"><span>Microphone · <strong id="sensor-activity">Off</strong></span>
@@ -142,16 +144,16 @@
 				<p id="sensor-delivery" role="status">Loading microphone readings…</p>
 				<div id="sensor-next" hidden>
 					<h4>Transcripts</h4>
-					<p>Newest first. You have 10 seconds to delete a new transcript before Chat or Automation can collect it. Deleting a retained transcript stops further deliveries. Conversations that already received it keep their copies.</p>
+					<p>Newest first. Chat and Automation can collect each completed transcript immediately if it contains text. Deleting a retained transcript stops further deliveries. Conversations that already received it keep their copies.</p>
 					<ul class="sensor-stack" id="sensor-transcripts" aria-label="Microphone transcripts"></ul>
 
 					<button id="sensor-dismiss" type="button">Dismiss oldest available transcript from Chat</button>
 				</div>
 			</section>
 			<details><summary>How do I test the microphone sensor?</summary>
-				<p>Configure speech to text in Voice Models. Turn on the microphone here and allow access. Say “Add milk to the shopping list,” then pause. The transcript appears in the stack for review. After 10 seconds, a connected receiver can collect it. Speak again to add a second reading.</p>
+				<p>Configure speech to text in Voice Models. Turn on the microphone here and allow access. Say “Add milk to the shopping list,” then pause. As soon as the transcript contains text and is final, a connected receiver can collect it. Speak again to add a second reading.</p>
 				<p>For Local Whisper or Via API, if quiet speech is missed, lower the threshold from −36 to −45 dBFS. If room noise starts recordings, raise it toward −25 dBFS. Increase the pause length to keep a sentence together. Turn the microphone off to change these settings.</p>
-				<p>Turning the sensor off or leaving this page releases the microphone and cancels unfinished recordings. A robot clears a transcript from its tile when it receives it. The shared stack retains the entry for at least one minute before automatic cleanup. Unclaimed transcripts expire 60 seconds after review by default.</p>
+				<p>Turning the sensor off or leaving this page releases the microphone and cancels unfinished recordings. A robot clears a transcript from its tile when it receives it. The shared stack retains each entry for up to one minute. Unclaimed transcripts expire after 60 seconds by default.</p>
 			</details>
 			<section aria-labelledby="camera-heading">
 				<h2 id="camera-heading"><img src="icons/device-camera-web.svg" alt="" /> Camera</h2>
@@ -164,9 +166,9 @@
 				</div>
 				<form class="sensor-controls" id="camera-controls">
 					<div><label for="camera-threshold">Image change threshold (%)</label>
-						<input type="number" id="camera-threshold" min="1" max="100" step="1" value="10" required /></div>
+						<input type="number" id="camera-threshold" data-setting="thresholdPercent" min="1" max="100" step="1" value="10" required /></div>
 					<div><label for="camera-interval">Check every (ms)</label>
-						<input type="number" id="camera-interval" min="125" max="86400000" value="250" required /></div>
+						<input type="number" id="camera-interval" data-setting="intervalMs" min="125" max="86400000" value="250" required /></div>
 					<button type="submit" id="camera-toggle" disabled>Turn on camera</button>
 				</form>
 				<p class="sensor-state"><span>Camera · <strong id="camera-activity" role="status">Off</strong></span>
@@ -187,7 +189,7 @@
 				<p>Turn on the camera and allow access. Hold the scene still, then move your hand across it.
 					With the default threshold, the camera queues a reading when at least 10% of the sampled image changes.
 					The camera rearms when the change falls below your threshold.</p>
-				<p>To see the agent respond, keep this tab open. In <a href="robot_build_automation.html" target="_blank" rel="noopener">Automation in another tab</a>, start the instance and look for Camera in its <b>Awake</b> status. The first frame supplies the baseline. A threshold crossing appears under <b>Camera motion events</b>. After the 10-second review window, each awake subscriber can collect it. The pair leaves the stack after the last receiver is finished. Choose <b>Open latest sensor log</b> in Automation to see the prompt, both images, and the reply.</p>
+				<p>To see the agent respond, keep this tab open. In <a href="robot_build_automation.html" target="_blank" rel="noopener">Automation in another tab</a>, start the instance and look for Camera in its <b>Awake</b> status. The first frame supplies the baseline. A threshold crossing appears under <b>Camera motion events</b>. Each awake subscriber can collect the image pair immediately. The pair leaves the stack when its retention period expires. Choose <b>Open latest sensor log</b> in Automation to see the prompt, both images, and the reply.</p>
 				<p><b>Check every (ms)</b> sets the wait between comparisons. The default 250 ms allows about four checks per second. A longer interval does less work and can miss brief movements.</p>
 				<p>Use the live percentage to tune sensitivity. Turn the camera off, lower the threshold to catch smaller
 					movements, or raise it if lighting changes trigger readings. Turning the camera off or leaving the page
@@ -198,9 +200,9 @@
 				<p>Choose an entire monitor to watch. When enough of its image changes, compare the before-and-after captures to see which part of the display changed. The default prompt asks the agent to focus on its mission and ignore unrelated notifications.</p>
 				<form class="sensor-controls" id="screen-controls">
 					<div><label for="screen-threshold">Image change threshold (%)</label>
-						<input type="number" id="screen-threshold" min="1" max="100" step="1" value="10" required /></div>
+						<input type="number" id="screen-threshold" data-setting="thresholdPercent" min="1" max="100" step="1" value="10" required /></div>
 					<div><label for="screen-interval">Check every (ms)</label>
-						<input type="number" id="screen-interval" min="125" max="86400000" value="250" required /></div>
+						<input type="number" id="screen-interval" data-setting="intervalMs" min="125" max="86400000" value="250" required /></div>
 					<button type="submit" id="screen-toggle" disabled>Turn on screen</button>
 				</form>
 				<p class="sensor-state"><span>Screen · <strong id="screen-activity" role="status">Off</strong></span>
@@ -222,9 +224,9 @@
 				<p>Choose one application window to watch. The sensor captures the window before and after a change. The default prompt asks the agent to distinguish meaningful updates, such as a build failure, from scrolling or a blinking caret.</p>
 				<form class="sensor-controls" id="window-controls">
 					<div><label for="window-threshold">Image change threshold (%)</label>
-						<input type="number" id="window-threshold" min="1" max="100" step="1" value="10" required /></div>
+						<input type="number" id="window-threshold" data-setting="thresholdPercent" min="1" max="100" step="1" value="10" required /></div>
 					<div><label for="window-interval">Check every (ms)</label>
-						<input type="number" id="window-interval" min="125" max="86400000" value="250" required /></div>
+						<input type="number" id="window-interval" data-setting="intervalMs" min="125" max="86400000" value="250" required /></div>
 					<button type="submit" id="window-toggle" disabled>Turn on window</button>
 				</form>
 				<p class="sensor-state"><span>Window · <strong id="window-activity" role="status">Off</strong></span>
@@ -255,9 +257,9 @@
 				<p>Watch a page’s title and readable text. The default prompt compares the before and after excerpts at the watched URL. An agent tracking support deadlines can act on a revised date and ignore an unrelated advert.</p>
 				<form class="sensor-controls web-watch-controls" id="web-text-controls">
 					<div class="web-watch-urls"><label for="web-text-urls">Page URLs (one per line)</label>
-						<textarea id="web-text-urls" rows="2" placeholder="https://example.org/releases" spellcheck="false" required></textarea></div>
+						<textarea id="web-text-urls" data-setting="urls" rows="2" placeholder="https://example.org/releases" spellcheck="false" required></textarea></div>
 					<div><label for="web-text-interval">Check every (seconds)</label>
-						<input type="number" id="web-text-interval" min="5" max="86400" value="60" required /></div>
+						<input type="number" id="web-text-interval" data-setting="seconds" min="5" max="86400" value="60" required /></div>
 					<button type="submit" id="web-text-toggle" disabled>Turn on page text</button>
 				</form>
 				<p class="sensor-state">Web page text · <strong id="web-text-activity" role="status">Off</strong></p>
@@ -279,9 +281,9 @@
 				<p>Watch the fetched source of an HTML page or a text response. The default prompt compares changes to links, markup, or data fields, including a download URL that changes while its label stays the same.</p>
 				<form class="sensor-controls web-watch-controls" id="web-source-controls">
 					<div class="web-watch-urls"><label for="web-source-urls">Page URLs (one per line)</label>
-						<textarea id="web-source-urls" rows="2" placeholder="https://example.org/releases" spellcheck="false" required></textarea></div>
+						<textarea id="web-source-urls" data-setting="urls" rows="2" placeholder="https://example.org/releases" spellcheck="false" required></textarea></div>
 					<div><label for="web-source-interval">Check every (seconds)</label>
-						<input type="number" id="web-source-interval" min="5" max="86400" value="60" required /></div>
+						<input type="number" id="web-source-interval" data-setting="seconds" min="5" max="86400" value="60" required /></div>
 					<button type="submit" id="web-source-toggle" disabled>Turn on page source</button>
 				</form>
 				<p class="sensor-state">Web page source · <strong id="web-source-activity" role="status">Off</strong></p>
@@ -311,11 +313,11 @@
 				<p>Watch the text or an attribute of one element in an embedded app. A MutationObserver reports changes as the app makes them. The default prompt distinguishes a count changing from “1 open” to “0 open” from a counter disappearing during a redraw.</p>
 				<form class="sensor-controls" id="dom-controls">
 					<div class="dom-page-address"><label for="dom-address">Same-origin page URL</label>
-						<input id="dom-address" value="browser-lab.html" required /></div>
+						<input id="dom-address" data-setting="address" value="browser-lab.html" required /></div>
 					<div><label for="dom-selector">CSS selector</label>
-						<input id="dom-selector" value="#lab-status" required /></div>
+						<input id="dom-selector" data-setting="selector" value="#lab-status" required /></div>
 					<div><label for="dom-attribute">Attribute (optional)</label>
-						<input id="dom-attribute" placeholder="Leave empty for text" /></div>
+						<input id="dom-attribute" data-setting="attribute" placeholder="Leave empty for text" /></div>
 					<button type="submit" id="dom-toggle" disabled>Turn on live page element</button>
 				</form>
 				<p class="sensor-state">Live page element · <strong id="dom-activity" role="status">Off</strong></p>
@@ -343,9 +345,9 @@
 				<p>Listen for events published by a Builder tab or worker on a named broadcast channel. Each matching message can start a chat turn. The default prompt tells the agent to follow the instruction in that message.</p>
 				<form class="sensor-controls" id="broadcast-controls">
 					<div><label for="broadcast-name">Channel name</label>
-						<input id="broadcast-name" value="webstation.runs.v1" required /></div>
+						<input id="broadcast-name" data-setting="name" value="webstation.runs.v1" required /></div>
 					<div><label for="broadcast-type">Message type (optional)</label>
-						<input id="broadcast-type" value="changed" /></div>
+						<input id="broadcast-type" data-setting="type" value="changed" /></div>
 					<button type="submit" id="broadcast-toggle" disabled>Turn on channel messages</button>
 				</form>
 				<p class="sensor-state">Channel messages · <strong id="broadcast-activity" role="status">Off</strong></p>
@@ -399,6 +401,22 @@
 					<ul class="sensor-stack" id="terminal-readings" aria-label="Terminal input history, newest first"></ul>
 					<button id="terminal-dismiss" type="button">Dismiss oldest available reading from Chat</button>
 				</div>
+			</section>
+			<section aria-labelledby="continuation-heading">
+				<h2 id="continuation-heading">Continuation <code class="sensor-tag">continuation</code></h2>
+				<p>Let an awake robot decide when to take its next step toward the goal in <code>mission.md</code> and <code>plan.md</code>. Continuation is off by default. Assign it under <b>Manage robot inputs</b> on the robot dashboard, then keep that dashboard or Automation open.</p>
+				<form class="sensor-controls" id="continuation-controls">
+					<div><label for="continuation-factor">Wait at urgency 0.5 (minutes)</label>
+					<input type="number" id="continuation-factor" data-setting="waitMinutes" value="10" min="0.001" step="any" required /></div>
+					<div><label for="continuation-max-steps">Maximum autonomous steps per sequence</label>
+					<input type="number" id="continuation-max-steps" data-setting="maxSteps" value="8" min="1" step="1" required /></div>
+					<button type="submit">Save timing</button>
+				</form>
+				<p id="continuation-saved" role="status"></p>
+				<details><summary>How does urgency set the next wake-up?</summary>
+					<p>After each completed turn, the model fills in a JSON form with one numeric field, for example <code>{"urgency":0.5}</code>. Browser and API models receive the same response pattern. At 0 the robot waits indefinitely. At 1 it can act immediately. For other scores the wait in minutes is the timing factor multiplied by (1 − urgency) / urgency. With the default factor of 10, urgency 0.25 waits 30 minutes and urgency 0.5 waits 10 minutes.</p>
+					<p>When the wait ends, the robot receives the continuation prompt in its conversation. A new completed turn recalibrates the timer. Each robot starts with a budget of eight automatic steps by default. If another step is needed when the budget is spent, choose <b>Renew budget</b> on the robot’s Continuation tile or in Automation. An urgency of 0 ends the sequence and puts the robot at rest. To change an existing timer, select the pencil beside <b>Continuation</b> on that robot’s dashboard.</p>
+				</details>
 			</section>
 		</main></div>
 	</body>

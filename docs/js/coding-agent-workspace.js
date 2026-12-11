@@ -23,9 +23,9 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		} catch { /* A stored path can still be displayed when it cannot be opened. */ }
 	}
 
-	function readPreferences(migrate) {
+	function readPreferences(includeBrowserPreferences) {
 		const legacy = {};
-		if (migrate) try {
+		if (includeBrowserPreferences) try {
 			const project = localStorage.getItem("webstation.chat.active-project.v1");
 			if (isVfsPreviewFolder(project)) legacy.project = project;
 		} catch { /* Older browser preferences are optional. */ }
