@@ -105,6 +105,48 @@ test("WASM prefers the complete CPU runtime and can open an older speech install
 	assert.equal(gpu.modules.factory, sharedFactory);
 });
 
+test("a missing speech file downloads once, reports progress and reopens offline", async () => {
+	const { assets, context } = browser(() => {});
+	const files = ["cached", "missing"].map(name => ({ name, path: "/Models/" + name, size: 3, url: "https://example.test/" + name }));
+	const stored = new Map([[files[0].path, new Blob(["one"])]]);
+	const vfs = { fileSystem: { mkdir: async () => {} }, getasync: async path => stored.get(path),
+		put: async (path, value) => stored.set(path, value) };
+	const requests = [], progress = [];
+	Object.assign(context, { Response, TransformStream, fetch: async url => {
+		requests.push(url);
+		return new Response("two");
+	} });
+	assets.read = (vfs, files) => Promise.all(files.map(file => vfs.getasync(file.path)));
+	const load = () => assets.loadSpeechModel(vfs, files, "wasm", "Voice", message => progress.push(message), new AbortController().signal);
+	const first = await load();
+	assert.equal(await first.files.cached.text(), "one");
+	assert.equal(await first.files.missing.text(), "two");
+	assert.ok(progress.some(message => /Downloading Voice.*100%/.test(message)));
+	assert.match(progress.at(-1), /Loading Voice/);
+	progress.length = 0;
+	await load();
+	assert.equal(progress.length, 1);
+	assert.deepEqual(requests, [files[1].url]);
+});
+
+test("unavailable automatic system speech falls back locally, explicit voice choices and permission failures do not", async () => {
+	const { assets, context } = browser(() => {});
+	const tts = vm.runInContext("tts", context);
+	let failure = "voice-unavailable", loads = 0;
+	context.window.SpeechSynthesisUtterance = class {};
+	context.window.speechSynthesis = { getVoices: () => [], speak: speech => speech.onerror({ error: failure }) };
+	context.pageSettings = { read: async () => ({}) };
+	context.navigator.language = "de-DE";
+	assets.loadSpeechModel = async () => { loads++; throw new Error("local model requested"); };
+	const settings = await tts.activeSettings();
+	const speak = choice => tts.play(null, choice, "Guten Tag", new AbortController().signal);
+	await assert.rejects(speak(settings), /local model requested/);
+	await assert.rejects(speak({ ...settings, automatic: false }), /voice-unavailable/);
+	failure = "not-allowed";
+	await assert.rejects(speak(settings), /blocked/);
+	assert.equal(loads, 1);
+});
+
 test("Whisper retries setup with the same files, then transfers each recording once", async () => {
 	const app = browser(data => data.modules ? (data.wasmThreads > 1 ? { error: "pool failure" } : { ready: true }) : { text: "Hello" });
 	assert.equal(await app.transcribe(), "Hello");

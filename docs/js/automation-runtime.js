@@ -367,6 +367,12 @@ class AutomationExecution {
 		const id = agent.data.instanceId;
 		const run = { stamp: log, kind, after: agent.data.inputSubscriptions?.continuation?.after, version: agent.data.stopVersion ?? 0, controller, text: "",
 			...(kind === "learning" && { learning: log }) };
+		run.onStatus = message => {
+			if (run.stage !== message && this.runs.get(id) === run) {
+				run.stage = message;
+				this.refresh();
+			}
+		};
 		const key = "execution/" + encodeURIComponent(id) + "/" + this.host + "/" + kind + "/" + log;
 		try {
 			return await sensorProcessing.run(this.store.vfs, key, async () => {

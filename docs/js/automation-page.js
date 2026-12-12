@@ -148,7 +148,7 @@ function showCaptureOwners(queues, names, output, signal) {
 		el("learning-status").textContent = (failure && "Learning paused. " + failure.message) ?? (run?.learning ? "Learning from " + run.learning + "…" : "");
 		const idleStatus = failure && !el("experience-settings").open ? "Learning paused. Open Log settings for details." : "";
 		const runStatus = run?.kind === "calibration" ? "Calibrating continuation urgency…" : active ? "Waiting for the robot…" : run?.learning ? "Learning from sensor history…" : run ? "The robot is replying in another log." : "";
-		status(runStatus || pendingStatus || errors.get(selectedKey()) || view?.failures?.[log] || idleStatus);
+		status(run?.stage || runStatus || pendingStatus || errors.get(selectedKey()) || view?.failures?.[log] || idleStatus);
 	}
 
 	function unfinished(messages) {
@@ -390,9 +390,10 @@ function showCaptureOwners(queues, names, output, signal) {
 				run.thinking.begin(thinking);
 				redraw();
 			},
-			onRestart() { run.text = ""; run.thinking?.restart(); redraw(); },
-			onReasoning(text) { run.thinking?.append(text); redraw(); },
-			onToken(text) { run.thinking?.finish(); run.text += text; redraw(); }
+			onStatus(message) { run.stage = message; redraw(); },
+			onRestart() { run.stage = ""; run.text = ""; run.thinking?.restart(); redraw(); },
+			onReasoning(text) { run.stage = ""; run.thinking?.append(text); redraw(); },
+			onToken(text) { run.stage = ""; run.thinking?.finish(); run.text += text; redraw(); }
 		};
 	}
 

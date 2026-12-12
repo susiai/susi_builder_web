@@ -40,7 +40,8 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 		input.placeholder = awake ? "" : "Activate Robot to send a message";
 		if (activationHelp.hidden && activationDialog.open) activationDialog.close();
 		input.disabled = send.disabled = !view || !awake || switching;
-		if (running?.kind === "calibration") showState("generating", "Calibrating continuation urgency…");
+		if (running?.stage) showState("generating", running.stage);
+		else if (running?.kind === "calibration") showState("generating", "Calibrating continuation urgency…");
 		else if (running?.learning) showState("learning", "Learning from sensor history…");
 		else if (!running) {
 			if (externalBusy) showState("shared", view.active.host + " · " + view.active.kind + " in another tab");

@@ -52,6 +52,7 @@ test("microphone captures across pauses, transcribes in order, and drains comple
 			else assert.deepEqual([box.x, box.width], [first.x, first.width]);
 		}
 	}
+	await page.evaluate(() => pageSettings.save("speech", { provider: "off" }));
 	await start();
 	await field("error").filter({ hasText: "Configure speech to text" }).waitFor();
 	const endpoint = "https://sensor.example/v1/audio/transcriptions";

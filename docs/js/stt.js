@@ -144,7 +144,13 @@ const stt = (() => {
 		return globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 	}
 
+	function withDefaults(settings) {
+		if (Object.keys(settings).length) return settings;
+		return { provider: "browser", model: "whisper-tiny", device: "wasm", language: "auto" };
+	}
+
 	function providerFor(settings) {
+		settings = withDefaults(settings);
 		if (settings.robotMicrophoneMethod === "system") return "system";
 		if (["system", "api", "off"].includes(settings.provider)) return settings.provider;
 		return models.some(model => model.id === settings.model) ? "browser" : "off";
@@ -174,7 +180,7 @@ const stt = (() => {
 	}
 
 	async function activeSettings(vfs) {
-		const settings = await pageSettings.read("speech");
+		const settings = withDefaults(await pageSettings.read("speech"));
 		const provider = providerFor(settings);
 		if (provider === "system") {
 			if (!systemRecognizer()) throw new Error("System speech recognition is unavailable in this browser. Choose another transcription method in Voice Models.");
@@ -190,7 +196,6 @@ const stt = (() => {
 		const model = models.find(item => item.id === settings.model);
 		if (!model || !["wasm", "webgpu"].includes(settings.device)) return;
 		if (model.webgpuOnly && (settings.device !== "webgpu" || !navigator.gpu)) return;
-		if ((await missingAssets(vfs, model, settings.device, true)).length) return;
 		return { provider: "browser", model, device: settings.device, language: model.englishOnly ? "en" :
 			languages.has(settings.language) ? settings.language : "auto" };
 	}
@@ -483,15 +488,8 @@ const stt = (() => {
 		}
 		try {
 			if (!session.worker) {
-				report(`Loading ${model.label} with ${device.toUpperCase()}…`);
-				const files = assets(model);
-				const [{ modules, wasm }, weights] = await Promise.all([
-					transformerModelAssets.readSpeechRuntime(vfs, device), transformerModelAssets.read(vfs, files)
-				]);
-				request.throwIfAborted();
-				if (!wasm || weights.some(blob => !blob)) throw new Error("Whisper files are missing. Download the model again in Voice Models.");
-				const setup = { modules, wasm, device, modelId: `Xenova/${model.id}`, dtype: model.dtype ?? "q8",
-					files: Object.fromEntries(files.map(({ name }, index) => [name, weights[index]])) };
+				const loaded = await transformerModelAssets.loadSpeechModel(vfs, assets(model), device, model.label, report, request);
+				const setup = { ...loaded, device, modelId: `Xenova/${model.id}`, dtype: model.dtype ?? "q8" };
 				session.worker = await transformerModelAssets.startSpeechWorker(runWorker, setup, request, reportProgress);
 			}
 			const { text } = await transformerModelAssets.speechWorkerRequest(session.worker, { sampleRate, audio: samples,
@@ -761,7 +759,7 @@ const stt = (() => {
 		.map(asset => asset.path.slice(1)));
 	return { models, modelPaths, languages, missingAssets, activeSettings, download, transcribe, close, audioMimeType,
 		apiDefaults, apiFormSettings, readApiKey, saveApiSettings, clearApiKey, systemRecognizer, createSystemRecognition,
-		providerFor, saveSettings, watchSettings, recognizeOnce,
+		withDefaults, providerFor, saveSettings, watchSettings, recognizeOnce,
 		createDictation: createSpeechDictation, transcribeWithProgress, loadMicrophoneWorklet, microphoneWave, maxRecordingBytes,
 		audioAccept: ["audio/*", ...Object.keys(audioTypes).map(extension => "." + extension)].join(",") };
 })();

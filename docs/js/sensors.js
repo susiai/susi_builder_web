@@ -428,8 +428,13 @@ class MicrophoneSensor extends EventTarget {
 		try {
 			while (session.clips.length && !signal.aborted) {
 				const { audio, capturedAt } = session.clips.shift();
-				const text = await stt.transcribe(this.vfs, settings, audio, undefined, signal, { allowEmpty: true });
+				const text = await stt.transcribe(this.vfs, settings, audio, message => {
+					if (signal.aborted || settings.provider !== "browser") return;
+					session.transcription = message;
+					this.updated();
+				}, signal, { allowEmpty: true });
 				signal.throwIfAborted();
+				session.transcription = "";
 				await this.queue.deliver(text, capturedAt, signal);
 				if (signal.aborted) return;
 				this.pending--;

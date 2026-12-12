@@ -11,7 +11,7 @@ File chat uses the Builder profile and model configured in [Robot Profiles](02-r
 
 Use UTF-8 OBJ files with vertices and line segments or polygon faces. Every Builder OBJ preview draws a transparent wireframe. Faces appear as outlines, so you can see the edges on the far side as the model turns. Materials and textures are ignored. The preview supports up to 2 million characters, 20,000 vertices, and 20,000 unique edges per file. If an AI edit produces invalid geometry, the status explains the error and the robot keeps its previous shape.
 
-To explore the **Philosopher** preset, open `/Library/Wireframe/brain.obj` and set **Rotation speed** to zero. Set **Azimuth** to −52° and **Elevation** to 2° to face the faceted processor and follow its circuit traces across one hemisphere. Turn the brain around to see the organic folds on the other side. Look for the pulse-shaped notch in the thin scan ring below the cortex.
+To explore the **Philosopher** preset, open `/Library/Wireframe/brain.obj` and set **Rotation speed** to zero. Set **Azimuth** to −12° and **Elevation** to 5° to face the amber processor. Follow its circuit traces through the folds of the cortex. Below the ridged pink cerebellum, the brainstem ends in a gold connector inside a scan ring. Turn **Azimuth** to 78° to see the gap between the two hemispheres.
 
 For colored line art, use OBJ polylines (`l`) and give every vertex three RGB values from 0 to 1 after its coordinates. Each segment uses its starting vertex’s color. Open `/Library/Wireframe/matrix.obj` to see how shades of green distinguish the trails from their bright tips.
 

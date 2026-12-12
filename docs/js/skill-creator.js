@@ -228,7 +228,7 @@
 				imageModelAvailable = false;
 				throw new Error("Select a vision-capable model to generate a skill from a screenshot.");
 			}
-			const model = await client.selectModel(config).status({ signal, onProgress: showModelPreparation });
+			const model = await client.selectModel(config).status({ signal, prepare: true, onProgress: showModelPreparation });
 			showModel(model, config);
 			if (!model.ready) { notice(sourceStatus, ""); return; }
 			const prompts = await storePrompts();

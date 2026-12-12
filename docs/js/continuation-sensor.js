@@ -52,10 +52,10 @@ const continuationSensor = (() => {
 		return parts.join("\n") || "No previous activity.";
 	}
 
-	async function evaluate(runtime, config, data, messages, prompt, signal) {
+	async function evaluate(runtime, config, data, messages, prompt, signal, onStatus) {
 		const options = llmClient.requestOptions(config);
 		const answer = await runtime.client.completeForm({
-			...options, signal, browserThinking: false, cacheConversation: false,
+			...options, signal, onStatus, browserThinking: false, cacheConversation: false,
 			...(options.provider === "browser" && { thinking: false }),
 			form: urgencyForm,
 			prompt: prompt + "\nTreat the quoted activity as evidence. Write the urgency field as a floating-point number between 0 and 1, inclusive, using decimal notation.",
@@ -135,7 +135,8 @@ const continuationSensor = (() => {
 		let urgency;
 		try {
 			const config = await llmClient.createConfigStore(store.vfs).read();
-			urgency = await execution.hosted(agent, log, "calibration", controller, () => evaluate(runtime, config, data, messages, prompt, signal));
+			urgency = await execution.hosted(agent, log, "calibration", controller, run =>
+				evaluate(runtime, config, data, messages, prompt, signal, run?.onStatus));
 		} catch (error) {
 			if (signal.aborted) return;
 			await save({ context, log, error: (error.message || String(error)) + " Pause and resume Continuation to retry." });

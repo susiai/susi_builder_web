@@ -11,7 +11,7 @@ Builder saves the robot, starter profiles and wireframes together. If creation f
 If a profile's model is missing, you can still explore the archetypes. Choose another **Robot icon** or add an OBJ to `/Library/Wireframe/` in File Explorer and reload the creator to use it.
 
 1. Under **Robot identity**, **Choose an archetype** opens automatically. Select a tile to load its wireframe, behavior, and function blocks. **Companion** listens for conversation, **Scout** watches for interesting updates, and **Lookout** notices camera changes. Other archetypes help organize knowledge, monitor resources, work on authorized tasks, investigate observations, discover leads, present findings, or reflect on experiences.
-2. Enter a unique **Robot name**. Choose a **Robot icon** from the Library OBJ presets or previously saved copies. The **Companion** profile uses **headroom**, a portrait with sunglasses and a raised eyebrow. After creation, use [Wireframe Designer](05-robot-build-tools/05-robot_build_wireframe.md) to edit the icon for this robot.
+2. Enter a unique **Robot name**. Choose a **Robot icon** from the Library OBJ presets or previously saved copies. The **Companion** profile uses **headroom**, a grinning portrait with swept-back blond hair and dark wraparound sunglasses. After creation, use [Wireframe Designer](05-robot-build-tools/05-robot_build_wireframe.md) to edit the icon for this robot.
 3. Under the name and icon, open **Inside the mind** to shape this robot’s starting behavior. **Instructions** guide how it acts. **Mission** gives it a goal, such as “Tell me when a parcel arrives.” **Knowledge** gives it context, such as “Deliveries usually arrive at the side door.” The creator adds editable guidance about the Mind files to the archetype’s instructions. Mission supplies the long-term objective and Knowledge supplies the first note. The short-term plan starts empty. Close the panel when you finish, or skip it to use the defaults. You can switch archetypes and return to your draft, including a field you deliberately cleared. Reloading or leaving the creator discards these unsaved drafts.
 4. In **Function blocks**, select a tile to add its sensor or emitter. Select it again to remove it. For example, give **Lookout** a microphone and a **Question Alert** alongside its camera. The checkboxes and counts show your selection. You can leave either group empty.
 5. The **Genesis chamber** previews the selected wireframe, robot name, purpose, and function blocks as you edit. Choose **Pause rotation** to inspect the model. Open **Purpose, tools and log limits** to edit its short description, choose additional tools, or adjust the limits for grouping and learning from sensor logs.
@@ -59,7 +59,7 @@ Open **Capability check** in the Genesis chamber to inspect assignments and foll
 
 | Archetype | First task |
 | --- | --- |
-| Companion | Select a transcription method in Voice Models, allow the microphone, and introduce yourself. Configure speech output there to hear the reply. |
+| Companion | Activate the robot and send a greeting. To speak, allow microphone access and pause after introducing yourself. The first message loads the browser chat model and the first recording loads Whisper Tiny. |
 | Scout | Add a page you can read in Sensors → Web page text. Change the page text after the baseline and ask Scout to report the update. |
 | Lookout | Allow camera access, change the scene, and inspect the Camera stack. Choose a vision-capable model to interpret the picture. |
 | Archivist | Send “Remember that the prototype is on shelf B” in Terminal, then ask where the prototype is. |
@@ -67,7 +67,7 @@ Open **Capability check** in the Genesis chamber to inspect assignments and foll
 | Operator | Send a task request in Terminal and ask for a choice between two options. Answer the Question Alert and ask Operator to log the decision. For an external application action, discover its tool in MCP Connections and select that specific tool before use. |
 | Scientist | Send two measurements in Terminal and ask for a hypothesis and one follow-up question. |
 | Screen Coach | Use a chat model with image input and tool calls. Enable spoken playback in Voice Models, activate the robot, and share a monitor with the Screen sensor. It compares snapshots and speaks a short, actionable hint when one would help. During routine work it stays quiet. |
-| Broadcaster | Send a short bulletin in Terminal and ask for a notification or chime. For a spoken bulletin, configure speech output in Voice Models. |
-| Philosopher | Send an observation in Terminal and ask for an alternative interpretation. Configure microphone transcription if you prefer to speak. |
+| Broadcaster | Send a short bulletin in Terminal and ask for a notification or chime. For a spoken bulletin, add the Speech Emitter and ask the robot to read it aloud. |
+| Philosopher | Send an observation in Terminal and ask for an alternative interpretation. Allow microphone access if you prefer to speak. |
 
 A tool-capable model is required for actions such as showing a question, playing a sound or writing a memory file. Expand the function list to see the registered names for your current selection.

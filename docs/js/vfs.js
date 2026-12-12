@@ -57,7 +57,7 @@
   const editorChapter = '/Library/Manual/06-library/02-library_editor.md';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 306; // Set by tools/sync-vfs-preload.py.
+  const bundledManualEdition = 309; // Set by tools/sync-vfs-preload.py.
   // Resolve historical bookmarks without changing stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
     ['05-robot-build-tools/04-robot_build_wireframe.md', '05-robot-build-tools/05-robot_build_wireframe.md'],

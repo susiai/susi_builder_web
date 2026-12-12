@@ -38,7 +38,6 @@ const tts = (() => {
 		url: `https://huggingface.co/${repositories[repo]}/${name}`
 	}));
 	const defaultVoice = manifest.find(asset => asset.name === "voices/default.bin");
-	const inferenceFiles = manifest.filter(asset => asset !== defaultVoice);
 	let engine;
 
 	const validSettings = ({ language, device, voice = "default" }) => Object.hasOwn(languages, language) &&
@@ -102,7 +101,16 @@ const tts = (() => {
 
 	const systemAvailable = () => Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
 	const languageCode = tag => String(tag).toLowerCase().split(/[-_]/)[0];
+	function localVoice(language = languageCode(navigator.language)) {
+		return { provider: "browser", device: "wasm", voice: "default",
+			language: Object.hasOwn(languages, language) ? language : "en" };
+	}
+	function withDefaults(settings) {
+		if (Object.keys(settings).length) return settings;
+		return systemAvailable() ? { provider: "system", automatic: true } : localVoice();
+	}
 	function outputProvider(settings) {
+		settings = withDefaults(settings);
 		if (settings.provider) return settings.provider;
 		if (validSettings(settings)) return "browser"; // Older Chatterbox setups predate the provider field.
 		return systemAvailable() ? "system" : "off";
@@ -113,6 +121,7 @@ const tts = (() => {
 		const synth = window.speechSynthesis;
 		let voices = synth.getVoices();
 		if (!voices.length && settings.voice) {
+			report("Loading system voices…");
 			// A fresh robot tab may receive its installed voices asynchronously.
 			await new Promise(resolve => {
 				const done = () => {
@@ -130,10 +139,11 @@ const tts = (() => {
 		}
 		const matching = voices.filter(voice => languageCode(voice.lang) === languageCode(settings.language));
 		const voice = settings.voice ? matching.find(voice => voice.voiceURI === settings.voice) :
-			matching.find(voice => voice.default) ?? matching.find(voice => voice.localService) ?? matching[0];
+			matching.find(voice => voice.default) ?? matching.find(voice => voice.localService) ?? matching[0] ??
+			(settings.automatic ? voices.find(voice => voice.default) ?? voices[0] : undefined);
 		if (!voice && (settings.voice || voices.length)) throw new Error("The selected system voice or language is unavailable. Choose an available voice in Voice Models.");
 		report("Reading with " + (voice?.name || "the system voice") + "…");
-		for (const text of parts) {
+		for (const [index, text] of parts.entries()) {
 			signal.throwIfAborted();
 			await new Promise((resolve, reject) => {
 				const speech = new window.SpeechSynthesisUtterance(text);
@@ -147,8 +157,13 @@ const tts = (() => {
 				}
 				const stop = () => { finish(signal.reason); synth.cancel(); };
 				speech.onend = () => finish();
-				speech.onerror = event => finish(new Error(event.error === "not-allowed" ?
-					"Speech playback was blocked. Press Play or Test speech output to try again." : "System speech failed: " + event.error));
+				speech.onerror = event => {
+					const error = new Error(event.error === "not-allowed" ?
+						"Speech playback was blocked. Press Play or Test speech output to try again." : "System speech failed: " + event.error);
+					// Some browsers expose speechSynthesis but have no usable speech service.
+					error.voiceUnavailable = index === 0 && ["synthesis-unavailable", "voice-unavailable", "language-unavailable"].includes(event.error);
+					finish(error);
+				};
 				signal.addEventListener("abort", stop, { once: true });
 				try { synth.speak(speech); } catch (error) { finish(error); }
 			});
@@ -156,18 +171,18 @@ const tts = (() => {
 	}
 
 	async function activeSettings(vfs) {
-		const settings = await pageSettings.read("speechOutput");
+		const settings = withDefaults(await pageSettings.read("speechOutput"));
 		const provider = outputProvider(settings);
 		if (provider === "off") return;
 		if (provider === "system") return { provider, language: settings.systemLanguage || languageCode(navigator.language),
-			voice: settings.systemVoice || "" };
+			voice: settings.systemVoice || "", automatic: settings.automatic === true };
 		if (settings.provider === "api") {
 			// Speech output settings saved before apiRequiresKey always used a key.
 			const api = apiSettings(settings.apiEndpoint, settings.apiModel, settings.apiVoice, settings.apiRequiresKey !== false);
 			if (api.keyRequired && !readApiKey(api.endpoint)) return;
 			return api;
 		}
-		if (validSettings(settings) && !(await missingAssets(vfs, settings.device, true)).length) {
+		if (validSettings(settings)) {
 			const { language, device, voice = "default" } = settings;
 			return { provider: "browser", language, device, voice };
 		}
@@ -391,17 +406,16 @@ const tts = (() => {
 		close();
 		const session = engine = { device, controller: new AbortController(), stage: "Loading Chatterbox…", progress: new Set() };
 		session.ready = (async () => {
-			const [{ modules, wasm }, files] = await Promise.all([
-				transformerModelAssets.readSpeechRuntime(vfs, device), transformerModelAssets.read(vfs, inferenceFiles)
-			]);
+			const progress = stage => {
+				session.stage = stage;
+				for (const report of session.progress) report(stage);
+			};
+			const setup = await transformerModelAssets.loadSpeechModel(vfs, manifest, device, "Chatterbox", progress, session.controller.signal);
 			if (engine !== session) throw stoppedError();
-			if (!wasm || files.some(file => !file)) throw new Error("Chatterbox files are missing. Download the model in Voice Models.");
-			const modelFiles = Object.fromEntries(inferenceFiles.map(({ name }, index) => [name, files[index]]));
+			session.defaultVoice = setup.files[defaultVoice.name];
+			delete setup.files[defaultVoice.name];
 			session.worker = await transformerModelAssets.startSpeechWorker(runWorker,
-				{ device, modules, wasm, files: modelFiles }, session.controller.signal, ({ stage }) => {
-					session.stage = stage;
-					for (const report of session.progress) report(stage);
-				});
+				{ device, ...setup }, session.controller.signal, ({ stage }) => progress(stage));
 			session.stage = undefined;
 		})().catch(error => {
 			if (engine === session) close();
@@ -423,10 +437,12 @@ const tts = (() => {
 		try {
 			if (session.stage) report(session.stage);
 			const changeVoice = session.voice !== voice;
-			let voiceReady;
-			if (changeVoice) voiceReady = voice === "default" ? transformerModelAssets.read(vfs, [defaultVoice]).then(files => files[0]) :
-				readVoicePreset(voice);
-			const [voiceProfile] = await Promise.all([voiceReady, session.ready]);
+			await session.ready;
+			let voiceProfile;
+			if (changeVoice) {
+				report(`Loading ${voices[voice]}…`);
+				voiceProfile = voice === "default" ? session.defaultVoice : await readVoicePreset(voice);
+			}
 			signal.throwIfAborted();
 			if (engine !== session) throw stoppedError();
 			if (changeVoice && !voiceProfile) throw new Error("The Chatterbox voice is missing. Download the model in Voice Models.");
@@ -572,7 +588,15 @@ const tts = (() => {
 		signal.throwIfAborted();
 		const parts = speechParts(text, settings);
 		if (!parts.length) return;
-		if (settings.provider === "system") return playSystem(settings, parts, signal, report);
+		if (settings.provider === "system") {
+			try { return await playSystem(settings, parts, signal, report); }
+			catch (error) {
+				if (!settings.automatic || !error.voiceUnavailable) throw error;
+				signal.throwIfAborted();
+				report("System voice unavailable. Switching to local Chatterbox…");
+				return play(vfs, localVoice(settings.language), text, signal, report);
+			}
+		}
 		const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
 		if (!Audio) throw new Error("This browser does not support audio playback.");
 		const context = new Audio();
@@ -633,7 +657,7 @@ const tts = (() => {
 		}
 	}
 
-	return { languages, voices, systemAvailable, languageCode, outputProvider, validSettings, activeSettings, missingAssets, download, play, close,
+	return { languages, voices, systemAvailable, languageCode, withDefaults, outputProvider, validSettings, activeSettings, missingAssets, download, play, close,
 		apiDefaults, apiVoices, apiFormSettings, readApiKey, saveApiSettings, clearApiKey,
 		prepare: async (vfs, settings) => {
 			if (settings?.provider === "browser" && settings.device === "webgpu") await prepareEngine(vfs, settings.device).ready;

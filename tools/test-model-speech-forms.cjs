@@ -7,6 +7,67 @@ const { pathToFileURL } = require("node:url");
 let chromium;
 try { ({ chromium } = require("playwright")); } catch (error) { if (error.code !== "MODULE_NOT_FOUND") throw error; }
 
+test("first-run Chat, Companion and voice settings stay idle until a request, with cancellable model progress", { skip: !chromium }, async t => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
+		args: ["--disable-gpu", "--autoplay-policy=no-user-gesture-required"] });
+	t.after(() => browser.close());
+	const page = await browser.newPage();
+	page.setDefaultTimeout(10000);
+	const url = file => pathToFileURL(path.resolve(__dirname, "../docs", file)).href;
+	const requests = [];
+	page.on("request", request => {
+		if (/huggingface\.co|cdn\.jsdelivr\.net|transformers-.*browser\.js/.test(request.url())) requests.push(request.url());
+	});
+	await page.addInitScript(() => {
+		Object.defineProperty(window, "speechSynthesis", { value: undefined });
+		const original = window.fetch;
+		window.fetch = (url, options) => {
+			if (!/huggingface\.co|cdn\.jsdelivr\.net/.test(url)) return original(url, options);
+			window.downloadSignal = options.signal;
+			return new Promise((resolve, reject) => {
+				options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+			});
+		};
+	});
+	await page.goto(url("chat.html"));
+	await page.locator("#chat-input:enabled").waitFor();
+	assert.deepEqual(await page.evaluate(async () => {
+		const vfs = await vfsReady, input = await stt.activeSettings(vfs), output = await tts.activeSettings(vfs);
+		return [input.model.id, input.device, input.language, output.provider, output.device, output.voice];
+	}), ["whisper-tiny", "wasm", "auto", "browser", "wasm", "default"]);
+	assert.equal(await page.evaluate(() => Boolean(window.downloadSignal)), false);
+	await page.goto(url("create_robot.html") + "?archetype=companion");
+	await page.locator("#robot-preview-geometry").filter({ hasText: "edges" }).waitFor();
+	assert.equal(await page.evaluate(() => Boolean(window.downloadSignal)), false);
+	await page.locator('input[name="name"]').fill("FirstRobot");
+	await page.locator("#create-robot-submit").click();
+	await page.waitForURL(/robot\.html\?name=FirstRobot$/);
+	await page.locator("#robot-power:enabled").click();
+	await page.locator("#robot-message-input:enabled").fill("Hello");
+	assert.equal(await page.evaluate(() => Boolean(window.downloadSignal)), false);
+	await page.locator("#robot-message-send").click();
+	await page.locator("#robot-run-state").filter({ hasText: /Downloading .*%/ }).waitFor();
+	await page.locator("#robot-power").click();
+	await page.waitForFunction(() => window.downloadSignal?.aborted);
+	await page.goto(url("configuration_voice_models.html"));
+	await page.locator("#speech-test-run:enabled").waitFor();
+	await page.locator("#speech-output-test-run:enabled").waitFor();
+	assert.equal(await page.locator("#speech-model").inputValue(), "whisper-tiny");
+	assert.equal(await page.locator("#speech-device").inputValue(), "wasm");
+	assert.deepEqual(requests, []);
+	assert.equal(await page.evaluate(() => Boolean(window.downloadSignal)), false);
+	for (const [prefix, model] of [["speech", "Whisper Tiny"], ["speech-output", "Chatterbox"]]) {
+		const field = name => page.locator("#" + prefix + "-test-" + name);
+		await field("run").click();
+		await field("status").filter({ hasText: "Downloading " + model }).waitFor();
+		assert.equal(await page.evaluate(() => window.downloadSignal.aborted), false);
+		await field("stop").click();
+		await field("status").filter({ hasText: "Test stopped" }).waitFor();
+		assert.equal(await page.evaluate(() => window.downloadSignal.aborted), true);
+	}
+	assert.deepEqual(await page.evaluate(async () => [await pageSettings.read("speech"), await pageSettings.read("speechOutput")]), [{}, {}]);
+});
+
 test("speech tests submit the displayed model and credentials without changing saved settings", { skip: !chromium }, async t => {
 	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined,
 		args: ["--disable-gpu", "--disable-breakpad", "--single-process", "--no-zygote", "--autoplay-policy=no-user-gesture-required"] });

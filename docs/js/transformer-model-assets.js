@@ -126,6 +126,34 @@ const transformerModelAssets = (() => {
 		return { modules, wasm: shared };
 	}
 
+	// Only a real speech request reaches this point. A warm worker needs no storage reads.
+	async function loadSpeechModel(vfs, files, device, label, report, signal) {
+		const loading = `Loading ${label} with ${device.toUpperCase()}…`;
+		report(loading);
+		let [runtime, weights] = await Promise.all([
+			transformerModelAssets.readSpeechRuntime(vfs, device), transformerModelAssets.read(vfs, files)
+		]);
+		signal.throwIfAborted();
+		const missing = files.filter((file, index) => !weights[index]);
+		if (!runtime.wasm || missing.length) {
+			let lastPercent;
+			await download(vfs, runtime.wasm ? missing : speechAssets(missing, device), (_, loaded, total) => {
+				const percent = Math.floor(100 * loaded / total);
+				if (percent === lastPercent) return;
+				lastPercent = percent;
+				report(`Downloading ${label} · ${percent}% of ${Math.ceil(total / 1048576)} MiB…`, loaded, total);
+			}, signal);
+			signal.throwIfAborted();
+			report(loading);
+			if (!runtime.wasm) runtime = await transformerModelAssets.readSpeechRuntime(vfs, device);
+			const downloaded = await transformerModelAssets.read(vfs, missing);
+			weights = weights.map(file => file ?? downloaded.shift());
+			signal.throwIfAborted();
+			if (!runtime.wasm || weights.some(file => !file)) throw new Error(`Could not open ${label}. Check browser storage and retry.`);
+		}
+		return { ...runtime, files: Object.fromEntries(files.map(({ name }, index) => [name, weights[index]])) };
+	}
+
 	function wasmThreadCounts(device) {
 		if (device !== "wasm" || !globalThis.crossOriginIsolated || typeof SharedArrayBuffer !== "function") return [1];
 		const cores = navigator.hardwareConcurrency;
@@ -180,5 +208,5 @@ const transformerModelAssets = (() => {
 	}
 
 	return { runtime, cpuRuntime, read, missing, download, loadModules, wasmThreadCounts,
-		speechAssets, missingSpeechAssets, readSpeechRuntime, startSpeechWorker, speechWorkerRequest };
+		speechAssets, missingSpeechAssets, readSpeechRuntime, loadSpeechModel, startSpeechWorker, speechWorkerRequest };
 })();

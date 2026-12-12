@@ -506,7 +506,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 		return Math.min(adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize);
 	}
 
-	async function status({ model, webgl2Model, fallbackModel, device, timeoutMs }, { onProgress, signal, prepare = true } = {}) {
+	async function status({ model, webgl2Model, fallbackModel, device, timeoutMs }, { onProgress, signal, prepare = false } = {}) {
 		try {
 			signal?.throwIfAborted();
 			const pair = requestSelection(model, fallbackModel, device, webgl2Model);
@@ -1235,7 +1235,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 		}
 	}
 
-	// A caller can stop waiting for the model while the page's background preparation continues.
+	// Each caller can leave a shared preparation independently.
 	async function untilAborted(promise, signal) {
 		if (!signal) return promise;
 		let abort;
@@ -1380,8 +1380,8 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 					if (!vfs) throw new Error("The browser model needs access to the virtual file system.");
 					return { vfs, bufferBytes: await checkDevice(model, request) };
 				});
-				const report = (fallback || model.vision) && ((_name, loaded, total) =>
-					publish({ label, message: `Downloading ${label}…`, loaded, total }));
+				const report = (_name, loaded, total) =>
+					publish({ label, message: `Downloading ${label}…`, loaded, total });
 				const build = await prepareAssets(vfs, model, report, signal, timeoutMs);
 				publish({ label, message: `Loading ${label}…` });
 				const session = await withIdleDeadline(signal, timeoutMs, (request, touch) =>
@@ -1406,11 +1406,18 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 				if (preparation === preparing) preparation = undefined;
 			});
 		}
-		if (onProgress) task.listeners.add(onProgress);
+		const listener = state => onProgress?.(state);
+		task.listeners.add(listener);
 		try {
 			if (task.state) onProgress?.(task.state);
 			return await untilAborted(task.promise, signal);
-		} finally { if (onProgress) task.listeners.delete(onProgress); }
+		} finally {
+			task.listeners.delete(listener);
+			if (preparation === task && !task.listeners.size) {
+				preparation = undefined;
+				task.controller.abort();
+			}
+		}
 	}
 
 	function prepareChatMessages(messages) {
@@ -1493,7 +1500,15 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 			}
 		});
 		try {
-			const report = state => { onProgress?.(state); if (state.message) onStatus?.(state.message); };
+			let lastStatus;
+			const report = state => {
+				onProgress?.(state);
+				const message = state.total > 0
+					? `${state.message} ${Math.floor(100 * state.loaded / state.total)}% of ${Math.ceil(state.total / 1048576)} MiB`
+					: state.ready ? "Generating a reply…" : state.message;
+				if (message && message !== lastStatus) onStatus?.(message);
+				lastStatus = message;
+			};
 			const options = { signal: request, timeoutMs, onProgress: report, requiresVision };
 			let session = await preparePair(pair, options);
 			let reply;
@@ -1527,7 +1542,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 		const closePreview = () => { void preview("close", []).catch(() => {}); };
 		window.addEventListener("pagehide", closePreview);
 		return { models, modelPaths, defaultConfig, primaryConfigKey, localConfig, modelPair, modelLabel, supportsImages, onModelStatusChange,
-			status: (options, { signal, onProgress, prepare = true } = {}) => prepare
+			status: (options, { signal, onProgress, prepare = false } = {}) => prepare
 				? preview("status", [options], signal, (name, value) => { if (name === "progress") onProgress?.(value); })
 				: status(options, { signal, prepare }),
 			generate: ({ signal, onToken, onReasoning, onStatus, onProgress, onRestart, ...options }) => {
@@ -1557,7 +1572,7 @@ globalThis.llmLocal = (function createBrowserBackend(temporary = false) {
 	function previewRequest(method, args, signal, emit) {
 		switch (method) {
 			case "status":
-				return status(args[0], { signal, onProgress: state => emit("progress", state) });
+				return status(args[0], { signal, prepare: true, onProgress: state => emit("progress", state) });
 			case "generate": {
 				let lastModel;
 				return generate({

@@ -100,7 +100,8 @@ function bindSensorActivation(field, sensor, name, start, signal, enabled = true
 		const state = needsGesture ? "attention" : serving || (remote && sharedActivity) ? "shared" :
 			sensor.session && phase !== "idle" ? "active" : participation || remote ? "waiting" : "off";
 		if (indicator.dataset.state !== state) indicator.dataset.state = state;
-		if (indicator.textContent !== activity) indicator.textContent = activity;
+		const description = sensor.session?.transcription || activity;
+		if (indicator.textContent !== description) indicator.textContent = description;
 		if (field("error").textContent !== (controlError || sensor.error)) field("error").textContent = controlError || sensor.error;
 		for (const input of controls.querySelectorAll("input, textarea")) input.disabled = Boolean(participation);
 	}

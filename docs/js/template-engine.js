@@ -226,13 +226,13 @@ ${styleTags(['css/base.css', ...designStyles(design), 'css/app.css', 'css/beepbo
 			'Edit index.html, css/app.css and js/app.js. The selected design and other styles are in css/.\n' +
 			'All resources use relative paths and are included locally.\n' +
 			(withChat ?
-				'Open Configuration to select a browser model with WebGPU, WebGL2, and WASM model choices, or an OpenAI-compatible API endpoint.\n' +
+				'Send a message to load the default browser model. Configuration lets you change models or use an OpenAI-compatible API.\n' +
 				'Model settings include a test prompt and Ollama setup help. The endpoint must allow the browser origin via CORS.\n' +
 				'Preview saves model settings and agent definitions in chat-settings.json in the app folder. Standalone copies use the shared vfs database for this origin.\n' +
 				'API keys stay in the current browser tab.\n\n' :
 				workbench ? '' : 'The sample data and forms are a starting point; no remote service is configured.\n\n') +
 			(workbench ?
-				'Open ' + (withChat ? 'agent-chat.html' : 'index.html') + ' for the full Chat workbench. Configure its model in agent-chat-config.html.\n' +
+				'Open ' + (withChat ? 'agent-chat.html' : 'index.html') + ' and send a message. The browser model loads on demand. Optional settings are in agent-chat-config.html.\n' +
 				'Choose New chat to start a conversation. Search or reopen earlier conversations in the timeline. History stays in the user’s browser. Export JSON to share one conversation.\n' +
 				'To embed the workbench, copy the scripts, styles and assets used by the generated chat page, keeping their order.\n' +
 				'See js/workbench-start.js for the mount call. Set data-app-id on the body and pass container, modelHref or toolsHref to customize the host page.\n\n' : '') +

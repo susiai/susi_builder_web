@@ -55,7 +55,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	chat.addEventListener("dragend", clearFileDrag);
 	window.addEventListener("blur", clearFileDrag);
 	if (demo) {
-		document.getElementById("chat-status").textContent = "Create the app to configure a model and start chatting.";
+		document.getElementById("chat-status").textContent = "Create the app to start chatting. The browser model loads on your first message.";
 		document.getElementById("chat-projects-empty").textContent = timeline ? "Your saved conversations will appear here." : projectsRoot
 			? `Projects will be stored under ${projectsRoot}.` : "Projects will appear here.";
 		if (projectsRoot) document.getElementById("chat-project-path").textContent = projectsRoot;
@@ -2245,7 +2245,7 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 			<p id="chat-status" data-vfs-open-status role="status">Loading configuration…</p>
 			<button id="chat-new" type="button"${timeline ? " hidden" : ""} disabled>New chat</button>
 			<p id="chat-model">
-				<span id="chat-model-name" aria-live="polite">Loading model…</span>
+				<span id="chat-model-name" aria-live="polite">Checking model settings…</span>
 				<span class="chat-model-controls">
 					<select id="chat-model-picker" aria-label="${modelPickerLabel}" disabled><option>Workspace default</option></select>
 					<a href="configuration_chat_models.html">Chat Models</a>

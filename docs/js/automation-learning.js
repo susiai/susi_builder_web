@@ -67,7 +67,7 @@ const automationLearning = (() => {
 		throw Object.assign(new Error(reason), { code: "EINCOMPLETENOTE" });
 	}
 
-	async function learn(runtime, history, session, signal) {
+	async function learn(runtime, history, session, signal, onStatus) {
 		const { store, agent } = history;
 		const path = store.logPath(agent, session.log);
 		const source = await store.vfs.getasync(path);
@@ -87,7 +87,7 @@ const automationLearning = (() => {
 			}
 			const passage = decoder.decode(bytes.subarray(offset, end));
 			offset = end;
-			summaries.push(await summarize(runtime.client, llmClient.requestOptions(config), session.log, passage, signal));
+			summaries.push(await summarize(runtime.client, { ...llmClient.requestOptions(config), onStatus }, session.log, passage, signal));
 		}
 		signal.throwIfAborted();
 		const provenance = observations.map(({ row }) => "- " + row.capturedAt + " · " + row.sensor + " · " + row.id);
@@ -154,7 +154,7 @@ const automationLearning = (() => {
 			waiting.find(record => !record.learningRetry || record.learningRetry.at <= Date.now());
 		if (closed) {
 			try {
-				await withLearning(closed.log, () => learn(runtime, history, closed, signal));
+				await withLearning(closed.log, run => learn(runtime, history, closed, signal, run?.onStatus));
 			} catch (error) {
 				signal.throwIfAborted();
 				if (error.code === "ESTALE") throw error;

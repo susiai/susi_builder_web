@@ -221,6 +221,29 @@ for (const purpose of ["chat", "chat-workbench"]) {
 				message: { role: "assistant", reasoning_content: "Test trace.", content: "Reply from " + body.model } }] } });
 		});
 		const localFile = file => pathToFileURL(path.join(directory, file)).href;
+		// In an independent fresh workspace, neither starter needs a configuration visit.
+		const fresh = await browser.newPage();
+		fresh.setDefaultTimeout(10000);
+		await fresh.addInitScript(() => {
+			const fetchFile = window.fetch;
+			window.fetch = (url, options) => {
+				if (!/huggingface\.co|cdn\.jsdelivr\.net/.test(url)) return fetchFile(url, options);
+				window.modelRequest = options.signal;
+				return new Promise((resolve, reject) => {
+					options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+				});
+			};
+		});
+		await fresh.goto(localFile("index.html"));
+		const basic = purpose === "chat";
+		await fresh.locator(basic ? "#chat-model-status" : "#chat-model-name").filter({ hasText: "loads on send" }).waitFor();
+		assert.equal(await fresh.evaluate(() => Boolean(window.modelRequest)), false);
+		await fresh.locator(basic ? "#chat-message" : "#chat-input").fill("Hello");
+		await fresh.locator("#chat-send").click();
+		await fresh.locator("#chat-status").filter({ hasText: /Downloading .*%/ }).waitFor();
+		await fresh.locator("#chat-stop").click();
+		await fresh.waitForFunction(() => window.modelRequest?.aborted);
+		await fresh.close();
 		await config.goto(localFile(purpose === "chat" ? "config.html" : "agent-chat-config.html"));
 		const rows = config.locator("#worker-models li");
 		await rows.first().waitFor();

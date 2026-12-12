@@ -49,7 +49,7 @@
 			<main>
 				<section id="speech-to-text" aria-labelledby="speech-title">
 					<h2 id="speech-title"><img src="icons/device-audio-input-microphone.svg" alt="" /> Speech to text</h2>
-					<p>One transcription method applies to Chat, Code Studio and robot microphones. Choose Off to disable speech to text across the workspace.</p>
+					<p>Chat, Code Studio and robot microphones start with multilingual Whisper Tiny. Your first recording or audio file downloads about 56 MiB if nothing is cached. Choose Off to disable transcription.</p>
 					<p id="speech-file-permission" hidden>Chrome may ask for microphone access again after reloading a local file.
 						For a regular local address, run <code>python3 -m http.server 8000 --bind 127.0.0.1 --directory docs</code>
 						from the project folder and open <a href="http://127.0.0.1:8000/chat.html">Chat on localhost</a>.
@@ -58,9 +58,9 @@
 					<form id="speech-form">
 						<fieldset id="speech-provider-options" disabled>
 							<legend>Transcription method</legend>
-							<label><input type="radio" name="speech-provider" value="off" checked /> Off</label>
+							<label><input type="radio" name="speech-provider" value="off" /> Off</label>
 							<label><input type="radio" name="speech-provider" value="system" /> System speech recognition (in the browser)</label>
-							<label><input type="radio" name="speech-provider" value="browser" /> Local Whisper (in the browser)</label>
+							<label><input type="radio" name="speech-provider" value="browser" checked /> Local Whisper (in the browser)</label>
 							<label><input type="radio" name="speech-provider" value="api" /> Via API</label>
 							<p id="speech-system-support" hidden>This browser does not offer system speech recognition.</p>
 						</fieldset>
@@ -77,7 +77,7 @@
 									<label for="speech-model">Whisper model</label>
 									<select id="speech-model" required>
 										<option value="">Choose a Whisper model</option>
-										<option value="whisper-tiny">Whisper Tiny · multilingual</option>
+										<option value="whisper-tiny" selected>Whisper Tiny · multilingual</option>
 										<option value="whisper-tiny.en">Whisper Tiny · English</option>
 										<option value="whisper-base">Whisper Base · multilingual</option>
 										<option value="whisper-small">Whisper Small · multilingual</option>
@@ -99,7 +99,7 @@
 								</div>
 							</div>
 							<p id="speech-model-info"></p>
-							<p>For a new setup, <b>Run on</b> selects WebGPU if the browser can open a GPU device, or WASM otherwise. Whisper Medium requires WebGPU.</p>
+							<p>Whisper Tiny starts on the CPU with WASM and detects the spoken language. You can switch to WebGPU on supported devices. Whisper Medium requires WebGPU.</p>
 							<p>Choose the spoken language if you know it. With Auto-detect, Whisper uses the first audio segment to identify the language. On a cross-origin isolated page with shared memory, WASM transcription requests all available CPU threads. Opening Builder from disk uses one thread.</p>
 						</fieldset>
 						<fieldset id="speech-api-settings" hidden disabled>
@@ -154,12 +154,12 @@
 				</section>
 				<section id="speech-output" aria-labelledby="speech-output-title">
 					<h2 id="speech-output-title"><img src="icons/status-audio-volume-medium.svg" alt="" /> Speech output</h2>
-					<p>Choose how Chat reads replies and how robots speak through the Speech Emitter. New workspaces use the browser’s system voices when available. They start without a Builder model download. Choose Off to disable speech in both Chat and robots.</p>
+					<p>Choose how Chat reads replies and how robots speak through the Speech Emitter. Builder uses system voices when available. Without system speech support, the first spoken reply downloads local Chatterbox (about 632 MiB including the CPU runtime). Choose Off to disable speech in both Chat and robots.</p>
 					<form id="speech-output-form">
 						<fieldset id="speech-output-provider-options" disabled>
 							<legend>Speech output method</legend>
-							<label><input type="radio" name="speech-output-provider" value="off" checked /> Off</label>
-							<label><input type="radio" name="speech-output-provider" value="system" /> System voices (in the browser)</label>
+							<label><input type="radio" name="speech-output-provider" value="off" /> Off</label>
+							<label><input type="radio" name="speech-output-provider" value="system" checked /> System voices (in the browser)</label>
 							<label><input type="radio" name="speech-output-provider" value="browser" /> Local Chatterbox model</label>
 							<label><input type="radio" name="speech-output-provider" value="api" /> Via API</label>
 						</fieldset>
@@ -194,7 +194,7 @@
 								</div>
 							</div>
 							<p id="speech-output-info"></p>
-							<p>For a new setup, <b>Run speech output on</b> selects WebGPU if the browser can open a GPU device, or WASM otherwise.</p>
+							<p>The automatic Chatterbox fallback uses WASM. You can switch to WebGPU on supported devices.</p>
 							<p>Chatterbox prepares the next part of a reply while the current part plays. On a cross-origin isolated page with shared memory, WASM speech output requests all available CPU threads. Opening Builder from disk uses one thread.</p>
 						</fieldset>
 						<fieldset id="speech-output-api-settings" hidden disabled>
@@ -258,7 +258,7 @@
 				</section>
 				<details>
 					<summary>How do I try dictation and spoken replies?</summary>
-					<p>Under <b>Speech to text</b>, choose <b>Local Whisper (in the browser)</b>, select Whisper Tiny, then choose <b>Download &amp; apply</b>. Use <b>Test transcription</b> with the sample audio. In Chat, select the microphone and say “Summarize these meeting notes.”</p>
+					<p>Choose <b>Test transcription</b> to try the sample audio. The test shows download and loading progress. Choose <b>Stop test</b> to cancel. In Chat, select the microphone and say “Summarize these meeting notes.”</p>
 					<p>For a quick German voice, choose <b>System voices (in the browser)</b>, select <b>Deutsch</b> and a voice, then choose <b>Test speech output</b>. Choose <b>Save system voice</b> to use it in Chat and on robots. The available voices depend on the browser and operating system.</p>
 				</details>
 			</main>

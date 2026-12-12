@@ -2,7 +2,7 @@
 
 [Create App](https://susi.ai/template.html) generates a web app from a design, purpose, layout, and selected building blocks. The live preview lets you test the starter before writing anything to the workspace.
 
-In generated Basic Chat and Workbench Chat apps, open **Thinking…** during a reply to watch reasoning text arrive from a model that shares it.
+In generated Basic Chat and Workbench Chat apps, send a message to load the default browser model. The first request needs internet access and shows download progress. Workbench Chat also loads Whisper Tiny on the first transcription and uses system voices for playback when available. Open **Thinking…** during a reply to watch reasoning text arrive from a model that shares it.
 
 ## Generate a dashboard or site
 

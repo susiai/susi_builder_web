@@ -187,7 +187,7 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 			return (savedModel, savedVoice) => { preferredModel = savedModel; preferredVoice = savedVoice; };
 		}
 
-		function bindTest(render, run, release) {
+		function bindTest(render, run, refreshLocal, release) {
 			const report = message => notice(testStatus, message);
 			form.addEventListener("input", () => report(""));
 			testInput.addEventListener("input", () => report(""));
@@ -210,6 +210,7 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 					release?.();
 					testController = undefined;
 					render();
+					if (method.value === "browser") await refreshLocal();
 				}
 			});
 		}
@@ -313,7 +314,7 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 			const audio = testInput.files[0] || await loadTranscriptionSample();
 			const transcript = await stt.transcribe(vfs, settings, audio, report, signal);
 			return "Transcript: " + transcript;
-		}, stt.close);
+		}, refresh, stt.close);
 
 		function render() {
 			const system = method.value === "system";
@@ -330,6 +331,7 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 			language.disabled = !vfs || Boolean(operation) || Boolean(selected?.englishOnly);
 			language.value = selected?.englishOnly ? "en" : preferredLanguage;
 			download.disabled = locked || !files || (selected?.webgpuOnly && !webgpuAvailable);
+			field("test-run").disabled ||= download.disabled;
 			download.textContent = files?.length === 0 ? "Apply settings" : "Download & apply";
 			if (!selected || !files) {
 				info.textContent = selected ? "Checking model files…" : "";
@@ -445,7 +447,7 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 
 		try {
 			const ready = await window.vfsReady;
-			const settings = await pageSettings.read("speech");
+			const settings = stt.withDefaults(await pageSettings.read("speech"));
 			savedProvider = stt.providerFor(settings);
 			systemLanguage.value = settings.systemLanguage ?? settings.robotMicrophoneLanguage ?? "";
 			method.value = savedProvider;
@@ -507,7 +509,10 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 			testInput.value = lang === "de" ? german : testInput.defaultValue;
 		}
 		language.addEventListener("change", updateSample);
-		function systemSelection() { return { provider: "system", language: systemLanguage.value, voice: systemVoice.value }; }
+		function systemSelection() {
+			return { provider: "system", language: systemLanguage.value, voice: systemVoice.value,
+				automatic: saved.automatic === true && !systemVoice.value && systemLanguage.value === browserLanguage };
+		}
 		bindTest(render, async (signal, report) => {
 			const text = testInput.value.trim();
 			if (!text) throw new Error("Enter some text to read aloud.");
@@ -515,14 +520,14 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 				method.value === "system" ? systemSelection() : { provider: "browser", device: device.value, language: language.value, voice: voice.value };
 			await tts.play(vfs, settings, text, signal, report);
 			return "Speech output test finished.";
-		});
+		}, checkLocalAssets);
 		window.addEventListener("pagehide", tts.close);
 
 		function render() {
 			const locked = !vfs || Boolean(operation);
 			if (!renderProvider(saved.provider, { locked, downloading: operation && missing?.length, checking })) return;
 			enable.disabled = locked || checking || !missing;
-			field("test-run").disabled ||= !missing || missing.length > 0;
+			field("test-run").disabled ||= !missing;
 			enable.textContent = missing?.length === 0 ? "Apply settings" : "Download & enable";
 			if (!missing || checking) { info.textContent = checking ? "Checking Chatterbox files…" : ""; return; }
 			const bytes = missing.reduce((total, asset) => total + asset.size, 0);
@@ -582,7 +587,7 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 					const selection = systemSelection();
 					const settings = { provider: mode, systemLanguage: selection.language, systemVoice: selection.voice };
 					if (!await pageSettings.save("speechOutput", settings)) throw new Error("Could not save the system voice.");
-					Object.assign(saved, settings);
+					saved = settings;
 					showStatus("System voice saved for Chat and robots.");
 					return;
 				}
@@ -612,7 +617,7 @@ async function fetchVoiceModelCatalog(endpoint, key, servicePath, signal) {
 
 		try {
 			const ready = await window.vfsReady;
-			saved = await pageSettings.read("speechOutput");
+			saved = tts.withDefaults(await pageSettings.read("speechOutput"));
 			saved.provider = tts.outputProvider(saved);
 			const preferredLanguage = saved.systemLanguage || saved.language || browserLanguage;
 			systemLanguage.add(new Option(preferredLanguage, preferredLanguage));

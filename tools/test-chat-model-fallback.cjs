@@ -55,6 +55,29 @@ function browser({ webgpu = true, webgl2 = true, failedGeneration = [], isolated
 	return { context, backend: context.llmLocal, loaded, threads, reads, requests, send, close: context.llmLocal.close };
 }
 
+test("status checks stay idle and stopping the last request cancels its download", async () => {
+	const { backend, loaded, send, context } = browser();
+	const assets = vm.runInContext("transformerModelAssets", context);
+	let checks = 0, downloadSignal;
+	assets.missing = async () => { checks++; return [{ size: 100 }]; };
+	const controller = new AbortController();
+	assets.download = async (_, files, report, signal) => {
+		downloadSignal = signal;
+		report("weights", 33, 100);
+		await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+	};
+	assert.equal((await backend.status({ model, fallbackModel })).pending, true);
+	assert.equal(checks, 0);
+	const messages = [];
+	await assert.rejects(send({ signal: controller.signal, onStatus(message) {
+		messages.push(message);
+		if (message.includes("33%")) controller.abort();
+	} }), { name: "AbortError" });
+	assert.match(messages.at(-1), /Downloading LFM3.*33%/);
+	assert.equal(downloadSignal.aborted, true);
+	assert.deepEqual(loaded, []);
+});
+
 test("desktop and mobile default to LFM3 on both GPU backends and honor saved selections", () => {
 	const seed = JSON.parse(fs.readFileSync(path.join(__dirname, "../vfs-preload/config.json"), "utf8"));
 	for (const mobile of [false, true]) {

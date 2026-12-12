@@ -149,7 +149,6 @@
 						onStatus: stage => report(status, stage),
 						onProgress(state) {
 							updateDownloadHelp(state);
-							if (state.message) report(status, state.message);
 							if (state.ready) report(modelStatus, [state.label, state.fallbackReason].filter(Boolean).join(' · '));
 						}
 					};

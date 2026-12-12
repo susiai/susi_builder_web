@@ -192,18 +192,12 @@
 			const config = await readLLMConfig();
 			if (disposed || request !== modelRequest) return;
 			renderModelProgress(loading);
-			const model = await inferenceClient.selectModel(config).status({
-				onProgress(state) {
-					if (disposed || request !== modelRequest) return;
-					warning.hidden = true;
-					renderModelProgress(loading, state);
-				}
-			});
+			const model = await inferenceClient.selectModel(config).status({ prepare: false });
 			if (disposed || request !== modelRequest) return;
-			warning.hidden = model.ready;
+			warning.hidden = Boolean(model.ready || model.pending);
 			warning.querySelector("strong").textContent = model.message || "No model active.";
-			label.hidden = !model.ready;
-			label.textContent = model.ready ? `Model · ${model.label}` : "";
+			label.hidden = !warning.hidden;
+			label.textContent = model.pending ? model.label : model.ready ? `Model · ${model.label}` : "";
 		} catch (error) {
 			if (!disposed && request === modelRequest) notice(error.message || String(error), true);
 		} finally { if (!disposed && request === modelRequest) renderModelProgress(loading); }
