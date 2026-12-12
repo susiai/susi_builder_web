@@ -96,6 +96,29 @@ function adaptFile(root, file, configure) {
     fs.writeFileSync(filename, source);
 }
 
+// Newer SDKs moved the early JSPI check into shared boot preparation.
+// kernelStacks checks the actual Wasm module once it is available.
+function removeJspiGuard(e, ast) {
+    const entries = ["createKernelOn", "prepareKernelBoot"];
+    const condition = snippetTokens('typeof WebAssembly !== "object" || typeof WebAssembly.Suspending !== "function" || typeof WebAssembly.promising !== "function"');
+    const guards = ast.statements
+        .filter(n => ts.isFunctionDeclaration(n) && entries.includes(n.name?.text) && n.body)
+        .flatMap(n => n.body.statements)
+        .filter(n => ts.isIfStatement(n) && isDeepStrictEqual(snippetTokens(n.expression.getText(ast)), condition));
+    if (guards.length !== 1) {
+        throw new Error(`${ast.fileName}: expected one JSPI support guard in ${entries.join(" or ")}, found ${guards.length}`);
+    }
+    const guard = guards[0];
+    const body = guard.thenStatement;
+    const statement = ts.isBlock(body) && body.statements.length === 1 ? body.statements[0] : body;
+    const error = ts.isThrowStatement(statement) && statement.expression;
+    if (guard.elseStatement || !error || !ts.isNewExpression(error) || error.expression.getText(ast) !== "BootError"
+        || error.arguments?.[0]?.text !== "support" || !ts.isStringLiteral(error.arguments[0])) {
+        throw new Error(ast.fileName + ": upstream changed the JSPI support guard");
+    }
+    e.remove(guard);
+}
+
 function adaptSdk(root) {
     // Forward O_APPEND when the 9P server creates a shared file.
     adaptFile(root, "core/fs.ts", e => {
@@ -162,23 +185,7 @@ function adaptSdk(root) {
             e.replace(name + ": new WebAssembly.Suspending(", name + ": k.stacks.suspending(0, ");
         }
     });
-    adaptFile(root, "core/instance.ts", (e, ast) => {
-        // kernelStacks checks the actual Wasm module once it is available.
-        const entry = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === "createKernelOn" && n.body);
-        const condition = snippetTokens('typeof WebAssembly !== "object" || typeof WebAssembly.Suspending !== "function" || typeof WebAssembly.promising !== "function"');
-        const guards = entry?.body.statements.filter(n => ts.isIfStatement(n)
-            && isDeepStrictEqual(snippetTokens(n.expression.getText(ast)), condition));
-        if (guards?.length !== 1) throw new Error("core/instance.ts: expected one JSPI support guard in createKernelOn");
-        const guard = guards[0];
-        const body = guard.thenStatement;
-        const statement = ts.isBlock(body) && body.statements.length === 1 ? body.statements[0] : body;
-        const error = ts.isThrowStatement(statement) && statement.expression;
-        if (guard.elseStatement || !error || !ts.isNewExpression(error) || error.expression.getText(ast) !== "BootError"
-            || error.arguments?.[0]?.text !== "support") {
-            throw new Error("core/instance.ts: upstream changed the JSPI support guard in createKernelOn");
-        }
-        e.remove(guard);
-    });
+    adaptFile(root, "core/instance.ts", removeJspiGuard);
 
     for (const [worker, factory] of [["cpu", "inlineCpuUrl"], ["worker", "inlineWorkerUrl"]]) {
         adaptFile(root, "web/" + worker + ".ts", e => {
@@ -188,5 +195,5 @@ function adaptSdk(root) {
     }
 }
 
-module.exports = { adaptFile };
+module.exports = { adaptFile, removeJspiGuard };
 if (require.main === module) adaptSdk(process.argv[2]);
