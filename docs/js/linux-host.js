@@ -35,6 +35,9 @@ async function serveLinuxRequest(port, request, getVfs) {
             if (request.type === "shell" && project !== null) throw new Error("Invalid terminal scope.");
             if (request.type !== "shell" && request.type !== "exec") throw new Error("Unknown Linux request.");
             const permission = guard && { ...guard, signal };
+            if (guard?.robotId && guard.reviewId) {
+                permission.onFileChanges = batch => port.postMessage({ type: "fileChanges", batch });
+            }
             result = await susiLinux.use(vfs, project, permission, signal, status, async (kernel, relay) => {
                 vm = kernel;
                 if (request.type === "exec") {

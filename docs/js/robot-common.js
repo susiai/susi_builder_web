@@ -59,11 +59,15 @@ function robotArchetypes(library) {
 		});
 }
 
-async function populateRobotWireframes(vfs, select) {
+async function populateRobotWireframes(vfs, select, starterPaths = []) {
 	for (const [root, title] of [["/Library/Wireframe/", "Library presets"], ["/Wireframes/", "Saved copies"]]) {
 		const group = robotElement("optgroup");
 		group.label = title;
-		for (const name of (await vfs.ls(root)).filter(name => /\.obj$/i.test(name)).sort((a, b) => a.localeCompare(b))) {
+		const names = new Set(await vfs.ls(root));
+		for (const path of starterPaths) {
+			if (path.startsWith(root)) names.add(path.slice(root.length));
+		}
+		for (const name of [...names].filter(name => /\.obj$/i.test(name)).sort((a, b) => a.localeCompare(b))) {
 			group.append(new Option(name.replace(/\.obj$/i, "").replaceAll("_", " "), root + name));
 		}
 		if (group.children.length) select.append(group);

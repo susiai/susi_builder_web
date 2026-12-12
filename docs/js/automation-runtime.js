@@ -14,15 +14,15 @@ async function buildRobotReplyTools(profile, data, saved, model, vfs, signal, bi
 	const { store, agent, output, guard, play } = binding;
 	const enabledTools = agentEnabledTools(profile, "conversation");
 	for (const name of robotMindTools()) enabledTools.add(name);
-	const mindRoot = () => store.root(agent.name) + "Mind/";
-	const fence = agent && { path: store.definitionPath(agent.name), robotId: data.instanceId, stopVersion: data.stopVersion ?? 0 };
+	// The capability inspector has no live instance. It can list the same tools
+	// without obtaining access to files or starting Linux.
+	const inspectOnly = () => { throw new Error("Open a robot to use its Mind."); };
+	const execution = agent && createProjectExecutionContext({
+		vfs, root: store.root(agent.name) + "Mind/", review: binding.review, onStatus: binding.onStatus,
+		guard: { path: store.definitionPath(agent.name), robotId: data.instanceId, stopVersion: data.stopVersion ?? 0 }
+	});
 	const registry = await WorkstationToolRegistry.forProfile({ profile, libraryVfs: vfs,
-		vfs: context => createProjectVfs(vfs, mindRoot(), { guard: { ...fence, signal: context.signal } }),
-		runBash: async (command, context) => {
-			await loadBuilderScript("linux-client.js");
-			try { return await susiLinuxClient.run(vfs, mindRoot(), command, { guard: fence, signal: context.signal }); }
-			finally { await susiLinuxClient.finishRun(vfs, mindRoot(), fence); }
-		},
+		vfs: execution?.files ?? inspectOnly, runBash: execution?.runBash ?? inspectOnly,
 		readInstanceTools: agent ? async () => (await store.definition(agent)).tools : async () => data.tools,
 		enabledTools: toolFree ? new Set() : enabledTools }, toolFree ? undefined : saved, signal);
 	if (!toolFree) {
@@ -58,7 +58,7 @@ async function buildRobotReplyTools(profile, data, saved, model, vfs, signal, bi
 	}
 	const tools = registry.listTools(agentSettings(saved).toolDescriptions)
 		.filter(tool => tool.function.name !== "ask_experts" || llmClient.hasExpertPanel(model));
-	return { registry, tools, toolFree };
+	return { registry, tools, toolFree, execution };
 }
 
 function nextAutomationTicket(inbox, now = Date.now()) {
@@ -249,8 +249,9 @@ class AutomationRuntime {
 		const config = await llmClient.createConfigStore(store.vfs).read();
 		const profile = customAgentProfile(new AgentDefinition(data.source, data));
 		const settings = agentSettings(saved);
-		const { registry, tools, toolFree } = await buildRobotReplyTools(profile, data, saved, config, store.vfs, signal,
-			{ store, agent, output: this.emitters, guard: store.runGuard(agent, !!pending && !manual), play: this.playEmitter });
+		const review = createChatFileReview(store.vfs, store.root(agent.name) + "Mind/");
+		const { registry, tools, toolFree, execution } = await buildRobotReplyTools(profile, data, saved, config, store.vfs, signal,
+			{ store, agent, review, onStatus, output: this.emitters, guard: store.runGuard(agent, !!pending && !manual), play: this.playEmitter });
 		profile.tools = tools.map(tool => tool.function.name);
 		profile.instructions = robotSystemPrompt(data);
 		const system = { role: "system", content: profile.instructions };
@@ -259,7 +260,7 @@ class AutomationRuntime {
 		await save();
 		const vision = this.client.supportsImages(llmClient.requestOptions(config));
 		const input = resumeBatch ? messages.slice(0, messages.indexOf(intent)) : messages;
-		let history = input.slice(1).map(({ emitterBatch, ...message }) => message).map(message => !vision && Array.isArray(message.content)
+		let history = input.slice(1).map(({ emitterBatch, fileReview, ...message }) => message).map(message => !vision && Array.isArray(message.content)
 			? { ...message, content: message.content.filter(part => part.type === "text").map(part => part.text).join("\n") } : message);
 		const observations = sensorObservations(history);
 		const latest = observations.at(-1);
@@ -275,30 +276,38 @@ class AutomationRuntime {
 					result.matches.map(match => match.path + "\n" + match.excerpt).join("\n\n") });
 			}
 		}
-		await runAgent({ client: this.client, config, registry, tools, profile,
-			messages: history, resumeBatch,
-			maxToolCalls: settings.maxToolCalls, signal, onToken, onRound, onRestart, onReasoning, onStatus, onToolStart,
-			async onToolBatch(message, used) {
-				if (!message.tool_calls.some(call => call.function.name.startsWith("emit_"))) return;
-				batchId = crypto.randomUUID();
-				messages.push({ ...message, emitterBatch: { id: batchId, used } });
-				await save();
-				return batchId;
-			},
-			async onToolResult(call, result) {
-				if (batchId) {
-					messages.push(result);
+		try {
+			await runAgent({ client: this.client, config, registry, tools, profile,
+				messages: history, resumeBatch,
+				guidance: [!toolFree && execution.guidance, "Finish with a visible answer in the conversation log."].filter(Boolean).join(" "),
+				maxToolCalls: settings.maxToolCalls, signal, onToken, onRound, onRestart, onReasoning, onStatus, onToolStart,
+				async onToolBatch(message, used) {
+					if (!message.tool_calls.some(call => call.function.name.startsWith("emit_"))) return;
+					batchId = crypto.randomUUID();
+					messages.push({ ...message, emitterBatch: { id: batchId, used } });
 					await save();
-				}
-				await onToolResult?.(call, result);
-			},
-			async onMessage(message, results) {
-				const complete = !message.tool_calls?.length;
-				if (complete && !message.content?.trim()) throw new Error("The model returned no visible answer.");
-				if (batchId) { batchId = undefined; return; }
-				messages.push(message, ...results);
-				await save(complete);
-			} });
+					return batchId;
+				},
+				async onToolResult(call, result) {
+					if (batchId) {
+						messages.push(result);
+						await save();
+					}
+					await onToolResult?.(call, result);
+				},
+				async onMessage(message, results) {
+					const complete = !message.tool_calls?.length;
+					if (complete && !message.content?.trim()) throw new Error("The model returned no visible answer.");
+					if (batchId) { batchId = undefined; return; }
+					// Keep the diff in the log only. Neither future requests nor the
+					// shared agent loop should receive copies of the changed files.
+					const fileReview = complete && await review.summarize();
+					messages.push(fileReview ? { ...message, fileReview } : message, ...results);
+					await save(complete);
+				} });
+		} finally {
+			await execution.close();
+		}
 	}
 }
 

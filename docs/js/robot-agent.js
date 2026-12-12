@@ -79,6 +79,9 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 	function showLog(messages) {
 		const turn = messages.findLastIndex(message => message.role === "user" ||
 			(message.role === "tool" && message.sensorReading));
+		const exchange = turn < 0 ? [] : messages.slice(turn + 1);
+		const review = exchange.at(-1)?.fileReview;
+		renderProjectFileReview(byId("file-review"), review, store.root(current.name) + "Mind/");
 		if (turn < 0) {
 			prompt.textContent = "Waiting for input.";
 			reply.textContent = "Waiting for a reply.";
@@ -87,13 +90,12 @@ function mountRobotAgent(item, store, runtime, onAgent, signal, onRemoved) {
 			showCalls([], []);
 			return;
 		}
-		const exchange = messages.slice(turn + 1);
 		showCalls(exchange.flatMap(message => message.tool_calls ?? []).filter(call => !WorkstationToolRegistry.sensorLabel(call.function.name)),
 			exchange.filter(message => message.role === "tool"));
 		const reading = sensorObservations(messages.slice(turn)).find(observation => observation.start === 0)?.row;
 		prompt.textContent = reading?.sensor === "terminal" ? reading.text : content(messages[turn]);
 		prompt.removeAttribute("data-empty");
-		const answer = messages.slice(turn + 1).filter(message => message.role === "assistant")
+		const answer = exchange.filter(message => message.role === "assistant")
 			.map(content).filter(Boolean).join("\n\n");
 		reply.toggleAttribute("data-empty", !answer);
 		reply.textContent = answer || "Waiting for a reply.";

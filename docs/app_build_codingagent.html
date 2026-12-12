@@ -41,6 +41,7 @@
 			<div class="info-panel" id="project-profile-guide" popover="hint" role="region" aria-label="Edit a web app with AI">
 				<strong>How do I edit an app with the coding agent?</strong>
 				<p>Select your project and choose <b>planner</b> to ask “Which file defines the navigation?” Switch to <b>builder</b> to request a change, such as adding a Home link. Choose <b>View</b> in <a href="apps.html">Apps</a> to try the saved result. Define the initial instructions and tools for each reply in <a href="robot_profiles.html">Robot Profiles</a>.</p>
+				<p>Ask “Save a report to <code>./report.txt</code> with Bash and read it back.” Each command starts in the selected app at <code>~/susi</code>. Use the same relative path in file tools, Python and JavaScript. Expand <b>File changes</b> to compare saved edits.</p>
 				<p>For a second opinion, mark at least two models as <b>Expert</b> in <a href="configuration_chat_models.html">Chat Models</a>. Then choose <b>Expert Panel</b> beside Send. The available experts use the expert agent definition to assess the project conversation independently before the selected agent evaluates their answers.</p>
 			</div>
 			<!-- shared chat intro -->
@@ -86,6 +87,7 @@
 		<script defer src="js/vfs-browser.js"></script>
 		<script defer src="js/project-catalog.js"></script>
 		<script defer src="js/vfs-projects.js"></script>
+		<script defer src="js/project-execution.js"></script>
 		<script defer src="js/conversation-store.js"></script>
 		<script defer src="js/document-attachments.js"></script>
 		<script defer src="js/transformer-model-assets.js"></script>

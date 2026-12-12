@@ -193,12 +193,12 @@ const susiLinux = (() => {
         if (project && (!project.startsWith("/") || project === "/" || vfs.fileSystem.resolvePath("/", project) !== project.replace(/\/$/, ""))) {
             throw new Error("Choose a project folder to run Linux.");
         }
-        await vfs.checkRun(guard);
+        await vfs.checkRun(guard, project);
         if (vfs.wasReset || globalThis.isWorkspaceRecovering?.()) throw new Error("The workspace was reset. Reload Linux Terminal.");
         status("Checking the current Linux release…");
         const { release, kernel, wasm, distro } = await prepare(signal, status);
         signal?.throwIfAborted();
-        await vfs.checkRun(guard);
+        await vfs.checkRun(guard, project);
         let changes;
         try { changes = new BroadcastChannel("susi-linux-files:" + vfs.databaseName); }
         catch { /* Explorer also refreshes on focus when cross-tab messages are unavailable. */ }
@@ -287,6 +287,12 @@ const susiLinux = (() => {
         current = entry;
         const signal = entry.controller.signal;
         const permission = guard && { ...guard, signal };
+        // The kernel survives multiple commands, each with a different reply port.
+        // A committed write belongs to one review, even for overlapping commands.
+        if (permission?.onFileChanges) {
+            entry.reports = new Set();
+            permission.onFileChanges = batch => entry.reports.values().next().value?.(batch);
+        }
         const status = message => {
             entry.message = message;
             for (const listener of entry.listeners) listener(message);
@@ -322,7 +328,7 @@ const susiLinux = (() => {
                 if (entry.users || !entry.vm || entry.retiring) return;
                 // A tab may disappear between tool calls, before it can finish its run.
                 if (permission) {
-                    try { await vfs.checkRun(permission); }
+                    try { await vfs.checkRun(permission, project); }
                     catch { retire(entry); return; }
                 }
                 try {
@@ -344,7 +350,7 @@ const susiLinux = (() => {
     }
 
     function scopeKey(vfs, project, guard) {
-        return JSON.stringify([vfs.databaseName, project, guard?.path, guard?.owner, guard?.runId, guard?.robotId, guard?.stopVersion]);
+        return JSON.stringify([vfs.databaseName, project, guard?.path, guard?.owner, guard?.runId, guard?.robotId, guard?.stopVersion, guard?.reviewId]);
     }
 
     async function finishRun(vfs, project, guard) {
@@ -359,7 +365,7 @@ const susiLinux = (() => {
         if (project !== null && (!isVfsPreviewFolder(project) || project === "/" || project.startsWith("/.webstation/"))) {
             throw new Error("Choose a project folder to run Linux.");
         }
-        await vfs.checkRun(guard);
+        await vfs.checkRun(guard, project);
         const key = scopeKey(vfs, project, guard);
         // Console chat belongs to the open shell even after the preference changes.
         let relay = null;
@@ -382,14 +388,16 @@ const susiLinux = (() => {
         const entry = current || start(vfs, project, guard, key, relay);
         entry.users++;
         entry.listeners.add(status);
+        entry.reports?.add(guard.onFileChanges);
         try {
             if (entry.message && !entry.vm) status(entry.message);
             const vm = await untilAborted(entry.ready.promise, signal);
-            await vfs.checkRun(guard);
+            await vfs.checkRun(guard, project);
             signal.throwIfAborted();
             return await operation(vm, entry.relay);
         } finally {
             entry.listeners.delete(status);
+            entry.reports?.delete(guard.onFileChanges);
             entry.users--;
             if (!entry.users && (!entry.vm || entry.retiring || entry.waiters)) retire(entry);
         }

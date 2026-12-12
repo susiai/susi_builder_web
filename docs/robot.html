@@ -55,6 +55,8 @@
 		<script defer src="js/robot-emitters.js"></script>
 		<script defer src="js/emitter-activity.js"></script>
 		<script defer src="js/vfs-projects.js"></script>
+		<script defer src="js/project-execution.js"></script>
+		<script defer src="js/chat-file-review.js"></script>
 		<script defer src="js/continuation-sensor.js"></script>
 		<script defer src="js/automation-runtime.js"></script>
 		<script defer src="js/automation-learning.js"></script>
@@ -257,6 +259,7 @@
 						</div>
 						<a id="robot-pending-question" href="#robot-question-output" hidden></a>
 						<details class="robot-definition"><summary>Tool calls</summary><ul id="robot-tool-log"><li>No calls in this turn.</li></ul></details>
+						<div id="robot-file-review" hidden></div>
 						<div class="robot-execution-links">
 							<a id="robot-activity-log" hidden></a>
 							<p class="robot-status" id="robot-pending-turns"></p>
@@ -307,6 +310,7 @@
 				<p>Each card has an <strong>Automation</strong> link for its conversations, a <strong>Soul</strong> link to edit its Mind instructions in Code Studio, and a <strong>Run</strong> link to its dashboard. Choose the <strong>Soul Extraction</strong> download icon to download its <code>agent.json</code> definition, wireframe, logs, knowledge, and emitter activity as a ZIP. Drop the ZIP on <strong>Upload Soul</strong> to restore it as a new, inactive robot. Both robots can answer the same saved question independently. Use Play to hear a saved audio entry again.</p>
 				<p>Use the star on a robot tile to pin it to <strong>Home</strong>. Select the star again to unpin it. The trash button opens a confirmation before deleting that robot’s workspace folder.</p>
 				<p><strong>Send a message</strong> continues the current manual conversation. Choose <strong>New conversation</strong> for a fresh log. Follow the timestamp under <strong>Model activity</strong> to open the exact conversation in Automation. When a sensor turn is interrupted, either view can finish the saved turn. Choose <strong>Continue reply</strong> to retry immediately.</p>
+				<p>Ask “Use Bash to save today’s date in <code>./workspace/date.txt</code>.” Each command starts in this robot’s Mind at <code>~/susi</code>. Expand <strong>File changes</strong> in Model activity to compare edits and open the current files in Code Studio. Native Debian files outside the Mind are shared and excluded from this review.</p>
 				<p>If <strong>Model activity</strong> shows <strong>Learning paused</strong>, the robot is waiting to summarize a saved sensor log. You can still send messages. The robot retries automatically while active. Choose <strong>Retry learning</strong> to try again immediately.</p>
 				<p><a href="create_robot.html">Create a robot</a> or select a tile in the <a href="robot.html">robot gallery</a>. Choose <strong>Activate Robot</strong> to start automatic processing and request its subscribed, unpaused sensors. Approve microphone or camera access when prompted. For screen or window sharing, select a surface in the browser picker. If the tile shows <strong>Choose</strong>, select it to open the picker.</p>
 				<p>Open <strong>Robot capabilities</strong> above Sensors and Emitters to review sensor setup and see which functions the model can use. Follow the setup link when a source needs a URL, voice method, or model change. Return to this dashboard to recheck the settings.</p>

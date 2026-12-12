@@ -35,4 +35,12 @@ Ask builder to identify the relevant file before a complex edit. You can ask it 
 - **Python** runs an existing project script with Pyodide and a project filesystem under `/workspace`. The runtime and supported imported packages may download on first use. Pending writes from an interrupted run are discarded.
 - **JavaScript** runs a saved module in an isolated runtime with the project mounted at `/workspace`. It supports local module imports, console output, and a subset of `node:fs/promises`. Successful runs commit their file changes together.
 
+### Use one path across tools
+
+Ask “Use Bash to save a report at ./report.txt, then read it back with the file tool.” File tools and search also recognize `~/susi/report.txt` and `/home/user/susi/report.txt`. A path beginning with `./` always names a literal path inside the project, even when a child has the same name as the app. In file tool arguments `/workspace/report.txt` refers to a child folder named `workspace`. Inside Python or JavaScript, the runner itself uses `/workspace` for the project root. Prefer `./report.txt` in both cases.
+
+The leading slash matters. In a file tool, `/home/user/susi/report.txt` opens `./report.txt` at the app root. The relative path `home/user/susi/report.txt` opens a file three folders down, at `./home/user/susi/report.txt`.
+
+Each Bash call starts at the selected app root. Files elsewhere on the native Debian disk are shared across Linux sessions and stay outside **File changes**. If the run has stopped or the project no longer matches it, reopen the intended project before retrying.
+
 To diagnose a missing ability, check the selected tool in Robot Profiles and whether the model and runtime are ready. For an MCP function, open [MCP connectors](../07-configuration/05-configuration_mcp.md) and refresh the list of functions. For browser actions, see [Browser Connector](../07-configuration/06-configuration_browser.md).

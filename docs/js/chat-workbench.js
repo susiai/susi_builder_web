@@ -1049,50 +1049,8 @@ function mountChatWorkbench({ workspace, conversationStore, timeline = false, no
 	}
 
 	function renderFileReview(host, review) {
-		host.replaceChildren();
-		host.hidden = !review;
-		if (!review) return;
-		const { files, partial } = review;
-		const details = document.createElement("details");
-		const summary = document.createElement("summary");
-		summary.textContent = files.length ? "File changes · " + files.length : "File changes";
-		details.append(summary);
-		const list = document.createElement("ul");
-		for (const file of files) {
-			const item = document.createElement("li");
-			const label = document.createElement(file.patch ? "summary" : "span");
-			label.textContent = file.kind + " " + file.path;
-			if (file.patch) {
-				const change = document.createElement("details");
-				const patch = document.createElement("pre");
-				patch.tabIndex = 0;
-				patch.setAttribute("aria-label", "Diff for " + file.path);
-				patch.textContent = file.patch;
-				change.append(label, patch);
-				item.append(change);
-			} else {
-				label.title = "No text diff available";
-				item.append(label);
-			}
-			const href = workspace.previewFile(activeProject, file);
-			if (href) {
-				const link = document.createElement("a");
-				link.href = href;
-				link.target = "_blank";
-				link.rel = "noopener";
-				link.textContent = "Open in Code Studio";
-				link.setAttribute("aria-label", "Open " + file.path + " in Code Studio (opens in a new tab)");
-				item.append(link);
-			}
-			list.append(item);
-		}
-		details.append(list);
-		if (partial) {
-			const note = document.createElement("p");
-			note.textContent = "Some project files could not be compared.";
-			details.append(note);
-		}
-		host.append(details);
+		if (workspace.renderFileReview) workspace.renderFileReview(host, review, activeProject);
+		else host.hidden = true;
 	}
 
 	function appendTurn(turn) {

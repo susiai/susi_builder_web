@@ -1,5 +1,22 @@
 "use strict";
 
+async function loadRobotStarters(vfs, library) {
+	const entries = await vfs.readDefaults(path => path === WorkspaceConfigStore.defaultPath ||
+		/^\/Library\/Wireframe\/[^/]+\.obj$/i.test(path));
+	const files = new Map(entries.map(({ path, value }) => [path, value]));
+	const config = WorkspaceConfigStore.parse(files.get(WorkspaceConfigStore.defaultPath));
+	const starters = robotArchetypes(await AgentDefinitions.open(library.store, config))
+		.filter(({ source }) => !library.hasProfileName(source));
+	if (!starters.length) throw new Error("No starter profiles are available with unused names. Open Robot Profiles to create one.");
+
+	const models = new Map();
+	for (const { wireframe } of starters) {
+		if (!files.has(wireframe)) throw new Error("Missing starter wireframe: " + wireframe);
+		models.set(wireframe, files.get(wireframe));
+	}
+	return { starters, models, records: config.agentDefinitions };
+}
+
 (async () => {
 	const form = document.getElementById("robot-create-form");
 	const fields = form.elements;
@@ -11,12 +28,22 @@
 	const canvas = document.getElementById("robot-create-canvas");
 	const render = mountWireframePreview(canvas, { rotationToggle: document.getElementById("robot-preview-rotation") });
 	const library = await AgentDefinitions.openRobotLibrary(vfs);
-	const templates = robotArchetypes(library);
+	const profiles = robotArchetypes(library);
+	const bundle = profiles.length ? null : await loadRobotStarters(vfs, library);
+	const templates = bundle?.starters ?? profiles;
 	const requested = new URLSearchParams(location.search).get("archetype");
-	if (!templates.length) {
-		document.getElementById("robot-empty-library").hidden = false;
-		status.textContent = "Create a Robot profile to give your first robot an archetype.";
-		return;
+	const profileLink = document.getElementById("robot-edit-archetype");
+	if (bundle) {
+		profileLink.parentElement.hidden = true;
+		document.getElementById("robot-starter-info").hidden = false;
+	}
+
+	async function loadMesh(path) {
+		try { return await readRobotWireframe(vfs, path); }
+		catch (error) {
+			if (error.code !== "ENOENT" || !bundle?.models.has(path)) throw error;
+			return parseWireframeObj(bundle.models.get(path));
+		}
 	}
 	let template, shownIcon, iconRequest = 0;
 	const groups = {
@@ -58,7 +85,7 @@
 		addChoices(`robot-${id}-options`, group, groups[group]);
 	}
 
-	await populateRobotWireframes(vfs, fields.wireframe);
+	await populateRobotWireframes(vfs, fields.wireframe, bundle ? [...bundle.models.keys()] : []);
 	const hasWireframeChoices = fields.wireframe.options.length > 0;
 
 	const drafts = new Map();
@@ -112,7 +139,7 @@
 		document.getElementById("robot-preview-file").textContent = path.split("/").pop();
 		document.getElementById("robot-preview-geometry").textContent = "";
 		previewStatus.textContent = "Loading wireframe…";
-		readRobotWireframe(vfs, path).then(mesh => {
+		loadMesh(path).then(mesh => {
 			if (request !== iconRequest) return;
 			render(mesh);
 			document.getElementById("robot-preview-geometry").textContent = mesh.edges.length.toLocaleString() + " edges";
@@ -140,12 +167,13 @@
 		}
 		for (const [key, value] of Object.entries(sensorHistoryPolicy(next))) fields[key].value = draft?.get(key) ?? value;
 		selectRobotWireframe(fields.wireframe, draft?.get("wireframe") ?? next.wireframe);
-		document.getElementById("robot-edit-archetype").href = "robot_profiles.html?archetype=" + encodeURIComponent(next.id);
+		profileLink.href = "robot_profiles.html?archetype=" + encodeURIComponent(next.id);
 		for (const [id, button] of templateButtons) button.setAttribute("aria-pressed", String(id === next.id));
 		previewSelection();
 	}
 
 	const settings = document.getElementById("robot-settings");
+	settings.hidden = false;
 	settings.disabled = false;
 	selectTemplate(templates.find(row => row.id === requested) ?? templates[0]);
 	form.addEventListener("input", previewSelection);
@@ -170,17 +198,18 @@
 		let instance;
 		try {
 			const name = trimmed("name");
+			storage.root(name);
 			const useCase = trimmed("useCase"), systemPrompt = data.get("systemPrompt");
 			if (!useCase || !systemPrompt.trim()) throw new Error("Enter a purpose and instructions for the robot.");
 			const wireframe = data.get("wireframe");
-			await readRobotWireframe(vfs, wireframe);
+			await loadMesh(wireframe);
 			const sensorHistory = sensorHistoryPolicy({ sensorHistory:
 				Object.fromEntries(Object.keys(sensorHistoryDefaults).map(key => [key, Number(data.get(key))])) });
 			instance = await storage.create(template.source, name, {
 				kind: "automation", useCase, systemPrompt, mission: data.get("mission"), knowledge: data.get("knowledge"),
 				sensors: [...data.getAll("sensors"), ...template.sensors.filter(tag => typeof tag !== "string")], tools: data.getAll("tools"), sensorHistory,
 				robot: { ...template.robot, displayName: template.name, wireframe, emitters: data.getAll("emitters") }
-			});
+			}, bundle);
 		} catch (error) {
 			status.textContent = error.message || String(error);
 			settings.disabled = false;
@@ -204,4 +233,5 @@
 		? "The requested archetype is unavailable. Choose a profile for this robot." : "";
 })().catch(error => {
 	document.getElementById("robot-create-status").textContent = error.message || String(error);
+	document.getElementById("robot-profile-recovery").hidden = false;
 });

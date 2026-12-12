@@ -43,6 +43,7 @@
 		<script defer src="js/agent-settings.js"></script>
 		<script defer src="js/agent-runtime.js"></script>
 		<script defer src="js/vfs-projects.js"></script>
+		<script defer src="js/project-execution.js"></script>
 		<script defer src="js/automation-runtime.js"></script>
 		<script defer src="js/robot-capabilities.js"></script>
 		<script defer src="js/robot-common.js"></script>
@@ -58,13 +59,14 @@
 		</header>
 		<main id="layout">
 			<form class="robot-setup" id="robot-create-form">
-				<fieldset id="robot-settings" disabled>
+				<fieldset id="robot-settings" disabled hidden>
 					<div class="robot-create-grid">
 						<section class="robot-card creator-identity">
 							<h2>Robot identity</h2>
-							<details class="creator-templates">
+							<details class="creator-templates" open>
 								<summary>Choose an archetype <strong id="robot-current-template"></strong></summary>
 								<p>Each archetype comes from <a id="robot-edit-archetype" href="robot_profiles.html">Robot Profiles</a>. Customize its starting settings for this robot below.</p>
+								<p id="robot-starter-info" hidden>Choose a starter archetype below. When you create a robot, Builder saves the starter profiles and their missing wireframes in this workspace.</p>
 								<div class="robot-template-list" id="robot-templates" aria-label="Robot archetypes"></div>
 							</details>
 							<div class="creator-fields">
@@ -141,7 +143,7 @@
 					</div>
 				</fieldset>
 				<p class="robot-status" id="robot-create-status" data-vfs-open-status role="status">Loading robot archetypes…</p>
-				<p id="robot-empty-library" hidden><a href="robot_profiles.html">Open Robot Profiles</a></p>
+				<p id="robot-profile-recovery" hidden><a href="robot_profiles.html">Open Robot Profiles</a></p>
 			</form>
 			<div id="robot-birth" role="status" hidden>
 				<div class="birth-projection">

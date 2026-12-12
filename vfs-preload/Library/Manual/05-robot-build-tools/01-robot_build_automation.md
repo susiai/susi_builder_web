@@ -14,6 +14,18 @@ To delete one conversation, select its timestamp under **Conversation log**, cho
 
 With [Continuation](03-robot_configuration_sensors.md#continuation-timer) assigned, an awake robot can resume its latest conversation automatically. The instance status shows its urgency, scheduled wake-up and autonomous steps used. If it shows **Step budget reached**, choose **Renew budget** to authorize another sequence for the selected robot. The budget and any pause survive switching between Automation and the dashboard. A score of zero lets it rest until new activity or a goal change. Leave Automation or the robot’s dashboard open to run timed turns.
 
+## Review changes to the Mind
+
+Ask a tool-capable robot to “Save a checklist in ./workspace/checklist.txt and read it back.” File tools, search, Bash and saved Python or JavaScript programs start from the robot’s Mind. File tools also recognize `~/susi/workspace/checklist.txt` and `/home/user/susi/workspace/checklist.txt`. Start with `./` to name a literal subfolder. Each Bash command starts fresh in `~/susi`. Commands in a reply can reuse the same Linux kernel until another session needs the disk.
+
+Use `/home/user/susi/notes.txt` or `~/susi/notes.txt` for `notes.txt` at the Mind root. Without the leading slash, `home/user/susi/notes.txt` refers to a nested file inside the Mind.
+
+Expand **File changes** under a completed reply to see files added, modified or deleted by the project tools. Expand a filename to compare text. **Open in Code Studio** opens the current file. The dashboard shows the latest turn under **Model activity**. The conversation log retains the review, including text from earlier file versions. Review logs before sharing a Soul ZIP. Builder omits the review metadata from subsequent model requests.
+
+Builder records writes committed by this reply’s file tools, Bash commands and scripts. A read-only script leaves no review, even if you edit the Mind while it runs. The review excludes `instructions.md` and failed transactions. If another editor changes a file between two robot writes, Builder omits that file and flags the comparison as incomplete. Open the file in File Explorer to inspect its current contents.
+
+Comparisons cover up to 80 changed files, 64 KiB of text per file and 96 KiB of patches per reply. Binary files may only show a filename. Native Debian files outside `~/susi` are shared and excluded. An interrupted reply can leave saved edits without a review. Check the [Mind folder](../03-robot.md) in File Explorer before retrying.
+
 ## Use a sensor to start a log
 
 For a manual example, select **Terminal** under **Function blocks** when creating the robot. Choose **Start robot**. Choose **Robot sensors** to open this robot’s dashboard. Select the pencil beside **Terminal**, enter “Record this observation in knowledge/”, and choose **Save settings**. Open [Sensors](03-robot_configuration_sensors.md) in a second tab, enable Terminal, and submit a line. The line is immediately available. Each awake subscribed instance adds the Terminal prompt, completed tool call, and submitted line to its sensor conversation. Camera, Screen, and Window instead deliver a single user message with the sensor prompt, measured change, and before-and-after images. A vision-capable model can compare both samples to interpret the measured change.

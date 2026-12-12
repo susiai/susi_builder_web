@@ -134,13 +134,14 @@ const searchAgentFiles = (() => {
 			!Number.isSafeInteger(context) || context < 0 || !Number.isSafeInteger(limit) || limit < 1) {
 			return { exit_code: 2, output: "Rejected: invalid search arguments." };
 		}
-		if (start.startsWith("/") || start.split("/").includes("..")) {
-			return { exit_code: 2, output: "Rejected: path must be relative and must not contain .. components." };
-		}
 		if (pattern.includes("\n")) return { exit_code: 2, output: "A search pattern cannot contain a line break." };
 
 		try {
 			signal?.throwIfAborted();
+			const vfs = await resolveVfs();
+			if ((start.startsWith("/") && !vfs.isProjectPath?.(start)) || start.split("/").includes("..")) {
+				return { exit_code: 2, output: "Rejected: use a project path without .. components." };
+			}
 			if (!globalThis.SusiSearchRE2) await loadBuilderScript("vendor/re2js-1.3.3.min.js");
 			const flags = ignoreCase || !/[A-Z]/.test(pattern) ? SusiSearchRE2.CASE_INSENSITIVE : 0;
 			let regex;
@@ -148,7 +149,6 @@ const searchAgentFiles = (() => {
 				regex = SusiSearchRE2.compile(literal ? SusiSearchRE2.quote(pattern) : SusiSearchRE2.translateRegExp(pattern), flags);
 			} catch { return { exit_code: 2, output: "Invalid regular expression: " + pattern }; }
 
-			const vfs = await resolveVfs();
 			const fs = vfs.fileSystem;
 			const relative = (vfs.projectPath?.(start) ?? start).split("/").filter(part => part && part !== ".");
 			const files = [], errors = [], output = [];

@@ -89,7 +89,9 @@ test("mind edits survive refreshes and apply to the next turn of a running robot
 	]);
 	assert.equal(prompts.length, 2);
 	assert.match(prompts[0], /Original instructions/);
-	assert.equal(prompts[1], "# Instructions\n\nNew instructions.\nKeep it short.\n\n# Mission\n\nNew mission.\n\n# Plan\n\nCheck the garden.");
+	assert.match(prompts[1], /Your project is your Mind folder/);
+	assert.match(prompts[1], /Each Bash command starts at ~\/susi/);
+	assert.equal(prompts[1].slice(prompts[1].indexOf("# Instructions")), "# Instructions\n\nNew instructions.\nKeep it short.\n\n# Mission\n\nNew mission.\n\n# Plan\n\nCheck the garden.");
 
 	await page.getByLabel("Mission", { exact: true }).fill("Local draft");
 	await other.getByLabel("Mission", { exact: true }).fill("Other revision");
@@ -115,7 +117,7 @@ test("the manifest and project tools use the same file-backed Mind", async () =>
 	const fs = require("node:fs"), vm = require("node:vm");
 	const context = vm.createContext({ structuredClone, WorkspaceConfigStore: { defaultChatProfile: {} },
 		llmClient: { requiresToolFreeChat: () => false }, registerRobotEmitterTools() {} });
-	for (const file of ["automation-storage", "tool-registry", "sensor-definitions", "workstation-tools", "agent-settings", "vfs-projects", "automation-runtime"]) {
+	for (const file of ["automation-storage", "tool-registry", "sensor-definitions", "workstation-tools", "agent-settings", "vfs-projects", "project-execution", "automation-runtime"]) {
 		vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../docs/js/" + file + ".js"), "utf8"), context);
 	}
 	const Storage = vm.runInContext("AutomationStorage", context);
@@ -130,7 +132,7 @@ test("the manifest and project tools use the same file-backed Mind", async () =>
 	const manifest = Storage.manifest(data);
 	for (const field of Object.keys(Storage.mindFiles)) assert.ok(!Object.hasOwn(JSON.parse(manifest), field));
 	const files = new Map(Storage.mindEntries(data).map(entry => [root + entry.path, entry.value]));
-	const vfs = { getasync: key => files.get(key), put: (key, value) => files.set(key, value),
+	const vfs = { checkRun: async (guard, path) => assert.equal(path, root + "Mind/"), getasync: key => files.get(key), put: (key, value) => files.set(key, value),
 		fileSystem: { readRobotMind: (root, names) => [manifest, ...names.map(file => files.get(root + "Mind/" + file))] } };
 	const store = { root: () => root, definitionPath: () => root + "agent.json" };
 	const signal = new AbortController().signal;

@@ -754,7 +754,7 @@ html:has(#chat-page) {
 	list-style: none;
 }
 
-.chat-file-review li { min-width: 0; }
+.chat-file-review li { min-width: 0; overflow-wrap: anywhere; }
 .chat-file-review a { display: inline-block; margin-top: 0.2rem; }
 .chat-file-review p { margin: 0; color: var(--color-muted); }
 .chat-file-review pre { max-height: 20rem; margin-block: 0.35rem; overflow: auto; }

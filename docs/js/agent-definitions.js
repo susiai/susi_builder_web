@@ -136,12 +136,17 @@ class AgentDefinitions {
 		});
 	}
 
+	hasProfileName(name, config = this.config) {
+		const leaf = AgentDefinition.localName(name).toLowerCase();
+		const reserved = [...agentProfileDefaults.map(profile => profile.name), ...this.names(config)];
+		return reserved.some(key => AgentDefinition.localName(key).toLowerCase() === leaf);
+	}
+
 	async create(name, data = { useCase: "", systemPrompt: "" }) {
 		AgentDefinition.validateName(name);
 		const leaf = AgentDefinition.localName(name);
 		this.config = await this.store.update(config => {
-			const reserved = [...agentProfileDefaults.map(profile => profile.name), ...this.names(config)];
-			if (reserved.some(key => AgentDefinition.localName(key).toLowerCase() === leaf.toLowerCase())) {
+			if (this.hasProfileName(name, config)) {
 				throw new Error(`A profile named “${leaf}” already exists. Choose a different name.`);
 			}
 			const definition = new AgentDefinition(name, data);

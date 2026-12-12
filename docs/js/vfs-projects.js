@@ -48,9 +48,14 @@ function createProjectVfs(vfs, root, { guard, review } = {}) {
 	const resolver = createVfsProjectPathResolver(root);
 	const workspacePath = root.slice(1, -1);
 	const projectName = workspacePath.split("/").at(-1);
-	const prefixes = [...new Set([workspacePath, projectName].filter(Boolean))];
+	const linuxRoot = /^(?:\/home\/user\/susi|~\/susi)(?:\/|$)/;
+	const prefixes = [workspacePath, projectName].filter(Boolean);
 	function withinProject(path) {
 		if (typeof path !== "string") return path;
+		// Match before stripping slashes. Keep home/user/susi literal even in an app named home.
+		const alias = linuxRoot.exec(path);
+		if (alias) return path.slice(alias[0].length);
+		if (linuxRoot.test("/" + path)) return path;
 		const relative = path.replace(/^\/+/, "");
 		// An explicit ./ is always literal, including for a child with the same name as the project.
 		const prefix = prefixes.find(name => relative.startsWith(`${name}/`));
@@ -77,6 +82,7 @@ function createProjectVfs(vfs, root, { guard, review } = {}) {
 	}
 	return {
 		projectPath: path => `./${resolve(path).slice(root.length)}`,
+		isProjectPath: path => path.startsWith(root) || linuxRoot.test(path),
 		// The search engine walks paths in its own project-rooted filesystem after resolving the tool argument.
 		fileSystem: {
 			resolvePath: (base, path) => vfs.fileSystem.resolvePath(base, path),

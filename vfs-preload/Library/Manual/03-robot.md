@@ -26,6 +26,14 @@ Open `/Agents/<name>/Mind/` in File Explorer. Every tool-capable robot gets Buil
 
 New robots use `Mind/workspace/` for programs and `Mind/knowledge/` for notes. If a robot uses an unsupported Mind layout, inspect its original files in File Explorer. Soul extraction includes the current Mind, plans, notes, and programs.
 
+### Where does a robot save files?
+
+Ask “Use Bash to write today's date to ./workspace/date.txt, then read the file back.” In **Model activity**, expand **File changes** after the reply. Expand a filename for its text diff or choose **Open in Code Studio** to inspect the current file. For Scout, look in `/Agents/Scout/Mind/workspace/date.txt`. Earlier reviews stay with their replies in [Automation](05-robot-build-tools/01-robot_build_automation.md).
+
+The review follows writes saved by this robot during the reply. You can edit **Instructions** or another Mind file in a second tab without those edits appearing as the robot’s work. If you edit a file between two robot writes to it, Builder omits that file from the comparison and marks the review incomplete.
+
+Each Bash command starts at `~/susi`, which represents this Mind. The Python and JavaScript runners see the same files at `/workspace`. Use `./workspace/date.txt` across all three. Builder supplies these directions at runtime even when you customize Instructions. The human operator controls `instructions.md`. Files elsewhere on the native Debian disk are shared with other Linux sessions and stay outside the Mind review and Soul extraction.
+
 To remove a robot, choose its trash button, review the folder name and confirm **Delete robot**. This stops that instance and permanently removes its folder under `/Agents/`, including its conversations and knowledge. **Cancel** returns to the gallery. The source profile remains available to create another robot.
 
 Use the dashboard links to jump to **Wireframe**, **Model activity**, **Sensors** or **Emitters**. Under the preview, choose a **Wireframe model** from **Library presets** or **Saved copies**. The selection saves immediately for this robot, even when it is inactive. If you switch away from a robot-owned model, its OBJ appears under **Saved copies** so you can select it again. The viewer identifies the loaded OBJ and shows its vertex and edge counts. Choose **Edit wireframe** to open [Wireframe Designer](05-robot-build-tools/05-robot_build_wireframe.md) with this robot selected. Choose **Pause rotation** to hold a view or **Resume rotation** to turn it again. The viewer starts paused when your device requests reduced motion. The **Robots** link above the robot name returns to the gallery.

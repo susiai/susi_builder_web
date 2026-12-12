@@ -405,16 +405,36 @@ Create programs, scripts, and supporting files in workspace/.`;
 		return agents.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
 	}
 
-	async create(source, requestedName, overrides = {}) {
-		const library = await AgentDefinitions.openRobotLibrary(this.vfs);
-		if (!AgentDefinition.isAutomation(source) || !library.names().has(source)) throw new Error("Choose an existing Robot profile.");
-		const record = library.record(source, library.config);
-		const body = new AgentDefinition(source, record).startingRobotBody(library.config);
-		return this.createInstance(source, { ...record, ...overrides, robot: { ...body, ...overrides.robot,
-			template: AgentDefinition.localName(source) } }, requestedName, { customInstructions: overrides.systemPrompt !== undefined });
+	// Compute changes against the latest records inside the same transaction as the robot folder.
+	static starterUpdates(library, selected, { starters, records, models }) {
+		const updates = [{ path: WorkspaceConfigStore.defaultPath, update(text) {
+			const current = WorkspaceConfigStore.parse(text);
+			const additions = starters.filter(({ source }) => !library.hasProfileName(source, current));
+			if (!additions.some(({ source }) => source === selected) &&
+				JSON.stringify(current.agentDefinitions?.[selected]) !== JSON.stringify(records[selected])) {
+				throw new Error("The selected profile changed. Reload Create Robot and choose an archetype again.");
+			}
+			if (!additions.length) return text;
+			current.agentDefinitions ??= {};
+			for (const { source } of additions) current.agentDefinitions[source] = records[source];
+			return JSON.stringify(current, null, 2);
+		} }];
+		for (const [path, value] of models) updates.push({ path, update: current => current ?? value });
+		return updates;
 	}
 
-	async createInstance(source, record, requestedName, { customInstructions = false } = {}) {
+	async create(source, requestedName, overrides = {}, bundle) {
+		const library = await AgentDefinitions.openRobotLibrary(this.vfs);
+		const available = bundle ? bundle.starters.some(row => row.source === source) : library.names().has(source);
+		if (!AgentDefinition.isAutomation(source) || !available) throw new Error("Choose an existing Robot profile.");
+		const record = bundle ? bundle.records[source] : library.record(source, library.config);
+		const body = new AgentDefinition(source, record).startingRobotBody(library.config);
+		const updates = bundle ? AutomationStorage.starterUpdates(library, source, bundle) : [];
+		return this.createInstance(source, { ...record, ...overrides, robot: { ...body, ...overrides.robot,
+			template: AgentDefinition.localName(source) } }, requestedName, { customInstructions: overrides.systemPrompt !== undefined, updates });
+	}
+
+	async createInstance(source, record, requestedName, { customInstructions = false, updates } = {}) {
 		if (!AgentDefinition.isAutomation(source)) throw new Error("Choose an existing Robot profile.");
 		AgentDefinition.validateName(source);
 		if (requestedName !== undefined) this.root(requestedName);
@@ -434,7 +454,7 @@ Create programs, scripts, and supporting files in workspace/.`;
 				entries.push(...AutomationStorage.mindEntries(data), { path: "sensor-history.json", value: "[]" }, { path: AutomationStorage.definitionFile, value: AutomationStorage.manifest(data) },
 					{ path: "Log/" + timestamp + ".json", value: "[]" });
 				try {
-					await this.vfs.addFolderTree(name, entries, { parent: "/Agents/", exclusive: true });
+					await this.vfs.addFolderTree(name, entries, { parent: "/Agents/", exclusive: true, updates });
 					return { name, data };
 				} catch (error) {
 					if (error?.code !== "EEXIST") throw error;

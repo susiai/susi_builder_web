@@ -111,6 +111,7 @@ globalThis.ConversationStore = (() => {
 
 		static get documentTypes() { return documentTypes; }
 		static get maxImageURLLength() { return maxImageURLLength; }
+		static validFileReview(review) { return validFileReview(review); }
 		static validateTurns(turns) { validate(turns); }
 
 		static forBrowser(storage) {

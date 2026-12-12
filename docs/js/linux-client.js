@@ -38,7 +38,7 @@ const susiLinuxClient = (() => {
         host = undefined;
     });
 
-    async function request(vfs, data, { signal, status = () => {}, onOpen } = {}) {
+    async function request(vfs, data, { signal, status = () => {}, onOpen, onFileChanges } = {}) {
         const signals = [lifetime.signal];
         if (signal) signals.push(signal);
         if (data.type === "exec") signals.push(AbortSignal.timeout(120000));
@@ -49,13 +49,14 @@ const susiLinuxClient = (() => {
         try {
             active.throwIfAborted();
             if (vfs.wasReset || globalThis.isWorkspaceRecovering?.()) throw new Error("The workspace was reset. Reload Builder.");
-            if (data.type !== "finish") await vfs.checkRun(data.guard);
+            if (data.type !== "finish") await vfs.checkRun(data.guard, data.project);
             const worker = await connect();
             if (!worker) await loadBuilderScripts("workspace-config-store.js", "unkernel-relay.js", "susi-unkernel-fs.js", "linux-runtime.js", "linux-host.js");
             active.throwIfAborted();
             const { guard } = data;
             const packet = { ...data, databaseName: vfs.databaseName,
-                guard: guard && { path: guard.path, owner: guard.owner, runId: guard.runId, robotId: guard.robotId, stopVersion: guard.stopVersion } };
+                guard: guard && { path: guard.path, owner: guard.owner, runId: guard.runId, robotId: guard.robotId,
+                    stopVersion: guard.stopVersion, reviewId: guard.reviewId } };
             const dispatch = () => new Promise((resolve, reject) => {
                 active.throwIfAborted();
                 const { port1: client, port2: server } = new MessageChannel();
@@ -81,6 +82,7 @@ const susiLinuxClient = (() => {
                 client.onmessage = ({ data: reply }) => {
                     switch (reply.type) {
                         case "status": if (!active.aborted) status(reply.message); break;
+                        case "fileChanges": onFileChanges?.(reply.batch); break;
                         case "open":
                             if (active.aborted) void reply.output.cancel();
                             else {

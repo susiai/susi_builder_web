@@ -15,14 +15,6 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 	}
 
 
-	function previewFile(project, file) {
-		if (!showProjectPreview || !project || file.kind === "Deleted") return;
-		try {
-			const path = createVfsProjectPathResolver(project).filePath(file.path);
-			return "app_build_codestudio.html?" + new URLSearchParams({ file: path });
-		} catch { /* A stored path can still be displayed when it cannot be opened. */ }
-	}
-
 	function readPreferences(includeBrowserPreferences) {
 		const legacy = {};
 		if (includeBrowserPreferences) try {
@@ -43,14 +35,12 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 	}
 
 
-	function buildContext({ config, turn, turns, project, hasConnectors, browserAvailable, enabledTools }) {
+	function buildContext({ config, turn, turns, project, execution, hasConnectors, browserAvailable, enabledTools }) {
 		// Keep the latest images available for follow-up prompts within the request size limit.
 		const includeImages = services.supportsImages(config);
 		const imageTurn = includeImages ? turns.findLast(item =>
 			(item === turn || item.messages.length) && item.attachments?.some(file => file.imageUrl)) : undefined;
 		const projectContext = `Selected project: ${JSON.stringify(project)}.`;
-		const projectGuidance = projectContext + " " +
-			"Your working directory (./) is already the root of this project. Use paths such as ./index.html and ./assets/style.css.";
 		const buildGuidance =
 			"When creating a web app, place index.html directly at ./index.html. Create a separate app folder only if requested. " +
 			"Apps launched with Play can use window.susi.files.readFile(path) to read a browser File and " +
@@ -60,7 +50,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 			"Only act for the user's task; browser interactions require approval in Browser.";
 		const guidance = [];
 		const usesProject = [...enabledTools].some(WorkstationToolRegistry.isProjectTool);
-		if (usesProject) guidance.push(projectGuidance);
+		if (usesProject) guidance.push(projectContext + " " + execution.guidance);
 		if (enabledTools.has("search_files")) guidance.push("Use search_files to locate text in the project.");
 		if (enabledTools.has("edit_file")) guidance.push("Use edit_file with exact, unique oldText matches for focused edits.");
 		if (enabledTools.has("write_file")) guidance.push("Use write_file to create files, fill empty starters, or perform a requested overwrite.");
@@ -100,7 +90,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		const fileReview = activeReview = createChatFileReview(vfs, project);
 		let usedReviewSkill = false;
 		let heartbeat;
-		let linuxFence;
+		let execution;
 		try {
 			await Promise.all([prepare(), typeof runAgent === "undefined" ? loadBuilderScript("agent-runtime.js") : undefined]);
 			signal.throwIfAborted();
@@ -121,18 +111,10 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				readApiKey: readApiKey ?? readLLMApiKey,
 				normalizeMessages: WorkstationToolRegistry.normalizeMessages
 			});
+			execution = createProjectExecutionContext({ vfs, root: project, guard: fence, review: fileReview,
+				onStatus, bash: !projectsRoot && !!vfs.fileSystem?.openFile });
 			const registry = await WorkstationToolRegistry.forProfile({ attachments: textAttachments, libraryVfs: vfs, libraryPage: services.libraryPage, profile, enabledTools,
-				vfs: context => createProjectVfs(vfs, project, { guard: { ...fence, signal: context.signal }, review: fileReview }),
-				runBash: !projectsRoot && isVfsPreviewFolder(project) && project !== "/" && vfs.fileSystem?.openFile ?
-					(command, context) => fileReview.trackProject(async () => {
-					await loadBuilderScript("linux-client.js");
-					context.signal.throwIfAborted();
-					linuxFence = fence;
-					const guard = { ...fence, signal: context.signal };
-					return susiLinuxClient.run(vfs, project, command, { guard, signal: context.signal, status(message) {
-						if (!context.signal.aborted) onStatus(message);
-					} });
-				}) : undefined,
+				vfs: execution.files, runBash: execution.runBash,
 				browser: browserAvailable ? browserClient : undefined }, saved, signal);
 			const tools = registry.listTools(settings.toolDescriptions);
 			await seedChatAttachments(textAttachments, enabledTools, registry, signal, onMessage);
@@ -140,7 +122,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				workstationStore.heartbeat(run.id).catch(error => stop(error.message));
 			}, 15000);
 			await runAgent({ client, registry, config, profile, tools, initialToolCalls,
-				...buildContext({ config, turn, turns, project, hasConnectors: registry.mcp?.tools.length, browserAvailable, enabledTools }),
+				...buildContext({ config, turn, turns, project, execution, hasConnectors: registry.mcp?.tools.length, browserAvailable, enabledTools }),
 				maxToolCalls: settings.maxToolCalls, signal, context: { id: run.id, project, profile: profile.name, fence },
 				onRound, onToken, onReasoning, onStatus, onProgress, onRestart, onPanelProgress: context.onPanelProgress,
 				async onToolStart(call) {
@@ -168,10 +150,7 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 				}
 			}
 		} finally {
-			if (linuxFence) {
-				try { await susiLinuxClient.finishRun(vfs, project, linuxFence); }
-				catch (error) { console.warn("Closing Linux project session:", error); }
-			}
+			await execution?.close();
 			clearInterval(heartbeat);
 		}
 	}
@@ -205,6 +184,6 @@ function createCodingAgentWorkspace({ projectsRoot, allowBrowser, showProjectPre
 		entryTitle: path => vfs.baseName(path),
 		projectPreview: path => showProjectPreview ? createProjectPreviewLink(path) : undefined,
 		findTask: async id => (await workstationStore.read()).tasks.find(task => task.id === id),
-		previewFile
+		renderFileReview: (host, review, project) => renderProjectFileReview(host, review, showProjectPreview ? project : undefined)
 	});
 }

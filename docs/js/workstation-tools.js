@@ -183,13 +183,17 @@ globalThis.WorkstationToolRegistry = (() => {
             return result;
         }
 
+        // Project resolvers distinguish relative paths from absolute Linux shortcuts.
+        const projectPaths = typeof options.vfs === 'function' || typeof options.vfs?.projectPath === 'function';
         function toolPath(value, fallback = '') {
             if (options.filePath !== undefined && value === options.filePath) return value;
             const path = typeof value === 'string' ? value.trim() : '';
             if (!path) return fallback;
-            return options.vfs && !path.startsWith('/') ? '/' + path : path;
+            if (projectPaths) return value;
+            if (path.startsWith('/')) return path;
+            return options.vfs ? '/' + path : '';
         }
-        const filePathDescription = options.vfs ? 'Path relative to the project, such as ./index.html or ./assets/style.css.'
+        const filePathDescription = options.vfs ? 'Path relative to the selected app or robot Mind. Start with ./ for a literal path.'
             : 'Absolute file path starting with /.';
 
         function scriptTool(name, runtime, language, description) {
@@ -341,8 +345,8 @@ globalThis.WorkstationToolRegistry = (() => {
                     type: "function",
                     function: {
                         name: "run_bash",
-                        description: "Run Bash in /home/user/susi (~/susi). Coding Agent mounts the selected project root there, " +
-                            "so ./index.html is /home/user/susi/index.html. Linux Terminal Chat mounts the full workspace there. " +
+                        description: "Each Bash command starts in /home/user/susi (~/susi). ./ is the selected app in Coding Agent, " +
+                            "the robot’s Mind in Automation and on the dashboard, or the full workspace in Linux Terminal Chat. " +
                             "Prefer file tools for simple file operations. Debian packages and native files persist on the shared disk. " +
                             "Returns stdout, stderr and exit code.",
                         parameters: { type: "object", properties: { command: { type: "string" } },
@@ -390,7 +394,7 @@ globalThis.WorkstationToolRegistry = (() => {
                 },
                 handler: async (args, context) => {
                     const path = toolPath(args.path);
-                    if (!path || !path.startsWith('/')) {
+                    if (!path) {
                         return 'Invalid path.';
                     }
                     try {
@@ -432,8 +436,7 @@ globalThis.WorkstationToolRegistry = (() => {
                 },
                 handler: async (args, context) => {
                     let path = toolPath(args.path, '/');
-                    if (!path) path = '/';
-                    if (!path.startsWith('/')) {
+                    if (!path) {
                         return 'Invalid path.';
                     }
                     if (!path.endsWith('/')) {
@@ -472,7 +475,7 @@ globalThis.WorkstationToolRegistry = (() => {
                 },
                 handler: async (args, context) => {
                     const path = toolPath(args.path);
-                    if (!path || !path.startsWith('/')) {
+                    if (!path) {
                         return 'Invalid path.';
                     }
                     try {
@@ -564,7 +567,7 @@ globalThis.WorkstationToolRegistry = (() => {
                     try {
                         const vfs = await resolveVfs(context);
                         context.signal?.throwIfAborted();
-                        await vfs.editFile(filename.startsWith('/') ? filename : '/' + filename, edits);
+                        await vfs.editFile(projectPaths || filename.startsWith('/') ? filename : '/' + filename, edits);
                         return { exit_code: 0, output: `Updated ${filename}.` };
                     } catch (error) {
                         context.signal?.throwIfAborted();
@@ -599,7 +602,7 @@ globalThis.WorkstationToolRegistry = (() => {
                     const path = toolPath(args.path);
                     if (typeof args.content !== 'string') return 'Invalid content. Supply a text string, including an empty string for an empty file.';
                     const content = args.content;
-                    if (!path || !path.startsWith('/') || path.endsWith('/')) {
+                    if (!path || path.endsWith('/')) {
                         return 'Invalid path.';
                     }
                     try {
@@ -637,10 +640,10 @@ globalThis.WorkstationToolRegistry = (() => {
                 handler: async (args, context) => {
                     const from = toolPath(args.from);
                     const to = toolPath(args.to);
-                    if (!from || !from.startsWith('/') || from.endsWith('/')) {
+                    if (!from || from.endsWith('/')) {
                         return 'Invalid source path.';
                     }
-                    if (!to || !to.startsWith('/') || to.endsWith('/')) {
+                    if (!to || to.endsWith('/')) {
                         return 'Invalid destination path.';
                     }
                     try {
@@ -673,7 +676,7 @@ globalThis.WorkstationToolRegistry = (() => {
                 },
                 handler: async (args, context) => {
                     const path = toolPath(args.path);
-                    if (!path || !path.startsWith('/') || path.endsWith('/')) {
+                    if (!path || path.endsWith('/')) {
                         return 'Invalid path.';
                     }
                     try {
@@ -711,10 +714,10 @@ globalThis.WorkstationToolRegistry = (() => {
                 handler: async (args, context) => {
                     const from = toolPath(args.from);
                     const to = toolPath(args.to);
-                    if (!from || !from.startsWith('/') || from.endsWith('/')) {
+                    if (!from || from.endsWith('/')) {
                         return 'Invalid source path.';
                     }
-                    if (!to || !to.startsWith('/') || to.endsWith('/')) {
+                    if (!to || to.endsWith('/')) {
                         return 'Invalid destination path.';
                     }
                     try {
@@ -748,7 +751,7 @@ globalThis.WorkstationToolRegistry = (() => {
                 },
                 handler: async (args, context) => {
                     let path = toolPath(args.path);
-                    if (!path || !path.startsWith('/')) {
+                    if (!path) {
                         return 'Invalid path.';
                     }
                     if (!path.endsWith('/')) {

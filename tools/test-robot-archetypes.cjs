@@ -87,10 +87,91 @@ test("a saved Robot archetype supplies the creator and each robot owns its mind 
 	assert.equal(catalog.legacy, true);
 	assert.equal(catalog.after, 0);
 	await page.reload();
-	await page.waitForSelector("#robot-empty-library:visible");
-	assert.equal(await page.locator("#create-robot-submit").isDisabled(), true);
+	await page.waitForSelector(".robot-template:visible");
+	assert.equal(await page.locator(".robot-template").count(), 10);
+	assert.ok(await page.locator("#create-robot-submit").isEnabled());
+	assert.equal(await page.evaluate(async () => robotArchetypes(await AgentDefinitions.openRobotLibrary(await vfsReady)).length), 0);
+	await checkLayout();
+	const saved = await page.evaluate(async () => {
+		const vfs = await vfsReady;
+		await vfs.put("/Library/Wireframe/headroom.obj", "# my own wireframe");
+		const store = new WorkspaceConfigStore(vfs);
+		return store.update(config => {
+			config.agentDefinitions.SCOUT = { useCase: "Custom profile", systemPrompt: "Keep me" };
+			return config;
+		});
+	});
+	await page.reload();
+	await page.waitForSelector(".robot-template:visible");
+	assert.equal(await page.locator(".robot-template").count(), 9);
+	await page.locator(".robot-template").filter({ hasText: "Lookout" }).click();
+	await page.locator("#create-robot-submit").click();
+	await page.waitForURL(/robot\.html\?name=Lookout$/);
+	const restored = await page.evaluate(async () => {
+		const vfs = await vfsReady;
+		return [await new WorkspaceConfigStore(vfs).read(), await vfs.getasync("/Library/Wireframe/headroom.obj")];
+	});
+	assert.equal(restored[1], "# my own wireframe");
+	assert.ok(restored[0].agentDefinitions["Automation/lookout"]);
+	assert.equal(restored[0].agentDefinitions["Automation/scout"], undefined);
+	for (const key of Object.keys(restored[0].agentDefinitions)) {
+		if (key.startsWith("Automation/")) delete restored[0].agentDefinitions[key];
+	}
+	assert.deepEqual(restored[0], saved);
+});
 
+test("failed robot creation leaves the robot folder, starter profiles and wireframes unchanged", { skip: !chromium }, async t => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+	t.after(() => browser.close());
+	const page = await browser.newPage({ reducedMotion: "reduce" });
+	page.setDefaultTimeout(7500);
+	await page.goto(url("create_robot"));
+	await page.waitForSelector("#robot-settings:enabled");
+	await page.evaluate(async () => {
+		const vfs = await vfsReady;
+		await new AutomationStorage(vfs).create("Automation/scout", "Scout");
+		await vfs.put("/config.json", '{ "model": "keep original formatting" }\n');
+		await vfs.fileSystem.rm("/Library/Wireframe/", { recursive: true });
+	});
+	await page.goto(url("create_robot") + "?archetype=scout");
+	await page.waitForSelector("#robot-starter-info:visible");
+	const snapshot = () => page.evaluate(async () => {
+		const vfs = await vfsReady;
+		return [await vfs.getasync("/config.json"), await vfs.ls("/Library/Wireframe/"),
+			await vfs.ls("/Agents/"), await vfs.getasync("/Agents/Scout/agent.json")];
+	});
+	const submit = page.locator("#create-robot-submit");
+	const status = page.locator("#robot-create-status");
+	const before = await snapshot();
+	await submit.click();
+	await status.filter({ hasText: "already has that name" }).waitFor();
+	assert.deepEqual(await snapshot(), before);
 
+	// A directory at the last model path fails after the earlier writes have been issued.
+	await page.locator('input[name="name"]').fill("AnotherScout");
+	await page.evaluate(async () => (await vfsReady).fileSystem.mkdir("/Library/Wireframe/brain.obj", { recursive: true }));
+	const blocked = await snapshot();
+	await submit.click();
+	await status.filter({ hasText: "brain.obj" }).waitFor();
+	assert.deepEqual(await snapshot(), blocked);
+	await page.evaluate(async () => (await vfsReady).fileSystem.rm("/Library/Wireframe/brain.obj/"));
+
+	// A second editor claimed the starter name while the form was open.
+	await page.evaluate(async () => {
+		const other = await VirtualFileSystem.open();
+		try {
+			await new WorkspaceConfigStore(other).update(config => ({ ...config,
+				agentDefinitions: { Scout: { useCase: "Custom profile", systemPrompt: "Keep me" } } }));
+		} finally { other.close(); }
+	});
+	const conflict = await snapshot();
+	await submit.click();
+	await status.filter({ hasText: "selected profile changed" }).waitFor();
+	assert.deepEqual(await snapshot(), conflict);
+	await page.evaluate(async original => (await vfsReady).put("/config.json", original), before[0]);
+	await submit.click();
+	await page.waitForURL(/robot\.html\?name=AnotherScout$/);
+	assert.equal(await page.evaluate(async () => robotArchetypes(await AgentDefinitions.openRobotLibrary(await vfsReady)).length), 10);
 });
 
 test("hosted first use seeds a fresh workspace and preserves an existing one", { skip: !chromium }, async t => {
@@ -117,21 +198,27 @@ test("hosted first use seeds a fresh workspace and preserves an existing one", {
 			});
 		}
 		await page.goto(origin + "/");
-		await page.goto(origin + "/create_robot.html");
+		await page.goto(origin + "/create_robot.html?archetype=scout");
 		const status = page.locator("#robot-create-status");
 		await page.waitForFunction(() => document.getElementById("robot-create-status").textContent !== "Loading robot archetypes…");
 		if (alreadyOpened) {
-			assert.match(await status.textContent(), /Create a Robot profile/);
-			assert.equal(await page.locator(".robot-template").count(), 0);
+			assert.ok(await page.locator("#robot-starter-info").isVisible());
+			assert.equal(await page.locator("#robot-add-starters").count(), 0);
+			await page.waitForFunction(() => document.getElementById("robot-preview-geometry").textContent.includes("edges"));
 			assert.deepEqual(await page.evaluate(async () => {
 				const vfs = await vfsReady;
-				return [await vfs.getasync("/config.json"), await vfs.getasync("/notes.txt")];
-			}), [JSON.stringify({ model: "my-saved-model" }), "keep this file"]);
-			await page.close();
-			continue;
+				return [await vfs.getasync("/config.json"), await vfs.getasync("/notes.txt"), await vfs.ls("/Library/Wireframe/")];
+			}), [JSON.stringify({ model: "my-saved-model" }), "keep this file", []]);
 		}
 		assert.equal(await status.textContent(), "");
 		assert.equal(await page.locator(".robot-template").count(), 10);
+		assert.equal(await page.locator("#robot-current-template").textContent(), "Scout");
+		assert.ok(await page.locator(".robot-template").first().isVisible());
+		await page.locator(".robot-template").filter({ hasText: "Lookout" }).click();
+		await page.locator("#create-robot-submit").click();
+		await page.waitForURL(/robot\.html\?name=Lookout$/);
+		await page.waitForFunction(() => document.getElementById("robot-mesh-stats").textContent.includes("edges"));
+		if (alreadyOpened) assert.equal(await page.evaluate(async () => (await new WorkspaceConfigStore(await vfsReady).read()).model), "my-saved-model");
 		const selectedModels = await page.evaluate(async () => {
 			const vfs = await vfsReady, config = await new WorkspaceConfigStore(vfs).read();
 			const paths = Object.values(config.agentDefinitions).filter(record => record.robot).map(record => record.robot.wireframe);
@@ -139,11 +226,6 @@ test("hosted first use seeds a fresh workspace and preserves an existing one", {
 			return paths;
 		});
 		assert.equal(selectedModels.length, 10);
-		await page.locator(".creator-templates summary").click();
-		await page.locator(".robot-template").filter({ hasText: "Lookout" }).click();
-		await page.locator("#create-robot-submit").click();
-		await page.waitForURL(/robot\.html\?name=Lookout$/);
-		await page.waitForFunction(() => document.getElementById("robot-mesh-stats").textContent.includes("edges"));
 		await page.close();
 	}
 });

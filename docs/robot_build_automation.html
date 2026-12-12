@@ -55,6 +55,8 @@
 		<script defer src="js/emitter-activity.js"></script>
 		<script defer src="js/library-search.js"></script>
 		<script defer src="js/vfs-projects.js"></script>
+		<script defer src="js/project-execution.js"></script>
+		<script defer src="js/chat-file-review.js"></script>
 		<script defer src="js/continuation-sensor.js"></script>
 		<script defer src="js/automation-runtime.js"></script>
 		<script defer src="js/vendor/markdown-it-15.0.3.min.js"></script>
@@ -77,6 +79,7 @@
 				<p>A <a href="robot.html">robot dashboard</a> can capture readings and run its agent in one tab. Choose <b>Activate Robot</b> there to request its subscribed, unpaused sensors together. Keep Automation open for replies here. An awake robot can continue using a shared source after the robot that opened it terminates. Each sensor turn ends with a model reply in its log. Reopening Automation resumes unanswered sensor turns. The awake status lists the sensors assigned to this instance. Choose <b>Open latest sensor log</b> to see a delivery while viewing another conversation. The execution status identifies the processing view and its log. Choose <b>Open processing log</b> to inspect that turn. From a sensor log, <b>Open manual conversation</b> returns to the conversation used by the dashboard composer. Choose a timestamp to revisit a conversation or <b>New chat</b> to start another. To delete the selected log and its pending replies, choose the trash button beside <b>New chat</b> and confirm its timestamp. If a model request fails, the log shows the error and the next attempt. Choose <b>Continue reply</b> to retry immediately.</p>
 				<p>For example, send two Terminal observations about a greenhouse within 15 minutes. With the default limits they share a log. After the pause, the configured model writes an experience note with the original event IDs. In a new chat, ask “Search your knowledge for the greenhouse. What changed?”</p>
 				<p>Under <code>/Agents/</code>, each instance has an <code>agent.json</code> definition, dated JSON conversations in <code>Log/</code>, a <code>History/</code> folder, and a <code>Mind/</code> folder for instructions, mission, plan, knowledge, and programs. With a tool-capable <a href="configuration_chat_models.html">chat model</a>, ask the robot to save a decision in <code>knowledge/decisions.md</code> or update <code>plan.md</code>. You can inspect these files in <a href="app_build_explorer.html">File Explorer</a>.</p>
+				<p>Ask “Create <code>./workspace/checklist.txt</code> and read it back.” The robot’s file tools and commands start in its Mind. Expand <b>File changes</b> under a completed reply to inspect its edits. Large or binary files may have no text diff. Check File Explorer after an interrupted reply.</p>
 				<p>Enable tools in <a href="robot_configuration_emitter.html">Emitter</a> so a robot can speak, play sound, post alerts, record actions, or ask a question during a reply.</p>
 			</div>
 			<p class="chat-intro">Chat with a robot and revisit its sensor conversations.</p>

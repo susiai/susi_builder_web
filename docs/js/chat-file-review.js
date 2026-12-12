@@ -35,10 +35,25 @@ function createChatFileReview(vfs, project) {
 	function record(path, before, after) {
 		if (before === unavailable || after === unavailable || equal(before, after)) return;
 		const first = changes.get(path);
+		if (first === null) return;
+		if (first && !equal(first.after, before)) {
+			// A different writer edited this file between two operations. Combining
+			// the patches would include their work in the agent's diff.
+			changes.set(path, null);
+			partial = true;
+			return;
+		}
 		const original = first ? first.before : before;
 		if (equal(original, after)) changes.delete(path);
 		else if (first || changes.size < maxFiles) changes.set(path, { before: original, after });
 		else partial = true;
+	}
+
+	function acceptCommitted(batch) {
+		if (batch.partial) partial = true;
+		for (const { path, before, after } of batch.files) {
+			if (path.startsWith(project)) record(path, before, after);
+		}
 	}
 
 	async function track(paths, operation) {
@@ -92,7 +107,7 @@ function createChatFileReview(vfs, project) {
 			catch { /* File names and actions remain available when the diff library cannot load. */ }
 		}
 		let available = maxPatch;
-		const files = [...changes].sort(([left], [right]) => left.localeCompare(right)).map(([path, { before, after }]) => {
+		const files = [...changes].filter(([, change]) => change).sort(([left], [right]) => left.localeCompare(right)).map(([path, { before, after }]) => {
 			const relative = path.slice(project.length);
 			const entry = { path: relative, kind: !before ? "Added" : !after ? "Deleted" : "Modified" };
 			const oldText = text(before), newText = text(after);
@@ -111,5 +126,61 @@ function createChatFileReview(vfs, project) {
 		return { files, partial };
 	}
 
-	return { track, trackProject, summarize };
+	return { track, trackProject, acceptCommitted, summarize };
+}
+
+function projectReviewLink(project, file) {
+	if (!project || file.kind === "Deleted") return;
+	try {
+		const path = createVfsProjectPathResolver(project).filePath(file.path);
+		return "app_build_codestudio.html?" + new URLSearchParams({ file: path });
+	} catch { /* A stored path can still be displayed when it cannot be opened. */ }
+}
+
+function renderProjectFileReview(host, review, project) {
+	host.replaceChildren();
+	host.hidden = !ConversationStore.validFileReview(review);
+	if (host.hidden) return;
+	const { files, partial } = review;
+	const details = document.createElement("details");
+	const summary = document.createElement("summary");
+	summary.textContent = files.length ? "File changes · " + files.length : "File changes";
+	details.append(summary);
+	const list = document.createElement("ul");
+	for (const file of files) {
+		const item = document.createElement("li");
+		const label = document.createElement(file.patch ? "summary" : "span");
+		label.textContent = file.kind + " " + file.path;
+		if (file.patch) {
+			const change = document.createElement("details");
+			const patch = document.createElement("pre");
+			patch.tabIndex = 0;
+			patch.setAttribute("aria-label", "Diff for " + file.path);
+			patch.textContent = file.patch;
+			change.append(label, patch);
+			item.append(change);
+		} else {
+			label.title = "No text diff available";
+			item.append(label);
+		}
+		const href = projectReviewLink(project, file);
+		if (href) {
+			const link = document.createElement("a");
+			link.href = href;
+			link.target = "_blank";
+			link.rel = "noopener";
+			link.textContent = "Open in Code Studio";
+			link.setAttribute("aria-label", "Open " + file.path + " in Code Studio (opens in a new tab)");
+			item.append(link);
+		}
+		list.append(item);
+	}
+	details.append(list);
+	if (partial || files.some(file => !file.patch)) {
+		const note = document.createElement("p");
+		note.textContent = [partial && "Some project files could not be compared.",
+			files.some(file => !file.patch) && "Text diffs may be unavailable for binary files or large changes."].filter(Boolean).join(" ");
+		details.append(note);
+	}
+	host.append(details);
 }

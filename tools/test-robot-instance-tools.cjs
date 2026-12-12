@@ -76,7 +76,7 @@ test("robot tool grants reach inference, emitter calls reach the dashboard and q
 	}
 	await page.getByRole("button", { name: "Activate Robot" }).click();
 	async function ask(text) {
-		await page.getByLabel("Send a message").fill(text);
+		await page.getByRole("textbox", { name: "Send a message", exact: true }).fill(text);
 		await page.locator("#robot-message-send").click();
 	}
 	await ask("Check outputs");
@@ -103,7 +103,11 @@ test("robot tool grants reach inference, emitter calls reach the dashboard and q
 	await page.getByRole("checkbox", { name: "Question Alert" }).uncheck();
 	await page.locator("#robot-tools-status").getByText("Question Alert disabled for the next reply.").waitFor();
 	await page.reload();
-	await ask("Check permissions");
+	await Promise.all([
+		page.waitForRequest(request => request.url().startsWith(endpoint) &&
+			request.postDataJSON()?.messages?.at(-1).content === "Check permissions"),
+		ask("Check permissions")
+	]);
 	await page.waitForFunction(() => document.getElementById("robot-message-input").value === "" && !document.getElementById("robot-message-input").disabled);
 	const next = rounds.at(-1).tools.map(tool => tool.function.name);
 	assert.ok(next.includes("emit_sound"));

@@ -57,7 +57,7 @@
   const editorChapter = '/Library/Manual/06-library/02-library_editor.md';
   const manualRoot = '/Library/Manual/';
   const manualEditionKey = 'bundled-manual-edition';
-  const bundledManualEdition = 300; // Set by tools/sync-vfs-preload.py.
+  const bundledManualEdition = 306; // Set by tools/sync-vfs-preload.py.
   // Resolve historical bookmarks without changing stored workspace files. The browser orders chapters by their filenames.
   const renamedManualChapters = new Map([
     ['05-robot-build-tools/04-robot_build_wireframe.md', '05-robot-build-tools/05-robot_build_wireframe.md'],
@@ -566,7 +566,8 @@
   async function vfsWritePermission(guard) {
     if (!guard?.robotId) return guard && (await loadVfsRunStore()).writeGuard(guard);
     if (!/^\/Agents\/[^/]+\/agent\.json$/.test(guard.path)) throw new Error("Invalid robot permission.");
-    return { path: guard.path, instructions: guard.path.replace(/agent\.json$/, "Mind/instructions.md"), check(source) {
+    const project = guard.path.replace(/agent\.json$/, "Mind/");
+    return { path: guard.path, project, instructions: project + "instructions.md", check(source) {
       guard.signal?.throwIfAborted();
       const robot = JSON.parse(source ?? "null");
       if (robot?.instanceId !== guard.robotId || (robot.stopVersion ?? 0) !== guard.stopVersion) throw new Error("The robot was stopped or replaced.");
@@ -1109,7 +1110,33 @@
         if (checkGeneration) checkVfsGeneration(vfsSessions.get(database), await vfsRequest(meta.get('state')));
         return operation(store);
       }, guard);
-    const write = (operation, guard) => vfsTransaction(database, 'readwrite', operation, guard);
+    // Capture only writes made by this robot transaction. Neither a concurrent editor
+    // nor a transaction that aborts may contribute to the reply's file review.
+    async function write(operation, guard, signal) {
+      const report = guard?.robotId && guard.onFileChanges;
+      if (!report) return vfsTransaction(database, 'readwrite', store => operation(store), guard, signal);
+      const root = guard.path.replace(/agent\.json$/, 'Mind/');
+      const files = [];
+      let partial = false;
+      function snapshot(record) {
+        if (!record) return null;
+        const { mode, mtime: stamp, size } = treeEntry(record);
+        const content = size <= 65536 && !(record.value instanceof Blob) ? bytes(record.value).slice() : undefined;
+        return { mode, stamp, size, bytes: content };
+      }
+      function track(before, after) {
+        const path = (after ?? before).id;
+        if (!path.startsWith(root) || path.endsWith('/') || path === root + 'instructions.md') return;
+        if (files.length >= 80) { partial = true; return; }
+        files.push({ path, before: snapshot(before), after: snapshot(after) });
+      }
+      const result = await vfsTransaction(database, 'readwrite', store => operation(store, track), guard, signal);
+      if (files.length) {
+        try { report({ files, partial }); }
+        catch (error) { console.warn('Reporting committed file changes:', error); }
+      }
+      return result;
+    }
 
     function fail(code, path) {
       throw Object.assign(new Error(`${code}: ${path}`), { code });
@@ -1209,7 +1236,7 @@
       implicitParents = false, mergeDirectories = false, fileOnly = false } = {}, transactionStore) {
       const source = resolvePath('/', src);
       const target = resolvePath('/', dest);
-      const copyEntries = async store => {
+      const copyEntries = async (store, track) => {
         const original = await requireEntry(store, source);
         const isDirectory = original.id.endsWith('/');
         if (fileOnly && isDirectory) fail('EISDIR', source);
@@ -1241,6 +1268,8 @@
           const copy = { ...record, id, mtime };
           if (!directory && (!move || !copy.fileId)) copy.fileId = newVfsGeneration();
           await vfsRequest(store.put(copy));
+          if (move) track?.(record, null);
+          track?.(previous, copy);
         }
         if ([source, target].some(path => path === '/Library' || path.startsWith(libraryRoot))) {
           await editLibrarySelection(store, choices => {
@@ -1264,7 +1293,7 @@
     }
 
     async function changeEntry(store, key, updater, { exclusive = false, expectedFile, expectedValue, directory = false,
-      mode = directory ? 0o755 : 0o644, implicitParents = false, skipUnchanged = false, returnMtime = false } = {}) {
+      mode = directory ? 0o755 : 0o644, implicitParents = false, skipUnchanged = false, returnMtime = false } = {}, track) {
       await checkParent(store, key, implicitParents);
       const existing = await lookup(store, key);
       if (existing && exclusive) fail('EEXIST', key);
@@ -1283,7 +1312,9 @@
       if (value && typeof value.then === 'function') throw new Error('VFS updates must be synchronous.');
       if (skipUnchanged && existing && value === existing.value) return value;
       const mtime = Math.max(Date.now(), (existing?.mtime ?? 0) + 1);
-      await vfsRequest(store.put({ ...(existing ?? { fileId: newVfsGeneration() }), id: directory ? directoryKey(key) : key, value, mode: existing?.mode ?? mode, mtime }));
+      const updated = { ...(existing ?? { fileId: newVfsGeneration() }), id: directory ? directoryKey(key) : key, value, mode: existing?.mode ?? mode, mtime };
+      await vfsRequest(store.put(updated));
+      track?.(existing, updated);
       return returnMtime ? mtime : value;
     }
 
@@ -1333,7 +1364,7 @@
       return vfsFileValue(result);
     }
 
-    async function metadata(store, record, { size, mode, mtime, atime }) {
+    async function metadata(store, record, { size, mode, mtime, atime }, track) {
       const updated = { ...record };
       if (size !== undefined) {
         if (record.id.endsWith('/')) fail('EISDIR', record.id);
@@ -1344,6 +1375,7 @@
       if (mtime != null) updated.mtime = mtime;
       if (atime != null) updated.atime = atime;
       await vfsRequest(store.put(updated));
+      track?.(record, updated);
     }
 
     return {
@@ -1368,21 +1400,21 @@
       async openFile(path, { create = false, truncate = false, mode = 0o644, guard } = {}) {
         const key = resolvePath('/', path);
         const readOptions = { checkGeneration: true, guard };
-        const fileId = create || truncate ? await write(async store => {
-          if (create) await changeEntry(store, key, () => '', { exclusive: true, mode });
+        const fileId = create || truncate ? await write(async (store, track) => {
+          if (create) await changeEntry(store, key, () => '', { exclusive: true, mode }, track);
           const record = await requireFile(store, key);
           if (truncate) {
-            record.value = '';
-            record.mtime = Math.max(Date.now(), (record.mtime ?? 0) + 1);
-            await vfsRequest(store.put(record));
+            const updated = { ...record, value: '', mtime: Math.max(Date.now(), (record.mtime ?? 0) + 1) };
+            await vfsRequest(store.put(updated));
+            track?.(record, updated);
           }
           return record.fileId;
         }, guard) : await read(async store => (await requireFile(store, key)).fileId, readOptions);
         const access = (mode, operation) => {
-          const checked = async store => {
+          const checked = async (store, track) => {
             const record = await vfsRequest(store.get(key));
             if (!record || record.fileId !== fileId) fail('ESTALE', key);
-            return operation(record, store);
+            return operation(record, store, track);
           };
           return mode === 'readonly' ? read(checked, readOptions) : write(checked, guard);
         };
@@ -1394,16 +1426,18 @@
               : bytes(value).slice(offset, offset + length);
           },
           write(offset, data, append) {
-            return access('readwrite', async (record, store) => {
+            return access('readwrite', async (record, store, track) => {
               const { size } = treeEntry(record);
               if (append) offset = size;
               if (!data.byteLength) return 0;
               const value = resized(record.value, Math.max(size, offset + data.byteLength), offset, data);
-              await vfsRequest(store.put({ ...record, value, mtime: Math.max(Date.now(), (record.mtime ?? 0) + 1) }));
+              const updated = { ...record, value, mtime: Math.max(Date.now(), (record.mtime ?? 0) + 1) };
+              await vfsRequest(store.put(updated));
+              track?.(record, updated);
               return data.byteLength;
             });
           },
-          setMetadata: attr => access('readwrite', (record, store) => metadata(store, record, attr))
+          setMetadata: attr => access('readwrite', (record, store, track) => metadata(store, record, attr, track))
         };
       },
 
@@ -1436,9 +1470,9 @@
       applyTreeChanges(path, changes, { guard, signal, label = 'Python' } = {}) {
         const root = directoryKey(resolvePath('/', path));
         // Validate all expected entries before applying a single transaction. Unrelated edits can proceed.
-        return vfsTransaction(database, 'readwrite', async (store) => {
+        return write(async (store, track) => {
           await requireDirectory(store, resolvePath('/', root));
-          for (const { path: relative, before } of changes) {
+          for (const { path: relative, before, after } of changes) {
             if (!relative || relative.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(relative) ||
               relative.replace(/\/$/, '').split('/').some(part => !part || part === '.' || part === '..')) {
               throw new Error(`Invalid ${label} workspace path.`);
@@ -1450,6 +1484,7 @@
                 (before.data && !(record.value instanceof Blob) && bytes(record.value).some((byte, i) => byte !== before.data[i]))))) {
               throw new Error(`Workspace entry changed while ${label} was running: ${relative}`);
             }
+            if (!relative.endsWith('/')) track?.(record, after && { id: root + relative, value: after.data, mode: after.mode, mtime: after.mtime });
           }
           // Removals are ordered children first, then additions are ordered parents first.
           const resetSelections = [];
@@ -1480,14 +1515,14 @@
       async write(path, data, options = {}) {
         const value = options.preserveValue || typeof data === 'string' ? data : vfsFileValue(data);
         const key = resolvePath('/', path);
-        const result = await write(store => changeEntry(store, key, previous =>
-          options.append && previous !== undefined ? append(previous, value) : value, options), options.guard);
+        const result = await write((store, track) => changeEntry(store, key, previous =>
+          options.append && previous !== undefined ? append(previous, value) : value, options, track), options.guard);
         if (options.returnMtime) return result;
       },
 
       update(path, updater, options = {}) {
         const key = resolvePath('/', path);
-        return write(store => changeEntry(store, key, updater, { ...options, skipUnchanged: true }), options.guard);
+        return write((store, track) => changeEntry(store, key, updater, { ...options, skipUnchanged: true }, track), options.guard);
       },
 
       setLibraryFolderEnabled(folder, enabled) {
@@ -1556,7 +1591,7 @@
         return write(store => makeDirectories(store, key, { recursive, mode }), guard);
       },
 
-      async addFolderTree(name, entries, { parent = '/', reuseMatching = false, exclusive = false, guard } = {}) {
+      async addFolderTree(name, entries, { parent = '/', reuseMatching = false, exclusive = false, guard, updates = [] } = {}) {
         if (typeof name !== 'string' || !name || name === '.' || name === '..' || /[/\\\x00-\x1f\x7f]/.test(name)) {
           throw new Error('Invalid folder name.');
         }
@@ -1590,6 +1625,12 @@
           const mtime = Date.now();
           await vfsRequest(store.add({ id: folder, value: '', mtime }));
           for (const { path, value } of tree) await vfsRequest(store.add({ id: folder + path, fileId: newVfsGeneration(), value, mtime }));
+          // Related files commit only with a newly created tree. A failed update rolls back the entire tree.
+          for (const { path, update } of updates) {
+            const key = resolvePath('/', path);
+            if (key === '/' || path.endsWith('/') || key.startsWith(folder)) fail('EINVAL', key);
+            await changeEntry(store, key, update, { implicitParents: true, skipUnchanged: true });
+          }
           return folder;
         }, guard);
       },
@@ -1604,7 +1645,7 @@
 
       rm(path, { recursive = false, force = false, allowRoot = false, fileOnly = false, guard, expectedFile, expectedChild } = {}) {
         const key = resolvePath('/', path);
-        return write(async (store) => {
+        return write(async (store, track) => {
           if (key === '/' && !(allowRoot && recursive)) fail('EBUSY', key);
           const record = await lookup(store, key);
           if (!record) {
@@ -1623,6 +1664,7 @@
             if (await vfsRequest(store.getKey(range)) !== undefined) fail('ENOTEMPTY', key);
           }
           await vfsRequest(store.delete(isDirectory ? directoryRange(record.id, key === '/') : record.id));
+          track?.(record, null);
           if (key === '/Library' || key.startsWith(libraryRoot)) {
             await editLibrarySelection(store, paths => {
               for (const path of paths.keys()) if (path === key || (isDirectory && path.startsWith(record.id))) paths.delete(path);
@@ -1640,9 +1682,9 @@
       },
 
       setMetadata(path, { guard, ...attr }) {
-        return write(async (store) => {
+        return write(async (store, track) => {
           const record = await requireEntry(store, resolvePath('/', path));
-          await metadata(store, record, attr);
+          await metadata(store, record, attr, track);
         }, guard);
       }
     };
@@ -1837,6 +1879,7 @@
     fs.addFolderTree = async (name, items, opts = {}) => {
       const parent = canonical(opts.parent ?? '/');
       const store = await backend(parent);
+      if (opts.updates?.length) await requireLocalTransaction([parent, ...opts.updates.map(file => file.path)]);
       if (store === local) {
         if (parent === '/mnt' || (parent === '/' && name === 'mnt')) fail('EBUSY', 'Manage mount points in S3 settings.');
         return local.addFolderTree(name, items, opts);
@@ -1911,12 +1954,15 @@
         } else await store.write(key, after.data, { ...options, expectedFile, exclusive: !before, mode: after.mode, mtime: after.mtime });
       }
     };
-    fs.updateWithFiles = async (path, updater, files, options) => {
-      for (const filePath of [path, ...files.map(file => file.path)]) {
+    async function requireLocalTransaction(paths) {
+      for (const filePath of paths) {
         const key = canonical(filePath);
         if (key === '/mnt') fail('EBUSY', 'Manage mount points in S3 settings.');
         if ((await backend(key)) !== local) fail('EOPNOTSUPP', 'S3 cannot commit a multi-file transaction.');
       }
+    }
+    fs.updateWithFiles = async (path, updater, files, options) => {
+      await requireLocalTransaction([path, ...files.map(file => file.path)]);
       return local.updateWithFiles(path, updater, files, options);
     };
     fs.updateWithFile = (path, updater, file, options) => fs.updateWithFiles(path, updater, [file], options);
@@ -2088,11 +2134,21 @@
       this.#reset(await replaceVfsWithDefaults(this.#database, entries));
     }
 
-    async checkRun(guard) {
-      if (!guard) return;
+    async checkRun(guard, project) {
+      // Only a terminal session may use the entire workspace. Project requests
+      // must match the owner recorded in the VFS, including in the shared worker.
+      if (project === null && guard) throw new Error("A guarded run needs a project.");
+      if (!guard) {
+        if (project != null) throw new Error("A project requires an active run.");
+        return;
+      }
       const permission = await vfsWritePermission(guard);
-      return vfsTransaction(this.#database, 'readonly', async store =>
-        permission.check((await vfsRequest(store.get(permission.path)))?.value));
+      return vfsTransaction(this.#database, 'readonly', async store => {
+        const run = permission.check((await vfsRequest(store.get(permission.path)))?.value);
+        const root = permission.project ?? run.project;
+        if (project !== undefined && project !== root) throw new Error("The project does not belong to this run.");
+        return run;
+      });
     }
 
     // Non-path keys belong to the original key/value API. Files use the checked filesystem engine.

@@ -219,6 +219,11 @@ function showCaptureOwners(queues, names, output, signal) {
 					replies.append(view.details);
 				}
 				if (message.content) renderer.append(replies, message.content, message.model);
+				if (message.fileReview) {
+					const review = element("div", "chat-file-review");
+					renderProjectFileReview(review, message.fileReview, store.root(agent.name) + "Mind/");
+					replies.append(review);
+				}
 				for (const call of message.tool_calls ?? []) {
 					const details = element("details", "chat-tool");
 					details.append(element("summary", "", call.function.name), element("pre", "", call.function.arguments));

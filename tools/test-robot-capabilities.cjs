@@ -29,7 +29,7 @@ test("all starters explain their grants and setup; a creator draft survives comp
 	await page.locator("#robot-settings:enabled").waitFor();
 	await panel.locator("summary").first().focus();
 	await page.keyboard.press("Enter");
-	await picker.locator("summary").click();
+	assert.equal(await picker.locator(".robot-template").first().isVisible(), true);
 	const expected = Object.entries(seeds).filter(([key]) => key.startsWith("Automation/"));
 	assert.equal(expected.length, 10);
 	for (const [, preset] of expected) {

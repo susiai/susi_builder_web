@@ -50,29 +50,73 @@ async function projectCommands(page) {
     return page.evaluate(async () => {
         await loadBuilderScript("linux-client.js");
         const vfs = await window.vfsReady;
-        const project = "/release-test/";
+        const project = "/Apps/Release test/";
         await vfs.fileSystem.mkdir(project, { recursive: true });
         const store = new WorkspaceRunStore(vfs);
         const run = await store.start({ project, profile: "builder", prompt: "Test Linux" });
         const guard = store.fence(run.id);
-        const command = (text, options) => susiLinuxClient.run(vfs, project, text, { guard, ...options });
+        const cancel = new AbortController();
+        const execution = createProjectExecutionContext({ vfs, root: project, guard });
+        const signal = AbortSignal.timeout(90000);
+        const command = text => execution.runBash(text, { signal });
         try {
             const bootID = "cat /proc/sys/kernel/random/boot_id";
-            const cancel = new AbortController();
             const first = command(bootID);
             const second = command(bootID);
-            const canceled = command("sleep 30", { signal: cancel.signal, status(message) {
+            const canceled = susiLinuxClient.run(vfs, project, "sleep 30", { guard, signal: cancel.signal, status(message) {
                 if (message === "Running Linux command…") cancel.abort();
             } })
                 .then(() => false, error => error.name === "AbortError");
             const [left, right, aborted] = await Promise.all([first, second, canceled]);
-            const write = await command("printf project > result");
+            const files = await execution.files({ signal });
+            await files.put("./input", "project");
+            const write = await command("cat ./input > result");
             return { ids: [left, right].map(r => r.stdout.trim()), aborted, exit: write.exit_code,
                 file: new TextDecoder().decode(await vfs.fileSystem.readBytes(project + "result")) };
         } finally {
-            await susiLinuxClient.finishRun(vfs, project, guard);
+            await execution.close();
             await store.finish(run.id, "completed");
         }
+    });
+}
+
+async function robotCommands(page) {
+    return page.evaluate(async () => {
+        const vfs = await window.vfsReady, store = new AutomationStorage(vfs);
+        const agent = await store.createInstance("Automation/Scout", { useCase: "Test", systemPrompt: "Observe.",
+            mission: "", knowledge: "", sensors: [], tools: [] }, "Linux Scout");
+        const [stamp] = await store.logs(agent);
+        const boot = "cat /proc/sys/kernel/random/boot_id";
+        const calls = [
+            ["write_file", { path: "./workspace/input", content: "robot" }],
+            ["run_bash", { command: boot + " && test ! -e result && cat ./workspace/input > ./workspace/result && cd workspace" }],
+            ["run_bash", { command: boot + " && pwd && cp ./workspace/result ./workspace/second" }],
+            ["read_file", { path: "~/susi/workspace/result" }]
+        ];
+        // Simulate only the model. Each tool runs in its own round of the same reply.
+        const runtime = new AutomationRuntime(store, new RobotEmitterStore(vfs));
+        let round = 0;
+        runtime.client = {
+            selectModel: () => ({ options: {} }), supportsImages: () => false,
+            async streamChat() {
+                if (round === calls.length) return { message: { role: "assistant", content: "Finished" } };
+                const [name, args] = calls[round++];
+                return { message: { role: "assistant", content: "", tool_calls: [
+                    { id: "call_" + round, type: "function", function: { name, arguments: JSON.stringify(args) } }
+                ] } };
+            }
+        };
+        const operatorFile = store.root(agent.name) + "Mind/operator.txt";
+        let edit;
+        await runtime.runReply(agent, stamp, { prompt: "Check Linux", signal: AbortSignal.timeout(90000),
+            onStatus(message) {
+                if (message === "Running Linux command…") edit ??= vfs.put(operatorFile, "operator only");
+            } });
+        await edit;
+        const messages = JSON.parse(await vfs.getasync(store.logPath(agent, stamp)));
+        const [, first, second, result] = messages.filter(message => message.role === "tool").map(message => message.content);
+        return { first: JSON.parse(first), second: JSON.parse(second), result, app: await vfs.getasync("/Apps/Release test/result"),
+            operator: await vfs.getasync(operatorFile), changed: messages.at(-1).fileReview.files.map(file => file.path) };
     });
 }
 
@@ -107,10 +151,21 @@ async function exercise(browser, site, host, fromDisk, noJspi = false) {
         assert.equal(project.file, "project");
         assert.equal(boots(), 1, "Concurrent tool calls share one boot");
 
+        await page.goto(url("robot.html"), { waitUntil: "load" });
+        const robot = await robotCommands(page);
+        assert.equal(robot.first.exit_code, 0, robot.first.stderr);
+        assert.match(robot.first.stdout.trim(), /^[a-f0-9-]{36}$/);
+        assert.equal(robot.second.stdout.trim(), robot.first.stdout.trim() + "\n/home/user/susi");
+        assert.equal(robot.result, "robot");
+        assert.equal(robot.app, "project");
+        assert.equal(robot.operator, "operator only");
+        assert.deepEqual(robot.changed, ["workspace/input", "workspace/result", "workspace/second"]);
+        assert.equal(boots(), 2, "Two commands in a robot reply share one fresh boot");
+
         await page.goto(url("app_build_unkernel-linux-bash.html"), { waitUntil: "domcontentloaded" });
         const ready = p => p.waitForSelector("#console-chat-toggle:enabled", { timeout: 90000 });
         await ready(page);
-        assert.equal(boots(), 2, "The full terminal gets its own permissions");
+        assert.equal(boots(), 3, "The full terminal gets its own permissions");
         const bootID = p => p.evaluate(async () => (await susiLinuxClient.execute(vfs, "cat /proc/sys/kernel/random/boot_id")).stdout.trim());
         const id = await bootID(page);
         assert.match(id, /^[a-f0-9-]{36}$/);
@@ -128,7 +183,7 @@ async function exercise(browser, site, host, fromDisk, noJspi = false) {
             await page.close();
             assert.equal(await bootID(other), id, "Closing the first tab leaves the second shell running");
         }
-        assert.equal(boots(), 2, "Opening another shell must reuse Debian");
+        assert.equal(boots(), 3, "Opening another shell must reuse Debian");
         const kernel = noJspi ? "unkernel-asyncify.wasm" : "unkernel.wasm";
         const unused = noJspi ? "unkernel.wasm" : "unkernel-asyncify.wasm";
         for (const asset of ["terminal-sdk.js", "debian.erofs", kernel]) {
@@ -140,7 +195,7 @@ async function exercise(browser, site, host, fromDisk, noJspi = false) {
             await page.reload({ waitUntil: "domcontentloaded" });
             await ready(page);
         }
-        console.log((fromDisk ? "File" : "Hosted") + " " + kernel + " lazy tool boot, guarded project writes, concurrent commands and kernel reuse passed");
+        console.log((fromDisk ? "File" : "Hosted") + " " + kernel + " lazy tool boot, guarded app and Mind writes, concurrent commands and kernel reuse passed");
     } catch (error) {
         if (!page.isClosed()) console.error(await page.$eval("#console-status", el => el.textContent).catch(() => ""));
         throw error;

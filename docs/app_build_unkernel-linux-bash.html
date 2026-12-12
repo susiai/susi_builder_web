@@ -105,9 +105,9 @@
 			<p>To install Debian packages, run <code>sudo apt-get update</code>, then <code>sudo apt-get install git</code>.
 				APT uses your selected relay when enabled. With the relay off, Builder fetches packages over HTTPS from the Debian mirror at Shandong University. APT verifies downloads against Debian’s signed package indexes. If the mirror returns 503, enable a running relay and start a new shell.</p>
 			<p>In this terminal’s Chat, select “Allow chat to run commands in this Debian session” to run tasks on the live system.
-				Coding Agent’s <code>run_bash</code> tool uses the same Linux disk and starts in <code>/home/user/susi</code>
-				(<code>~/susi</code>), where the selected project root is mounted. Use <code>./index.html</code> to access
-				the project’s index file.
+				Each <code>run_bash</code> command starts in <code>/home/user/susi</code> (<code>~/susi</code>).
+				In Coding Agent this is the selected app. In a robot it is the Mind folder. For example, Scout’s <code>./plan.md</code>
+				appears here in the full terminal as <code>~/susi/Agents/Scout/Mind/plan.md</code>.
 				Packages, native files and shell startup scripts are shared across projects and later terminal sessions.
 				A project command waits for active terminal shells to exit before using the shared disk with its own file and network permissions.</p>
 			<form method="dialog"><button autofocus>Back to terminal</button></form>

@@ -27,6 +27,10 @@ python3 tools/sync-chat-assets.py --check
 node tools/sync-template-catalog.mjs --check
 ```
 
+## App and robot project execution
+
+Run `node --test tools/test-project-execution.cjs tools/test-file-search.cjs tools/test-robot-mind.cjs`. Install Playwright and set `CHROMIUM_PATH` to a Chrome executable to exercise both interfaces and the QuickJS runner. For the Python round trip, point `PYODIDE_DIR` at a local copy of the `pyodide@314.0.8` package. The browser test serves the runner’s matching files locally. The Linux release test below also checks app and robot commands against both kernels.
+
 ## Linux Terminal runtime
 
 The [Pages workflow](../.github/workflows/pages.yml) stages the SDK, kernel, Debian image and license notices in the Pages artifact. Select **Settings → Pages → Build and deployment → Source → GitHub Actions** when enabling this workflow. GitHub Pages serves the resulting static site at `https://susi.ai`.

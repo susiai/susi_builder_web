@@ -40,6 +40,8 @@ Recent terminal text is saved in `/.webstation/linux-terminal.txt`, including co
 
 Console Chat uses the builder profile and its Bash tool. To let it execute in the live Debian session, enable the tool in [Robot Profiles](../05-robot-build-tools/02-robot_profiles.md) and check **Allow chat to run commands in this Debian session**. It can also suggest commands for you to review and run.
 
-Coding Agent’s `run_bash` mounts only its selected project at `~/susi`. The terminal and agent share the Debian disk and may wait for active shells or commands to finish before switching modes. Exit any unused shells if a run is waiting.
+Coding Agent’s `run_bash` sees the selected app at `~/susi`. A robot sees its own Mind there. For example, Scout’s `./plan.md` appears at `~/susi/Agents/Scout/Mind/plan.md` in the full terminal. Each agent command starts back in `~/susi`. Commands in one reply can reuse the kernel, while shell variables and changes of directory last only for one command. A change of project or permissions requires a fresh kernel. Exit unused terminal shells if an agent is waiting.
+
+Debian packages, startup files and other native disk files outside the project are shared across apps, robots and terminal sessions. Keep results in the project for file review and export. Use the same relative path in file tools and Bash.
 
 Open a mounted S3 bucket at `~/susi/mnt/<bucket>/` in the full terminal. Manage connections in [S3 settings](../07-configuration/08-configuration_s3.md).

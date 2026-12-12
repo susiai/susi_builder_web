@@ -40,10 +40,11 @@ Speech-to-text and speech output are off until you configure them in **Configura
   also mounted at `~/.local/bin`. The first start downloads the current verified Unkernel SDK, kernel and Debian image
   over HTTPS. Browsers with JSPI use the native kernel. Browsers without JSPI can use the Asyncify kernel
   with WebAssembly multi-memory. Opening `app_build_unkernel-linux-bash.html` from disk uses the same downloads from `susi.ai`.
-  Debian boots on the first shell or Builder Chat `run_bash` request. Each boot checks for an update and can use the cached release offline.
+  Debian boots on the first shell or agent `run_bash` request. Each boot checks for an update and can use the cached release offline.
   Type `exit` and choose **Open Bash** to open a fresh shell on the running system. Hosted Builder tabs can share it
   through a SharedWorker. Browsers that block this worker, including for local files, keep Linux in the requesting page.
-  Builder Chat mounts only the selected project. Commands in one agent run reuse its kernel. Switching between the
+  Coding Agent sees only its selected app under `~/susi`. A robot sees its own `Mind/` there. Each command
+  starts at that root. Commands in one reply can reuse the kernel. Switching between the
   terminal and a project waits for active shells or commands to finish, then boots with the appropriate permissions.
   Packages and native files persist on the same Debian disk across these switches.
 

@@ -54,7 +54,6 @@ test("robot tool bookmarks follow the selection and a broken soul can be repaire
 	await page.reload();
 	await page.waitForFunction(() => document.getElementById("profile-title").textContent === "Scout");
 	await page.locator("#profile-create-robot").click();
-	await page.locator(".creator-templates summary").click();
 	await page.getByRole("button", { name: /Lookout/ }).click();
 	await page.waitForFunction(() => location.search === "?archetype=lookout");
 
